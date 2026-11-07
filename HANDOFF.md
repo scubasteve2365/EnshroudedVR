@@ -103,7 +103,7 @@ of every built .dll and .exe:
 - `lab.json` is written: game exe `D:\SteamLibrary\steamapps\common\Enshrouded\enshrouded.exe`, app ID 1203620, log
   `EnshroudedVR\logs\loader.log`, 69 deploy files (the 0.9.22 package layout), 68 RigA files (the settings exe is left
   out: RigA's watcher blocks .exe).
-- Every `from` points into `stage\` (git ignored), filled by `sourcermodork\stage_package.ps1 -LabIni` (see
+- Every `from` points into `stage\` (git ignored), filled by `source\vrmod\fork\stage_package.ps1 -LabIni` (see
   FORK_NOTES.md "New files"). Deployed 2026-11-07: 69 of 69 sha256 OK.
 - Why a stage folder: `pack_release.ps1` cannot run from the repo. It needs the two replacement shaders from
   `vrmod/output/...` and writes `data/profile` with `run_play_session.ps1`, which needs `test_env` files. None of that is
@@ -141,7 +141,7 @@ Nothing to add on RigA. Watcher version 5 finds the game folder from the Steam a
   | Both eyes every frame | `eyes_drawn` 3 on 1298 of 1298 frames |
   | DLSS | Separate DLSS context and NGX feature handle for the left eye, the right eye and the flat view |
   | Frame rate (null driver, not real timing) | 43.3 fps, median 21.1 ms, p99 35.0 ms |
-- Saves backed up before use: `C:\VRLabbackup\EnshroudedVR\saves-2026-11-07` (RigB). The game saved My World 1 during
+- Saves backed up before use: `C:\VRLab\backup\EnshroudedVR\saves-2026-11-07` (RigB). The game saved My World 1 during
   launch 3; the backup holds the files from before.
 
 ## Open questions
