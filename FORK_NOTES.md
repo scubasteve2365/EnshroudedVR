@@ -39,16 +39,25 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 
 | File | Line (at 0.9.22) | Change | Why | Status |
 |---|---|---|---|---|
-| (none yet) | | | | |
+| `source/vrmod/layer/mod_update_check.hpp` | 42 (new line in `start()`) | `start()` logs `mod_update_check` `"skipped":"off in this fork"` and returns before any look-up | Update check off (Steve, 2026-11-07) | Built, tests pass 2026-11-07. Log line not verified live |
+| `source/vrmod/tools/pack_release.ps1` | 69 | No longer copies `Update-EnshroudedVR.ps1` into the package | Update check off | Edited 2026-11-07. Script not run (needs `vrmod/output` shaders, see HANDOFF.md) |
+| `source/vrmod/tools/pack_release.ps1` | 7 | `-Repository` default `scubasteve2365/EnshroudedVR` | No momotori repo in the package manifest | Edited 2026-11-07. Script not run |
+| `source/vrmod/settings/vr_setting_app.cpp` | 664, 683, 693, 732, 733 | No newest release line; `startLatestCheck()` and `startUpdate()` return at once; row reads "Version"; "Update now" button hidden | Update check off | Built 2026-11-07. Window not looked at (not verified) |
+| `source/vrmod/package/Update-EnshroudedVR.ps1` | 13 | `$DefaultRepository = 'scubasteve2365/EnshroudedVR'` | Safety, script no longer shipped | Edited 2026-11-07 |
+| `source/vrmod/include/evr/mod_update.hpp` | 16 | `defaultRepository="scubasteve2365/EnshroudedVR"` | Safety, unused with the check off | Built, `mod_update` test passes 2026-11-07 |
+| `source/vrmod/tests/mod_update_tests.cpp` | 15, 16 | Manifest parse test uses `scubasteve2365/EnshroudedVR` | Follow the new default | Passes 2026-11-07 |
+| `source/vrmod/config/EnshroudedVR.defaults.ini` | 13 | `[Online] Sync=0` | Co-op sync off by default | Edited 2026-11-07. `"online":false` in a live log not verified |
+| `source/vrmod/include/evr/vr_settings.hpp` | 139 | `Values{... online=false ...}` | Sync off when the ini has no `Sync` line | Built, `vr_settings` test passes 2026-11-07 |
+| `source/vrmod/tests/vr_settings_tests.cpp` | 23 | Expects `read("").online` false | Follow the new default | Passes 2026-11-07 |
 
-## Planned touch points: offline and update check (not yet changed)
+## Planned touch points: offline and update check (made 2026-11-07, see the table above)
 
 **Decision (Steve, 2026-11-07): the update check is OFF completely.** No in-game update notice, no check when the
 settings exe starts, no "Update now" button. Players update by hand from the release page. Co-op sync is off by default.
 The mod makes no network calls of its own.
 
-Found by reading 0.9.22 on 2026-11-07 (cloud session, not built). To be made and proven in the first RigB work block,
-before any build leaves RigB.
+Found by reading 0.9.22 on 2026-11-07 (cloud session). Made on RigB on 2026-11-07, see "Touch points" above. Kept here
+as the record of what each line was before.
 
 | File | Line (0.9.22) | Now | Fork change |
 |---|---|---|---|

@@ -4,7 +4,7 @@ param(
     # The GitHub repository whose releases the update button looks at (EnshroudedVR\Update-EnshroudedVR.ps1 reads it from
     # the package's manifest). -ReleaseZip: also EnshroudedVR-<Version>.zip in vrmod\release, the asset of the release with the
     # tag EnshroudedVR-<Version> (user, 2026-10-19: release files go into the work folder, not onto the desktop).
-    [ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')][string]$Repository='momotori01/ENSHROUDED-VR-MOD',
+    [ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')][string]$Repository='scubasteve2365/EnshroudedVR',
     [switch]$ReleaseZip
 )
 # The package for other players (user, 2026-10-14: "distributed by git", "works by dropping all its contents into
@@ -66,7 +66,7 @@ foreach($never in @('world-resource-proof.txt','world-resource-provenance.json',
     if($profileFiles.Name -contains $never){throw "the profile must not hold $never"}}
 Copy-Item -LiteralPath "$mod/config/EnshroudedVR.defaults.ini" -Destination $evr
 Copy-Item -LiteralPath "$mod/package/README.txt" -Destination $evr
-Copy-Item -LiteralPath "$mod/package/Update-EnshroudedVR.ps1" -Destination $evr   # the update button's (settings/vr_setting_app.cpp)
+# fork (scubasteve2365): Update-EnshroudedVR.ps1 is not shipped, the update check is off (FORK_NOTES.md)
 Copy-Item -LiteralPath (Join-Path $game 'references/OpenXR-SDK/LICENSE') -Destination "$evr/licenses/OpenXR-SDK-LICENSE.txt"
 Copy-Item -LiteralPath (Join-Path $game 'references/minhook/LICENSE.txt') -Destination "$evr/licenses/MinHook-LICENSE.txt"
 $build=(Get-Content -LiteralPath "$mod/config/profiles/build26430625.json" -Raw | ConvertFrom-Json)

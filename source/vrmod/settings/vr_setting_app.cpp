@@ -661,7 +661,7 @@ void post(UINT message,WPARAM w,std::wstring text){PostMessageW(g_window,message
 // Two lines: what is installed and the newest release; a third with what the last update said.
 void showVersions(){
     std::wstring text=L"Installed: "+(g_installedVersion.empty()?std::wstring(L"unknown"):g_installedVersion);
-    if(!exists(updaterPath()))text+=L"\nNewest: EnshroudedVR\\Update-EnshroudedVR.ps1 is missing";
+    if(true){}   // fork (scubasteve2365): the update check is off, no newest release line (FORK_NOTES.md)
     else if(!g_latestChecked)text+=L"\nNewest: checking...";
     else if(g_latestVersion.empty())text+=L"\nNewest: could not check (no internet?)";
     else text+=L"\nNewest: "+g_latestVersion+(upToDate()?L"  (you have it / 最新です)":L"");
@@ -680,6 +680,7 @@ void startGame(){
     status(r>32?L"Starting the game through Steam...\nSteam からゲームを起動しています":L"Steam could not be asked to start the game - start it from Steam.\nSteam から起動してください");
 }
 void startLatestCheck(){
+    g_latestChecked=true;showVersions();return;   // fork (scubasteve2365): no look-up (FORK_NOTES.md)
     if(!exists(updaterPath())){g_latestChecked=true;showVersions();return;}
     const std::wstring command=updaterCommand(L"-CheckOnly");
     std::thread([command]{std::wstring latest;
@@ -689,6 +690,7 @@ void startLatestCheck(){
 }
 void startUpdate(){
     auto note=[](const wchar_t* text,bool bad){g_updateNote=text;g_updateNoteBad=bad;showVersions();};
+    if(true)return;   // fork (scubasteve2365): no update from here (FORK_NOTES.md)
     if(gameRunning()){note(L"Close the game first. / ゲームを閉じてください",true);return;}
     if(!exists(updaterPath())){note(L"EnshroudedVR\\Update-EnshroudedVR.ps1 is missing. Extract the mod again.",true);return;}
     const std::wstring old=selfPath()+L".old";DeleteFileW(old.c_str());
@@ -727,8 +729,8 @@ void build(){
     row(L"Start game",L"Starts Enshrouded through Steam with these settings.\nこの設定でゲームを開始（Steam 経由）");
     g_btStart=part(L"BUTTON",L"Start game",BS_PUSHBUTTON|WS_TABSTOP|WS_GROUP,kRight,g_y+6,120,30,ID_START);
     next(kRowHeight-16);
-    row(L"Update",L"Gets the newest version of this mod.\nYour settings are kept.\n最新版に更新します（設定はそのまま）");
-    g_btUpdate=part(L"BUTTON",L"Update now",BS_PUSHBUTTON|WS_TABSTOP|WS_GROUP,kRight,g_y+6,120,30,ID_UPDATE);
+    row(L"Version",L"The installed version of this mod.\nNew versions: download the zip from the release page.");   // fork (scubasteve2365)
+    g_btUpdate=part(L"BUTTON",L"Update now",BS_PUSHBUTTON|WS_TABSTOP|WS_GROUP,kRight,g_y+6,120,30,ID_UPDATE);ShowWindow(g_btUpdate,SW_HIDE);   // fork (scubasteve2365)
     g_stUpdate=part(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,kRight+134,g_y+4,kWidth-kRight-134-kLeft,64);
     next(kRowHeight+4);
     row(L"Play mode",L"motion VR: the headset and motion controllers.\ncontroller VR: the headset shows the game, played with an Xbox controller - FPS in first person, TPS with the game's third-person camera (switch in the game's start menu with RT).\nDesktop: on your monitor, without VR.\nOther VR players' movements show in all.\n動作モード：モーションVR／コントローラーVR（一人称・三人称）／デスクトップ");

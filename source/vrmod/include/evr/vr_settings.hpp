@@ -136,7 +136,7 @@ inline const std::vector<std::string>& fitViewNames(){static const std::vector<s
 enum class Style {Motion,PadFirst,PadThird};
 inline const std::vector<std::string>& styleNames(){static const std::vector<std::string> names{"Motion","PadFirst","PadThird"};return names;}
 constexpr int padTiltLow=0,padTiltHigh=90;
-struct Values {bool vr=false,online=true;double renderScale=.8;std::string dlss;double sharpness=.2;int keepLogs=8;bool alternateEyes=false;std::string giQuality;int eyeWarp=0;
+struct Values {bool vr=false,online=false;double renderScale=.8;std::string dlss;double sharpness=.2;int keepLogs=8;bool alternateEyes=false;std::string giQuality;int eyeWarp=0;
     bool realCrouch=true;int crouchDrop=30;int swingSpeed=100;bool armSwim=true;bool hitStop=true;bool uiAutoHide=true;bool menuRefresh=false;
     bool snapTurn=false;int snapTurnAngle=motion::snapAngleDefault;
     double afwRenderScale=0;std::string afwDlss;int afwPacing=0;

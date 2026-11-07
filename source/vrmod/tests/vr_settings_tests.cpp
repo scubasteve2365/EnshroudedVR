@@ -20,7 +20,7 @@ int main(){try{unsigned n=0;auto ck=[&](bool b,int line=__builtin_LINE()){++n;if
  {auto bad=set(set(set(set(ini,"Picture","RenderScale","9"),"Picture","Dlss","Best"),"Log","Keep","-1"),"Mode","VR","yes");const auto b=read(bad);
   ck(!b.vr&&b.renderScale==.8&&b.dlss.empty()&&b.keepLogs==8);
   const auto ok=read(set(set(set(ini,"Picture","RenderScale","1.0"),"Picture","Dlss","performance"),"Log","Keep","3"));ck(ok.vr&&ok.renderScale==1.&&ok.dlss.empty()&&ok.keepLogs==3);
-  ck(!read("").vr&&read("").online&&read("").keepLogs==8&&read("garbage\n=\n[").dlss.empty()&&read(set(ini,"Log","Keep","0")).keepLogs==0);
+  ck(!read("").vr&&!read("").online&&read("").keepLogs==8&&read("garbage\n=\n[").dlss.empty()&&read(set(ini,"Log","Keep","0")).keepLogs==0);
   // One eye a frame: off unless [Picture] AlternateEyes=1.
   ck(!read(ini).alternateEyes&&read(set(ini,"Picture","AlternateEyes","1")).alternateEyes&&!read(set(ini,"Picture","AlternateEyes","2")).alternateEyes);
   // The GI quality of VR: not read any more (2026-10-25) - a VR start keeps the game's own GI, whatever the file says.

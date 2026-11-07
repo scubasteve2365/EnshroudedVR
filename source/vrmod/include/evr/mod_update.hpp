@@ -13,7 +13,7 @@
 #include <string>
 namespace evr::modupdate {
 inline constexpr const char* noticeText="MOD Update";inline constexpr const wchar_t* wideNotice=L"MOD Update";
-inline constexpr const char* defaultRepository="momotori01/ENSHROUDED-VR-MOD";
+inline constexpr const char* defaultRepository="scubasteve2365/EnshroudedVR";
 // The slow blink: 1.2 s shown, 0.8 s not ("VR Now Loading..." blinks 0.5 / 0.5).
 inline constexpr uint64_t blinkPeriodMs=2000,blinkShownMs=1200;
 inline bool blinkShown(uint64_t nowMs){return nowMs%blinkPeriodMs<blinkShownMs;}

@@ -10,7 +10,7 @@
 param([switch]$CheckOnly, [switch]$Yes, [switch]$AllowDevelopmentFolder)
 $ErrorActionPreference = 'Stop'
 
-$DefaultRepository = 'momotori01/ENSHROUDED-VR-MOD'
+$DefaultRepository = 'scubasteve2365/EnshroudedVR'
 $BackupsKept = 3
 
 # The installed package's record: its version and the repository its releases come from.

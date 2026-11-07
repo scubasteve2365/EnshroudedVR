@@ -12,8 +12,8 @@ int main(){try{unsigned n=0;auto ck=[&](bool b){++n;if(!b)throw std::runtime_err
  // The release's tag as the updater accepts it.
  ck(tagVersion("EnshroudedVR-0.9.12")==Version{0,9,12}&&!tagVersion("v0.9.12")&&!tagVersion("EnshroudedVR-0.9")&&!tagVersion("EnshroudedVR-"));
  // Fields of the manifest (tools/pack_release.ps1 writes it with ConvertTo-Json: "key":  "value", two spaces).
- const std::string manifest="{\r\n  \"name\":  \"Enshrouded VR MOD\",\r\n  \"version\":  \"0.9.9\",\r\n  \"packed\":  \"20261019-164709\",\r\n  \"repository\":  \"momotori01/ENSHROUDED-VR-MOD\",\r\n  \"files\": [{\"path\": \"dinput8.dll\"}]\r\n}";
- const auto i=installed(manifest);ck(i.version==Version{0,9,9}&&i.repository=="momotori01/ENSHROUDED-VR-MOD");
+ const std::string manifest="{\r\n  \"name\":  \"Enshrouded VR MOD\",\r\n  \"version\":  \"0.9.9\",\r\n  \"packed\":  \"20261019-164709\",\r\n  \"repository\":  \"scubasteve2365/EnshroudedVR\",\r\n  \"files\": [{\"path\": \"dinput8.dll\"}]\r\n}";
+ const auto i=installed(manifest);ck(i.version==Version{0,9,9}&&i.repository=="scubasteve2365/EnshroudedVR");
  ck(!installed("{}").version&&installed("{}").repository==defaultRepository);
  ck(installed("{\"version\":\"1.0.0\",\"repository\":\"evil/../x y\"}").repository==defaultRepository);   // an odd repository is not used
  ck(repositoryValid("a/b")&&!repositoryValid("a")&&!repositoryValid("/b")&&!repositoryValid("a/")&&!repositoryValid("a/b/c")&&!repositoryValid("a b/c"));
