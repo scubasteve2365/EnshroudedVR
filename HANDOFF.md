@@ -141,7 +141,7 @@ Nothing to add on RigA. Watcher version 5 finds the game folder from the Steam a
   | Both eyes every frame | `eyes_drawn` 3 on 1298 of 1298 frames |
   | DLSS | Separate DLSS context and NGX feature handle for the left eye, the right eye and the flat view |
   | Frame rate (null driver, not real timing) | 43.3 fps, median 21.1 ms, p99 35.0 ms |
-- Saves backed up before use: `C:\VRLabackup\EnshroudedVR\saves-2026-11-07` (RigB). The game saved My World 1 during
+- Saves backed up before use: `C:\VRLabbackup\EnshroudedVR\saves-2026-11-07` (RigB). The game saved My World 1 during
   launch 3; the backup holds the files from before.
 
 ## Open questions
