@@ -1,0 +1,640 @@
+{
+  "name": "EnshroudedVR",
+  "steam_appid": 1203620,
+  "game_dir": "D:\\SteamLibrary\\steamapps\\common\\Enshrouded",
+  "exe": "enshrouded.exe",
+  "launch": "exe",
+  "launch_timeout_s": 240,
+  "log": "EnshroudedVR\\logs\\loader.log",
+  "command_file": "vrlab_command.txt",
+  "deploy": [
+    {
+      "from": "stage\\dinput8.dll",
+      "to": "dinput8.dll"
+    },
+    {
+      "from": "stage\\Enshrouded VR setting.exe",
+      "to": "Enshrouded VR setting.exe"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\EnshroudedVR.defaults.ini",
+      "to": "EnshroudedVR\\EnshroudedVR.defaults.ini"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\EnshroudedVR.ini",
+      "to": "EnshroudedVR\\EnshroudedVR.ini"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\PACKAGE_MANIFEST.json",
+      "to": "EnshroudedVR\\PACKAGE_MANIFEST.json"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\README.txt",
+      "to": "EnshroudedVR\\README.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\version.txt",
+      "to": "EnshroudedVR\\version.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\bin\\evr_diagnostic.dll",
+      "to": "EnshroudedVR\\bin\\evr_diagnostic.dll"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\bin\\evr_hooks.dll",
+      "to": "EnshroudedVR\\bin\\evr_hooks.dll"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\bin\\evr_layer.json",
+      "to": "EnshroudedVR\\bin\\evr_layer.json"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\bin\\openxr_loader.dll",
+      "to": "EnshroudedVR\\bin\\openxr_loader.dll"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\gi_probe.spv",
+      "to": "EnshroudedVR\\data\\gi_probe.spv"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\shadow_receiver.spv",
+      "to": "EnshroudedVR\\data\\shadow_receiver.spv"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\shaders.txt",
+      "to": "EnshroudedVR\\data\\shaders.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\licenses\\MinHook-LICENSE.txt",
+      "to": "EnshroudedVR\\licenses\\MinHook-LICENSE.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\licenses\\OpenXR-SDK-LICENSE.txt",
+      "to": "EnshroudedVR\\licenses\\OpenXR-SDK-LICENSE.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\controller-ui-fixture.txt",
+      "to": "EnshroudedVR\\data\\profile\\controller-ui-fixture.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\hand-curl-closed-pose.bin",
+      "to": "EnshroudedVR\\data\\profile\\hand-curl-closed-pose.bin"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-attachments-observe.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-attachments-observe.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-body-ik.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-body-ik.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-animation.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-bow-animation.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-draw.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-bow-draw.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-physical-cancel.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-bow-physical-cancel.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-physical-pose.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-bow-physical-pose.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-physical-release.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-bow-physical-release.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-spawn-observe.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-bow-spawn-observe.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-tracked-aim.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-bow-tracked-aim.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-camera-modes.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-camera-modes.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-culling-history.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-culling-history.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-desktop-skip-vfx.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-desktop-skip-vfx.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-desktop-skip.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-desktop-skip.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-detail-bindings.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-detail-bindings.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-early-xr.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-early-xr.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-edge-tint.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-edge-tint.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-endurance.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-endurance.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-equipment-observer.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-equipment-observer.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-eye-frustum.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-eye-frustum.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-eye-private-transient.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-eye-private-transient.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-fog-projection.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-fog-projection.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-hand-curl.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-hand-curl.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-hands-only.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-hands-only.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-head-visibility.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-head-visibility.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-input-head-walking.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-input-head-walking.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-input-observer.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-input-observer.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-live-guard.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-live-guard.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-live-held-items.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-live-held-items.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-live-melee-contact.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-live-melee-contact.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-live-melee.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-live-melee.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-menu-pointer.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-menu-pointer.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-motion-hands.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-motion-hands.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-motion-visual.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-motion-visual.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-native-grip-observe.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-native-grip-observe.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-quick-slot-motion.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-quick-slot-motion.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-ranged-aim.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-ranged-aim.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-ranged-animation.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-ranged-animation.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-root-camera.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-root-camera.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-shadow-projection.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-shadow-projection.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-share-vfx-decals.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-share-vfx-decals.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-share-vfx-lights.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-share-vfx-lights.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-share-vfx-models.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-share-vfx-models.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-shared-culling-camera.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-shared-culling-camera.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-shared-update-policy.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-shared-update-policy.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-shield-mount.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-shield-mount.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-two-hand-wield.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-two-hand-wield.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-ui-auto-hide.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-ui-auto-hide.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-vfx-transparent-observe.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-vfx-transparent-observe.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-vfx-transparent-render.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-vfx-transparent-render.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-water-feedback.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-water-feedback.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\data\\profile\\world-weapon-mount.txt",
+      "to": "EnshroudedVR\\data\\profile\\world-weapon-mount.txt"
+    }
+  ],
+  "riga": {
+    "drop": "\\\\STEVE-OFFICE\\VRDrop",
+    "game": "EnshroudedVR",
+    "files": [
+      {
+        "from": "stage\\dinput8.dll",
+        "name": "dinput8.dll",
+        "to": "dinput8.dll"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\EnshroudedVR.defaults.ini",
+        "name": "EnshroudedVR_EnshroudedVR.defaults.ini",
+        "to": "EnshroudedVR\\EnshroudedVR.defaults.ini"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\EnshroudedVR.ini",
+        "name": "EnshroudedVR_EnshroudedVR.ini",
+        "to": "EnshroudedVR\\EnshroudedVR.ini"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\PACKAGE_MANIFEST.json",
+        "name": "EnshroudedVR_PACKAGE_MANIFEST.json",
+        "to": "EnshroudedVR\\PACKAGE_MANIFEST.json"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\README.txt",
+        "name": "EnshroudedVR_README.txt",
+        "to": "EnshroudedVR\\README.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\version.txt",
+        "name": "EnshroudedVR_version.txt",
+        "to": "EnshroudedVR\\version.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\bin\\evr_diagnostic.dll",
+        "name": "EnshroudedVR_bin_evr_diagnostic.dll",
+        "to": "EnshroudedVR\\bin\\evr_diagnostic.dll"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\bin\\evr_hooks.dll",
+        "name": "EnshroudedVR_bin_evr_hooks.dll",
+        "to": "EnshroudedVR\\bin\\evr_hooks.dll"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\bin\\evr_layer.json",
+        "name": "EnshroudedVR_bin_evr_layer.json",
+        "to": "EnshroudedVR\\bin\\evr_layer.json"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\bin\\openxr_loader.dll",
+        "name": "EnshroudedVR_bin_openxr_loader.dll",
+        "to": "EnshroudedVR\\bin\\openxr_loader.dll"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\gi_probe.spv",
+        "name": "EnshroudedVR_data_gi_probe.spv",
+        "to": "EnshroudedVR\\data\\gi_probe.spv"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\shadow_receiver.spv",
+        "name": "EnshroudedVR_data_shadow_receiver.spv",
+        "to": "EnshroudedVR\\data\\shadow_receiver.spv"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\shaders.txt",
+        "name": "EnshroudedVR_data_shaders.txt",
+        "to": "EnshroudedVR\\data\\shaders.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\licenses\\MinHook-LICENSE.txt",
+        "name": "EnshroudedVR_licenses_MinHook-LICENSE.txt",
+        "to": "EnshroudedVR\\licenses\\MinHook-LICENSE.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\licenses\\OpenXR-SDK-LICENSE.txt",
+        "name": "EnshroudedVR_licenses_OpenXR-SDK-LICENSE.txt",
+        "to": "EnshroudedVR\\licenses\\OpenXR-SDK-LICENSE.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\controller-ui-fixture.txt",
+        "name": "EnshroudedVR_data_profile_controller-ui-fixture.txt",
+        "to": "EnshroudedVR\\data\\profile\\controller-ui-fixture.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\hand-curl-closed-pose.bin",
+        "name": "EnshroudedVR_data_profile_hand-curl-closed-pose.bin",
+        "to": "EnshroudedVR\\data\\profile\\hand-curl-closed-pose.bin"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-attachments-observe.txt",
+        "name": "EnshroudedVR_data_profile_world-attachments-observe.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-attachments-observe.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-body-ik.txt",
+        "name": "EnshroudedVR_data_profile_world-body-ik.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-body-ik.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-animation.txt",
+        "name": "EnshroudedVR_data_profile_world-bow-animation.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-bow-animation.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-draw.txt",
+        "name": "EnshroudedVR_data_profile_world-bow-draw.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-bow-draw.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-physical-cancel.txt",
+        "name": "EnshroudedVR_data_profile_world-bow-physical-cancel.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-bow-physical-cancel.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-physical-pose.txt",
+        "name": "EnshroudedVR_data_profile_world-bow-physical-pose.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-bow-physical-pose.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-physical-release.txt",
+        "name": "EnshroudedVR_data_profile_world-bow-physical-release.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-bow-physical-release.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-spawn-observe.txt",
+        "name": "EnshroudedVR_data_profile_world-bow-spawn-observe.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-bow-spawn-observe.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-bow-tracked-aim.txt",
+        "name": "EnshroudedVR_data_profile_world-bow-tracked-aim.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-bow-tracked-aim.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-camera-modes.txt",
+        "name": "EnshroudedVR_data_profile_world-camera-modes.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-camera-modes.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-culling-history.txt",
+        "name": "EnshroudedVR_data_profile_world-culling-history.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-culling-history.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-desktop-skip-vfx.txt",
+        "name": "EnshroudedVR_data_profile_world-desktop-skip-vfx.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-desktop-skip-vfx.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-desktop-skip.txt",
+        "name": "EnshroudedVR_data_profile_world-desktop-skip.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-desktop-skip.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-detail-bindings.txt",
+        "name": "EnshroudedVR_data_profile_world-detail-bindings.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-detail-bindings.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-early-xr.txt",
+        "name": "EnshroudedVR_data_profile_world-early-xr.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-early-xr.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-edge-tint.txt",
+        "name": "EnshroudedVR_data_profile_world-edge-tint.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-edge-tint.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-endurance.txt",
+        "name": "EnshroudedVR_data_profile_world-endurance.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-endurance.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-equipment-observer.txt",
+        "name": "EnshroudedVR_data_profile_world-equipment-observer.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-equipment-observer.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-eye-frustum.txt",
+        "name": "EnshroudedVR_data_profile_world-eye-frustum.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-eye-frustum.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-eye-private-transient.txt",
+        "name": "EnshroudedVR_data_profile_world-eye-private-transient.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-eye-private-transient.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-fog-projection.txt",
+        "name": "EnshroudedVR_data_profile_world-fog-projection.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-fog-projection.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-hand-curl.txt",
+        "name": "EnshroudedVR_data_profile_world-hand-curl.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-hand-curl.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-hands-only.txt",
+        "name": "EnshroudedVR_data_profile_world-hands-only.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-hands-only.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-head-visibility.txt",
+        "name": "EnshroudedVR_data_profile_world-head-visibility.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-head-visibility.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-input-head-walking.txt",
+        "name": "EnshroudedVR_data_profile_world-input-head-walking.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-input-head-walking.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-input-observer.txt",
+        "name": "EnshroudedVR_data_profile_world-input-observer.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-input-observer.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-live-guard.txt",
+        "name": "EnshroudedVR_data_profile_world-live-guard.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-live-guard.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-live-held-items.txt",
+        "name": "EnshroudedVR_data_profile_world-live-held-items.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-live-held-items.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-live-melee-contact.txt",
+        "name": "EnshroudedVR_data_profile_world-live-melee-contact.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-live-melee-contact.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-live-melee.txt",
+        "name": "EnshroudedVR_data_profile_world-live-melee.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-live-melee.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-menu-pointer.txt",
+        "name": "EnshroudedVR_data_profile_world-menu-pointer.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-menu-pointer.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-motion-hands.txt",
+        "name": "EnshroudedVR_data_profile_world-motion-hands.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-motion-hands.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-motion-visual.txt",
+        "name": "EnshroudedVR_data_profile_world-motion-visual.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-motion-visual.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-native-grip-observe.txt",
+        "name": "EnshroudedVR_data_profile_world-native-grip-observe.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-native-grip-observe.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-quick-slot-motion.txt",
+        "name": "EnshroudedVR_data_profile_world-quick-slot-motion.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-quick-slot-motion.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-ranged-aim.txt",
+        "name": "EnshroudedVR_data_profile_world-ranged-aim.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-ranged-aim.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-ranged-animation.txt",
+        "name": "EnshroudedVR_data_profile_world-ranged-animation.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-ranged-animation.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-root-camera.txt",
+        "name": "EnshroudedVR_data_profile_world-root-camera.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-root-camera.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-shadow-projection.txt",
+        "name": "EnshroudedVR_data_profile_world-shadow-projection.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-shadow-projection.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-share-vfx-decals.txt",
+        "name": "EnshroudedVR_data_profile_world-share-vfx-decals.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-share-vfx-decals.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-share-vfx-lights.txt",
+        "name": "EnshroudedVR_data_profile_world-share-vfx-lights.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-share-vfx-lights.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-share-vfx-models.txt",
+        "name": "EnshroudedVR_data_profile_world-share-vfx-models.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-share-vfx-models.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-shared-culling-camera.txt",
+        "name": "EnshroudedVR_data_profile_world-shared-culling-camera.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-shared-culling-camera.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-shared-update-policy.txt",
+        "name": "EnshroudedVR_data_profile_world-shared-update-policy.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-shared-update-policy.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-shield-mount.txt",
+        "name": "EnshroudedVR_data_profile_world-shield-mount.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-shield-mount.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-two-hand-wield.txt",
+        "name": "EnshroudedVR_data_profile_world-two-hand-wield.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-two-hand-wield.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-ui-auto-hide.txt",
+        "name": "EnshroudedVR_data_profile_world-ui-auto-hide.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-ui-auto-hide.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-vfx-transparent-observe.txt",
+        "name": "EnshroudedVR_data_profile_world-vfx-transparent-observe.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-vfx-transparent-observe.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-vfx-transparent-render.txt",
+        "name": "EnshroudedVR_data_profile_world-vfx-transparent-render.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-vfx-transparent-render.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-water-feedback.txt",
+        "name": "EnshroudedVR_data_profile_world-water-feedback.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-water-feedback.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\data\\profile\\world-weapon-mount.txt",
+        "name": "EnshroudedVR_data_profile_world-weapon-mount.txt",
+        "to": "EnshroudedVR\\data\\profile\\world-weapon-mount.txt"
+      }
+    ],
+    "logs": [
+      {
+        "root": "game",
+        "path": "EnshroudedVR\\logs\\loader.old.log"
+      }
+    ]
+  }
+}
