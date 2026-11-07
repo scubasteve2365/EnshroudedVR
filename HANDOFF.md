@@ -55,8 +55,8 @@ and scan the whole history (reference section 13).
    SteamVR null driver. Evidence: mod log, both eye snapshots, stereo by script, frame time.
 8. Read the DLSS observer log to answer the per-eye history question.
 9. Make the offline changes from `FORK_NOTES.md` (update check off, sync off, no momotori repo anywhere), rebuild, run the tests, prove from the log that there is no update look-up and no sync.
-10. Write the RigA watcher entry and hand off unchanged 0.9.22 TPS for Steve's baseline headset test (Pimax and Quest 3).
+10. Write the RigA watcher entry and hand off 0.9.22 TPS with only the offline changes for Steve's baseline headset test (Pimax and Quest 3). Never hand off a build that still has the update check or sync on.
 
 ## What Steve should test next in a headset
 
-Nothing yet. First hand-off will be unchanged 0.9.22 in TPS mode, so he can list what he likes and dislikes.
+Nothing yet. First hand-off will be 0.9.22 in TPS mode with only the offline changes, so he can list what he likes and dislikes.
