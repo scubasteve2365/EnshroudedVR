@@ -1,0 +1,7 @@
+source/references/
+source/vrmod/build/
+source/vrmod/dist/
+source/vrmod/release/
+dist/
+release/
+output/
