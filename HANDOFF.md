@@ -2,7 +2,7 @@
 
 Where Enshrouded VR stands right now. Update at the end of every work block.
 
-Last updated: 2026-11-07, first RigB work block (setup and build, the game was not launched).
+Last updated: 2026-11-07, RigB first launch block (three launches, native stereo in controller VR TPS proven).
 
 ## State
 
@@ -10,10 +10,10 @@ Last updated: 2026-11-07, first RigB work block (setup and build, the game was n
 |---|---|
 | Repo | github.com/scubasteve2365/EnshroudedVR (private) |
 | RigB clone | `C:\VRLab\games\EnshroudedVR`, remotes `origin` (Steve's fork) and `upstream` (momotori01/ENSHROUDED-VR-MOD) |
-| Working branch | `claude/project-thread-9lr82i`: upstream 0.9.22 + docs + offline changes + `lab.json` |
+| Working branch | `claude/project-thread-9lr82i`: upstream 0.9.22 + docs + offline changes + `lab.json` + `fork/stage_package.ps1` |
 | `upstream` / `main` | Both still at momotori 0.9.22 (`8ce1559`, game build 26430625) |
 | Game on RigB | `D:\SteamLibrary\steamapps\common\Enshrouded`, Steam build 26430625, fully installed. `enshrouded.exe` sha256 `5d9ef2f140b8ed49e30dbee655841b89d08baec20f799a1817e171a18a850c77`, same as momotori's `config/profiles/build26430625.json` |
-| Last good build | Offline build of 0.9.22, built and unit tested on RigB 2026-11-07. Never launched, never deployed |
+| Last good build | Offline build of 0.9.22 (stage of 2026-11-07 10:07), deployed on RigB (69 of 69 sha256 OK) and played in controller VR TPS on the null driver: native stereo, DLSS per eye, update check off, sync off, all shown in the logs. Hooks `evr_hooks.dll` sha256 `04459d23f6f2c45e8afdfcd5cb2ccaef8bec51a31d8238e0a0e882cace0a8e66`, layer `evr_diagnostic.dll` `132532214f09d57a7dc92f4483f85916223c71bb10510218939f60e44429f11f`, `dinput8.dll` `b9f3fbae5513a294452f6ce24a75a0579d57f01c0a46eb91bf8fa744a791920b` |
 | On RigA | Nothing from this repo |
 
 ### Binaries of the offline build (RigB, 2026-11-07)
@@ -103,14 +103,13 @@ of every built .dll and .exe:
 - `lab.json` is written: game exe `D:\SteamLibrary\steamapps\common\Enshrouded\enshrouded.exe`, app ID 1203620, log
   `EnshroudedVR\logs\loader.log`, 69 deploy files (the 0.9.22 package layout), 68 RigA files (the settings exe is left
   out: RigA's watcher blocks .exe).
-- Every `from` points into `stage\` (git ignored), which does not exist yet. **Not deployed.**
+- Every `from` points into `stage\` (git ignored), filled by `sourcermodork\stage_package.ps1 -LabIni` (see
+  FORK_NOTES.md "New files"). Deployed 2026-11-07: 69 of 69 sha256 OK.
 - Why a stage folder: `pack_release.ps1` cannot run from the repo. It needs the two replacement shaders from
-  `vrmod/output/shadow-receiver-live-20261102-26320373` and `vrmod/output/gi-probe-fallback-20261010`, and writes
-  `data/profile` with `run_play_session.ps1`, which needs `test_env` files. None of that is published.
-- Plan for the next block: a small fork script (`source/vrmod/fork/stage_package.py`) that fills `stage\` with our
-  built binaries plus `data\` (shaders, `shaders.txt`, profile) taken from momotori's 0.9.22 release zip, hash checked
-  against his `PACKAGE_MANIFEST.json`, our `EnshroudedVR.defaults.ini`, and an `EnshroudedVR.ini` for lab runs
-  (`[Mode] VR=1`, `Style=PadThird`, `[Online] Sync=0`). No `Update-EnshroudedVR.ps1`.
+  `vrmod/output/...` and writes `data/profile` with `run_play_session.ps1`, which needs `test_env` files. None of that is
+  published, so the stage script takes those files from momotori's 0.9.22 release zip, hash checked against his manifest.
+- The lab ini in the stage has `VR=1`, `Style=PadThird`, `Sync=0`. A RigA hand-off would overwrite Steve's
+  `EnshroudedVR.ini` with it; that is what we want for the first baseline, but say so in the hand-off note.
 - Logs on RigA: the watcher reads .log/.txt/.ini only. momotori's per-start logs are `.jsonl` in
   `EnshroudedVR\logs\<time>\`, so `riga_logs` gets `loader.log` only. If we need the .jsonl files from RigA, that is a
   watcher change for Steve (or the mod's own bug report zip).
@@ -127,30 +126,47 @@ Nothing to add on RigA. Watcher version 5 finds the game folder from the Steam a
   calls (see `FORK_NOTES.md`), these docs written.
 - 2026-11-07 (RigB): cloned, SDKs fetched, 0.9.22 built with VS 2022 and tested, offline changes made, built and
   tested, `lab.json` written, game install checked (build and exe hash match).
+- 2026-11-07 (RigB, first launch block): stage script, deploy, three launches (RE_NOTES.md "Findings log"):
+  | Launch | Mode | Result |
+  |---|---|---|
+  | 1 | VR TPS | Hung after 10 frames inside SteamVR's runtime while the SteamVR dashboard was up. Logs kept |
+  | 2 | Desktop (VR=0) | Main menu fine, quit from the menu |
+  | 3 | VR TPS, dashboard hidden first | Offline world "My World 1", VR running, bug report capture, all checks below |
+  | Check (launch 3) | Result |
+  |---|---|
+  | Update check | `mod_update_check "skipped":"off in this fork"` |
+  | Co-op sync | `"online":false`, loader `Sync=0` |
+  | GitHub | No connection (netstat); the game's own TCP to 128.140.56.8:443 (Hetzner) only |
+  | Stereo | 51 pairs, same XR frame per pair; vertical offset median 0.00 px (max 0.86); near +28 px, far +1 to +4 px |
+  | Both eyes every frame | `eyes_drawn` 3 on 1298 of 1298 frames |
+  | DLSS | Separate DLSS context and NGX feature handle for the left eye, the right eye and the flat view |
+  | Frame rate (null driver, not real timing) | 43.3 fps, median 21.1 ms, p99 35.0 ms |
+- Saves backed up before use: `C:\VRLabackup\EnshroudedVR\saves-2026-11-07` (RigB). The game saved My World 1 during
+  launch 3; the backup holds the files from before.
 
 ## Open questions
 
 1. Answered 2026-11-07: Steve wants the update check off completely (in-game notice and settings exe). Co-op sync off by default.
-2. Does the game open a solo world with the RigB firewall rule in place? (not verified)
-3. Does each eye get its own DLSS history in 0.9.22? (not verified)
+2. Answered 2026-11-07: Steve says no firewall rule is needed. The game opened an Offline session; it still talks to its own backend (128.140.56.8:443).
+3. Answered 2026-11-07: each eye has its own DLSS instance (separate NGX feature handles, RE_NOTES.md). That each keeps its own history follows from NGX, not measured.
 4. Does 0.9.22 work on Quest 3 through Virtual Desktop? momotori says "tested with SteamVR" only (not verified)
-5. The earlier Enshrouded lab folder (session 1, cutscene camera anchor) is not on RigB: nothing under
+5. Launch 1 hang: was it the SteamVR dashboard? Did not repeat with the dashboard hidden. Watch for it on RigA (players dismiss the dashboard themselves).
+6. PresentMon gives nothing on RigB ("is this account in Performance Log Users?"). Steve's call if we want it.
+7. The earlier Enshrouded lab folder (session 1, cutscene camera anchor) is not on RigB: nothing under
    `C:\VRLab\games` or `C:\VRLab\evidence`, and no lab repo commit mentions Enshrouded. Where are those notes, if anywhere?
 
 ## Next work block on RigB (plan)
 
-1. Steve confirms the firewall rule for `enshrouded.exe` exists on RigB (SETUP_GUIDE.md step 4). Steve's call.
-2. Write `fork/stage_package.py`, fill `stage\`, record the hashes above.
-3. `lab.py EnshroudedVR deploy` (sha256 OK on every file).
-4. First launch in controller VR TPS (`[Mode] VR=1`, `Style=PadThird`, `[Online] Sync=0`) on the SteamVR null driver.
-   Evidence: `mod_update_check` "off in this fork" and `"online":false` in the logs, both eye snapshots, stereo by
-   script, frame time, no network connection from the mod.
-5. Read the DLSS observer log for the per-eye history question.
-6. Hand off to RigA for Steve's baseline headset test (Pimax and Quest 3).
+1. When Steve says so: `lab.py EnshroudedVR handoff <n> "..."` of this exact stage (0.9.22 offline, TPS) for his baseline
+   headset test on RigA. The settings exe does not go (watcher blocks .exe); the ini makes it VR TPS.
+2. Then the work list from ENSHROUDED_BRIEF.md section 3 and Steve's likes and dislikes: seated camera, menu, HUD panels.
 
 ## What Steve should test next in a headset
 
-Nothing yet. First hand-off will be 0.9.22 in TPS mode with only the offline changes, so he can list what he likes and dislikes.
+Nothing handed off yet (waiting for Steve's go). Planned first hand-off: 0.9.22 with only the offline changes, controller
+VR TPS. Start SteamVR, close its dashboard, start the game from Steam, Play, Start a session, your world, session mode
+Offline, Start. VR begins after the world loads. Write down what you like and dislike: camera, comfort, HUD, menus.
+Try both the Pimax (SteamVR) and the Quest 3 (Virtual Desktop).
 
 ## Before the repo ever goes public
 

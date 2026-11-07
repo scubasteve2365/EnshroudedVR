@@ -36,5 +36,40 @@ Enshrouded. Only reference copies of momotori's and ivannikoffm's repos are in `
 ## Findings log
 
 Newest first. Format: date, game build, what, how found, verified live or static only, evidence path.
+Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (RigB).
+
+- 2026-11-07, build 26430625, offline fork build (hooks dll `04459d23...`): **DLSS has one instance per eye.** The mod's
+  `upscaler_context_snapshot` (pairs 10 and 300) shows `kind` 2 (DLSS; FSR and XeSS pointers 0) on the flat view and
+  both eye views, and three different DLSS contexts and NGX feature handles: flat `0x1001e8c3f78` / `0x1eb6a604070`,
+  left `0x1001e8c4068` / `0x1eb6a9e3dd0`, right `0x1001e8c4158` / `0x1eb6a9e8830`. The NGX parameter object
+  `0x1e9c5ff05f0` is shared (it only carries settings). Separate feature handles = separate DLSS instances, so separate
+  temporal history: verified live that the handles differ; that each handle keeps its own history is how NGX works,
+  not measured here. Offsets (view+0xf38 kind, context+0xe0/+0xe8) are momotori's (`hooks/view_resource_probe.cpp`
+  1534, `hooks/dlss_eval_observer.hpp`). Evidence: `launch3_logs\world-1-vr\view-resource-probe.jsonl`.
+- 2026-11-07, build 26430625: **native stereo verified in controller VR TPS on the null driver.** Bug report capture
+  (L3 in the start menu) wrote 51 eye pairs, each one file per XR frame (`pair-<frame>.jpg`, both eyes from the same
+  frame); `frames.csv` says `eyes_drawn` 3 (both eyes) on all 1298 frames. `fork/stereo_check.py` (phase correlation
+  per 256 px tile): vertical offset median 0.00 px, max 0.86 px; horizontal xL-xR far ceiling +1.4 px, far wall +3.8 px,
+  near floor and character +28 px on the full-size pair 16443 (3348x2922 per eye); half-size pairs 16939 and 17462
+  agree (near +9 and +11 px, far about 0 to 3 px). Near objects shift the right way. Evidence: `stereo_check.txt`,
+  `bugreport\bug-report\screenshots`.
+- 2026-11-07: frame pacing on the null driver (not a real timing, lab rule): 1298 frames in 29.93 s = 43.3 fps,
+  median 21.1 ms, p99 35.0 ms, RTX 4090, render scale 0.8, null driver set to 3432x2984 at 144 Hz. PresentMon gave
+  nothing (`lab.py fps`: "is this account in Performance Log Users?").
+- 2026-11-07: **offline proven live.** `vulkan.jsonl`: `{"event":"mod_update_check","skipped":"off in this fork"}`;
+  `view-resource-probe.jsonl`: `pad_mode_enabled ... "online":false`, `pad_host_parts "online":false`. loader.log:
+  `settings: VR=1 Sync=0`. netstat during play (`l3_netstat.txt`): the game's only TCP connection was to
+  128.140.56.8:443 (Hetzner, `static.8.56.140.128.clients.your-server.de`, the game's own backend, not the mod);
+  nothing to api.github.com (140.82.114.5). Session started as "Offline" in the game's session mode screen.
+- 2026-11-07: **launch 1 hang (not understood, did not repeat).** First VR start of the game on RigB: 10 game frames,
+  then the main thread waited forever inside SteamVR's `vrclient_x64.dll`, called from `evr_diagnostic.dll`; 0 % CPU,
+  window not responding, no compositor connection from the game in `vrcompositor.txt`. The SteamVR dashboard was up
+  (Steam sign-in page) during that start. Launch 3, same build, with the dashboard hidden first (`vrcmd --hidedashboard`)
+  went straight through. A desktop start (launch 2) in between created no game settings file, so that was not the cause.
+  Likely the dashboard holding the OpenXR session at its start; not proven. Evidence: `hang1_threads.jsonl`,
+  `launch1_logs`, `hw1.png` (dashboard).
+- 2026-11-07: flow to gameplay with a pad on RigB: main menu A (PLAY), A (Start a session), A (My World 1, Steam save),
+  Session mode "Offline" preselected, A (Start). VR begins about 2 minutes after the menu; a "First Flameborn reward
+  items" pop-up shows once (B closes it). Start menu shows momotori's "controller VR" box (RT, D-pad, LT, R3, L3).
 
 - 2026-11-07, build 26430625: RigB install matches momotori's build profile by exe sha256. Verified by hash, not launched.
