@@ -14,7 +14,7 @@ Last updated: 2026-11-07, RigB first launch block (three launches, native stereo
 | `upstream` / `main` | Both still at momotori 0.9.22 (`8ce1559`, game build 26430625) |
 | Game on RigB | `D:\SteamLibrary\steamapps\common\Enshrouded`, Steam build 26430625, fully installed. `enshrouded.exe` sha256 `5d9ef2f140b8ed49e30dbee655841b89d08baec20f799a1817e171a18a850c77`, same as momotori's `config/profiles/build26430625.json` |
 | Last good build | Offline build of 0.9.22 (stage of 2026-11-07 10:07), deployed on RigB (69 of 69 sha256 OK) and played in controller VR TPS on the null driver: native stereo, DLSS per eye, update check off, sync off, all shown in the logs. Hooks `evr_hooks.dll` sha256 `04459d23f6f2c45e8afdfcd5cb2ccaef8bec51a31d8238e0a0e882cace0a8e66`, layer `evr_diagnostic.dll` `132532214f09d57a7dc92f4483f85916223c71bb10510218939f60e44429f11f`, `dinput8.dll` `b9f3fbae5513a294452f6ce24a75a0579d57f01c0a46eb91bf8fa744a791920b` |
-| On RigA | Nothing from this repo |
+| On RigA | Build 1 (the last good build above), receipt `deployed` 2026-11-07 10:41 RigA time |
 
 ### Binaries of the offline build (RigB, 2026-11-07)
 
@@ -157,13 +157,19 @@ Nothing to add on RigA. Watcher version 5 finds the game folder from the Steam a
 
 ## Next work block on RigB (plan)
 
-1. When Steve says so: `lab.py EnshroudedVR handoff <n> "..."` of this exact stage (0.9.22 offline, TPS) for his baseline
-   headset test on RigA. The settings exe does not go (watcher blocks .exe); the ini makes it VR TPS.
+1. When Steve reports back on build 1: `lab.py EnshroudedVR riga_logs` and `riga_fpsvr`, read his session before answering.
 2. Then the work list from ENSHROUDED_BRIEF.md section 3 and Steve's likes and dislikes: seated camera, menu, HUD panels.
 
 ## What Steve should test next in a headset
 
-Nothing handed off yet (waiting for Steve's go). Planned first hand-off: 0.9.22 with only the offline changes, controller
+**Build 1, on RigA since 2026-11-07 10:41 (RigA time), receipt `deployed`, watcher 5, game folder
+`G:\SteamLibrary\steamapps\common\Enshrouded`.** Exactly the launch 3 stage: `evr_hooks.dll`
+`04459d23f6f2c45e8afdfcd5cb2ccaef8bec51a31d8238e0a0e882cace0a8e66`, `evr_diagnostic.dll`
+`132532214f09d57a7dc92f4483f85916223c71bb10510218939f60e44429f11f`, `dinput8.dll`
+`b9f3fbae5513a294452f6ce24a75a0579d57f01c0a46eb91bf8fa744a791920b`, 68 files (no settings exe). Note: the hand-off
+command was blocked by RigB's permission check for my session and was run by hand on RigB.
+
+What to test: 0.9.22 with only the offline changes, controller
 VR TPS. Start SteamVR, close its dashboard, start the game from Steam, Play, Start a session, your world, session mode
 Offline, Start. VR begins after the world loads. Write down what you like and dislike: camera, comfort, HUD, menus.
 Try both the Pimax (SteamVR) and the Quest 3 (Virtual Desktop).
