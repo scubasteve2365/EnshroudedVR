@@ -36,7 +36,7 @@ and scan the whole history (reference section 13).
 
 ## Open questions
 
-1. Update check: point it at `scubasteve2365/EnshroudedVR`, or switch it off completely? (Steve)
+1. Answered 2026-11-07: Steve wants the update check off completely (in-game notice and settings exe). Co-op sync off by default.
 2. Does the game open a solo world with the RigB firewall rule in place? (not verified)
 3. Does each eye get its own DLSS history in 0.9.22? (not verified)
 4. Does 0.9.22 work on Quest 3 through Virtual Desktop? momotori says "tested with SteamVR" only (not verified)
@@ -54,7 +54,7 @@ and scan the whole history (reference section 13).
 7. Launch in controller VR TPS (`[Mode] VR=1`, `Style=PadThird`, `[Online] Sync=0`, env `EVR_UPDATE_NOTICE=0`) on the
    SteamVR null driver. Evidence: mod log, both eye snapshots, stereo by script, frame time.
 8. Read the DLSS observer log to answer the per-eye history question.
-9. Make the offline and repo changes from `FORK_NOTES.md`, rebuild, prove the log shows no update look-up and no sync.
+9. Make the offline changes from `FORK_NOTES.md` (update check off, sync off, no momotori repo anywhere), rebuild, run the tests, prove from the log that there is no update look-up and no sync.
 10. Write the RigA watcher entry and hand off unchanged 0.9.22 TPS for Steve's baseline headset test (Pimax and Quest 3).
 
 ## What Steve should test next in a headset

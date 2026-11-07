@@ -43,20 +43,28 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 
 ## Planned touch points: offline and update check (not yet changed)
 
-Found by reading 0.9.22 on 2026-11-07 (cloud session, not built). These must change before any build leaves RigB.
+**Decision (Steve, 2026-11-07): the update check is OFF completely.** No in-game update notice, no check when the
+settings exe starts, no "Update now" button. Players update by hand from the release page. Co-op sync is off by default.
+The mod makes no network calls of its own.
 
-| File | Line | Now | Fork value |
+Found by reading 0.9.22 on 2026-11-07 (cloud session, not built). To be made and proven in the first RigB work block,
+before any build leaves RigB.
+
+| File | Line (0.9.22) | Now | Fork change |
 |---|---|---|---|
-| `source/vrmod/tools/pack_release.ps1` | 7 | `-Repository` default `momotori01/ENSHROUDED-VR-MOD` (written into `PACKAGE_MANIFEST.json`) | `scubasteve2365/EnshroudedVR` |
-| `source/vrmod/package/Update-EnshroudedVR.ps1` | 13 | `$DefaultRepository = 'momotori01/ENSHROUDED-VR-MOD'` (used when the manifest has no repository) | `scubasteve2365/EnshroudedVR` |
-| `source/vrmod/include/evr/mod_update.hpp` | 16 | `defaultRepository="momotori01/ENSHROUDED-VR-MOD"` (the in-game update notice falls back to it) | `scubasteve2365/EnshroudedVR` |
-| `source/vrmod/tests/mod_update_tests.cpp` | 15 to 18 | test expects momotori's repository | follow the new default |
+| `source/vrmod/layer/mod_update_check.hpp` | 41 (`start()`) | Looks up the latest release once per game start | Return at once, log `mod_update_check` with `"skipped":"off in this fork"`, state stays 0 (no notice) |
+| `source/vrmod/tools/pack_release.ps1` | 69 | Copies `Update-EnshroudedVR.ps1` into the package | Do not copy it |
+| `source/vrmod/settings/vr_setting_app.cpp` | 731 and the version text (about 661 to 671) | "Update now" button, newest release line, says the updater "is missing" when it is absent | Hide the button and the newest release line; keep the installed version line |
+| `source/vrmod/tools/pack_release.ps1` | 7 | `-Repository` default `momotori01/ENSHROUDED-VR-MOD` (written into `PACKAGE_MANIFEST.json`) | `scubasteve2365/EnshroudedVR`, so nothing in the package names momotori's repo even with the check off |
+| `source/vrmod/package/Update-EnshroudedVR.ps1` | 13 | `$DefaultRepository = 'momotori01/ENSHROUDED-VR-MOD'` | `scubasteve2365/EnshroudedVR` (script no longer shipped; changed for safety) |
+| `source/vrmod/include/evr/mod_update.hpp` | 16 | `defaultRepository="momotori01/ENSHROUDED-VR-MOD"` | `scubasteve2365/EnshroudedVR` (unused with the check off; changed for safety) |
+| `source/vrmod/tests/mod_update_tests.cpp` | 15 to 18 | Test expects momotori's repository | Follow the new default |
 | `source/vrmod/config/EnshroudedVR.defaults.ini` | 13 | `[Online] Sync=1` | `Sync=0` |
 | `source/vrmod/include/evr/vr_settings.hpp` | 139 | `Values{... online=true ...}` (default when the ini has no `Sync` line) | `online=false` |
-| `source/vrmod/tests/vr_settings_tests.cpp` | 23 | expects `read("").online` true | expect false |
+| `source/vrmod/tests/vr_settings_tests.cpp` | 23 | Expects `read("").online` true | Expect false |
 
-Open question for Steve: point the update check at his repo (players get his updates) or switch it off completely
-(no network at all). While the repo is private the check fails quietly either way (HTTP 404, the mod shows nothing).
+Proof needed on RigB: the mod log shows the skipped update check and `"online":false`, and a network capture or the
+firewall log shows no connection from the mod.
 
 ## Offline defaults: what talks to the network in 0.9.22
 
