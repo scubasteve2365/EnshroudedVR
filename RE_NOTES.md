@@ -11,10 +11,11 @@ This file is for the fork's own findings and for what we learn about his.
 
 | Steam build | Date | enshrouded.exe SHA-256 (prefix) | TimeDateStamp | SizeOfImage | momotori release | Fork status |
 |---|---|---|---|---|---|---|
-| 26430625 | 2026-11-05 | `5d9ef2f140b8` | 1793791052 | 44298240 | 0.9.22 | Not built yet |
+| 26430625 | 2026-11-05 | `5d9ef2f140b8` | 1793791052 | 44298240 | 0.9.22 | Built and unit tested 2026-11-07, not launched |
 
-Source for the row: `game_build.hpp` at upstream commit `8ce1559` (static only). Check the RigB exe hash against it
-in the first work block.
+Source for the row: `game_build.hpp` at upstream commit `8ce1559`. RigB check 2026-11-07: Steam appmanifest buildid
+26430625, `enshrouded.exe` sha256 `5d9ef2f140b8ed49e30dbee655841b89d08baec20f799a1817e171a18a850c77`, equal to
+`config/profiles/build26430625.json` (verified by hash, game not launched).
 
 ## Known starting points (static only, from the 0.9.22 source)
 
@@ -28,12 +29,12 @@ in the first work block.
 
 ## Earlier lab work
 
-Session 1 (before momotori added TPS in 0.9.15) found a seated camera path in the cutscene camera anchor. Its notes are in
-the old Enshrouded lab folder under `C:\VRLab\games` on RigB. Copy the relevant rows here once read, marked with their
-old game build.
+Session 1 (before momotori added TPS in 0.9.15) found a seated camera path in the cutscene camera anchor. Searched RigB
+on 2026-11-07: no Enshrouded folder under `C:\VRLab\games` or `C:\VRLab\evidence`, and no lab repo commit names
+Enshrouded. Only reference copies of momotori's and ivannikoffm's repos are in `C:\VRLab\reference\stars`. Notes not found.
 
 ## Findings log
 
 Newest first. Format: date, game build, what, how found, verified live or static only, evidence path.
 
-(none yet)
+- 2026-11-07, build 26430625: RigB install matches momotori's build profile by exe sha256. Verified by hash, not launched.
