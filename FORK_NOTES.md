@@ -19,6 +19,12 @@ changes momotori's code, so an upstream merge knows where to look.
 3. Never reformat momotori's files. His style is long single lines; a reformat turns every merge into a conflict.
 4. Credit momotori01 in the README and THIRD-PARTY-NOTICES. His code is Unlicense; the fork is MIT.
 
+## New files of the fork
+
+| File | What |
+|---|---|
+| `source/vrmod/fork/stage_package.ps1` | Builds the package into `<repo>\stage` (what `lab.json` deploys): our Release binaries, plus the two shaders, `shaders.txt` and `data\profile` from momotori's release zip of the same version (`source\references\momotori-release-<version>\unz`), each checked against the sha256 in his `PACKAGE_MANIFEST.json`. Writes our own manifest (repository `scubasteve2365/EnshroudedVR`), refuses `Sync=1`, never ships `Update-EnshroudedVR.ps1`. `-LabIni` also writes `EnshroudedVR.ini` with `VR=1`, `Style=PadThird`, `Sync=0`. Needed because `tools/pack_release.ps1` uses momotori's unpublished `vrmod\output` and `vrmod\test_env`. After an upstream merge, download his new release zip first |
+
 ## Updating from momotori (when he releases for a new game patch)
 
 Run on RigB in `C:\VRLab\games\EnshroudedVR`:
