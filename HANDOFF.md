@@ -159,6 +159,16 @@ Nothing to add on RigA. Watcher version 5 finds the game folder from the Steam a
 
 1. When Steve reports back on build 1: `lab.py EnshroudedVR riga_logs` and `riga_fpsvr`, read his session before answering.
 2. Then the work list from ENSHROUDED_BRIEF.md section 3 and Steve's likes and dislikes: seated camera, menu, HUD panels.
+3. Picture setting for flat panels (new standard for every mod, Steve 2026-11-08; see reference v1.3 section 8a and
+   `C:\VRLab\games\OriVR\Proposal_Layer_Choice_For_All_Mods.md` on RigB). `[Picture] Panels=Auto|Steady|Panel`:
+   Auto = projection (Steady) on Virtual Desktop, quad (Panel) on everything else. Where 0.9.22 sends flat content as quads
+   (static read, `include/evr/openxr_client.hpp`): the HUD and in-world menus (one quad, or up to 12 part quads,
+   about lines 1495 to 1520 in the refresh thread and 1650 to 1670 in the game-thread end frame), and the title screen /
+   main menu plate (`layer/screen_xr.hpp` line 395, an opaque quad 3 m wide at 2 m). The 3D world is already a projection
+   layer. Plan: a new file that draws each quad's image into both eye images at its room pose before release (Steady),
+   chosen in the two quad blocks, plus runtime-name detection next to the FitView Auto check (`openxr_client.hpp` about
+   line 631, same pattern). Build it together with the per-element HUD panels, not before. Virtual Desktop runtime name:
+   not logged in this project yet; log it from the first Quest 3 run (the mod already logs `runtime` name at start).
 
 ## What Steve should test next in a headset
 
