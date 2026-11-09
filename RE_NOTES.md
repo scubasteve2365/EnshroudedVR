@@ -36,7 +36,22 @@ Enshrouded. Only reference copies of momotori's and ivannikoffm's repos are in `
 ## Findings log
 
 Newest first. Format: date, game build, what, how found, verified live or static only, evidence path.
-Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (RigB).
+Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (RigB). For 2026-11-09: `C:\VRLab\evidence\EnshroudedVR\2026-11-09` (RigB).
+
+- 2026-11-09, build 26430625: **native stereo on the 144 Hz virtual display at 100% resolution.** Virtual Display Driver
+  `\\.\DISPLAY9` 1920x1080 at 144 Hz, primary; null driver `displayFrequency` 144, per eye 3432x2984, which SteamVR scales
+  to about 4200x3652 (`native_view_resolution_initialized` 4200x3652 `render_scale` 1.0; eye pair pictures 4188x3652 after
+  the 8 px trim of `stereo_check.py`). Bug report: 955 of 955 frames both eyes, 31.8 fps, median 30.5 ms, p99 72 ms,
+  predicted display step median 28.1 ms (GPU limited). Stereo script: vertical median 0.00 px, max 0.15 px; full-size pair
+  12192 near +34 px, far +4 to +7 px. Evidence: `stereo_check.txt`, `launch1_logs`.
+- 2026-11-09: **first run path live.** With `Saved Games\keen games\Enshrouded\local_settings.json` removed, the loader's
+  seed (`fork/fork_game_settings.hpp`, the file the game wrote on RigB on 2026-11-07) was accepted by the game: world loaded,
+  file afterwards vsync false, enableHdr false, fpsCap 0. Evidence: `launch1_loader.log`, `local_settings_after_first_run.json`.
+  On 2026-11-07 the file did not exist until the game wrote it during launch 3, so the first VR start changed nothing.
+  `graphics.fpsCap` default is 0; a cap above 0 is covered by the unit test only.
+- 2026-11-09: `liveFrame.hands.focused` (`include/evr/motion_actions.hpp`) stays 0 in controller VR on the null driver
+  (every row of the bug report's hands.csv), although OpenXR's session is at state 5 (`native-xr/openxr.jsonl`). Do not use
+  it as the session focus. Added `evrForkSessionFocused` (layer) over the client's real `state`.
 
 - 2026-11-07, build 26430625, offline fork build (hooks dll `04459d23...`): **DLSS has one instance per eye.** The mod's
   `upscaler_context_snapshot` (pairs 10 and 300) shows `kind` 2 (DLSS; FSR and XeSS pointers 0) on the flat view and

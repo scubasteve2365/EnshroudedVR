@@ -393,6 +393,7 @@ extern "C" __declspec(dllexport) int evrNativeLocalSpaceChange(uint64_t* count,i
     if(!count||!changeTime||!liveNativeXr||!liveNativeXr->xr||liveNativeXr->thread!=GetCurrentThreadId())return 0;
     *count=liveNativeXr->xr->localSpaceChanges;*changeTime=liveNativeXr->xr->localSpaceChangeTime;return 1;
 }
+extern "C" __declspec(dllexport) int evrForkSessionFocused() noexcept {return liveNativeXr&&liveNativeXr->xr&&liveNativeXr->xr->forkSessionFocused()?1:0;}   // fork (scubasteve2365): R5, FORK_NOTES.md
 extern "C" __declspec(dllexport) int evrSkipNativeXr(uint64_t frame) noexcept {
     try {
         if(!liveNativeXr)return 2;auto& state=*liveNativeXr;

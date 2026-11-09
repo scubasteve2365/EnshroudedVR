@@ -24,6 +24,9 @@ changes momotori's code, so an upstream merge knows where to look.
 | File | What |
 |---|---|
 | `source/vrmod/fork/stage_package.ps1` | Builds the package into `<repo>\stage` (what `lab.json` deploys): our Release binaries, plus the two shaders, `shaders.txt` and `data\profile` from momotori's release zip of the same version (`source\references\momotori-release-<version>\unz`), each checked against the sha256 in his `PACKAGE_MANIFEST.json`. Writes our own manifest (repository `scubasteve2365/EnshroudedVR`), refuses `Sync=1`, never ships `Update-EnshroudedVR.ps1`. `-LabIni` also writes `EnshroudedVR.ini` with `VR=1`, `Style=PadThird`, `Sync=0`. Needed because `tools/pack_release.ps1` uses momotori's unpublished `vrmod\output` and `vrmod\test_env`. After an upstream merge, download his new release zip first |
+| `source/vrmod/fork/fork_game_settings.hpp`, `fork_game_settings_tests.cpp` | R4: seeds the game's settings on a true first run, `fpsCap` off and back. The test file also covers the recenter |
+| `source/vrmod/fork/fork_auto_recenter.hpp` | R5: one recenter after 5 s of focused world frames. `[Environment] EVR_FORK_AUTO_RECENTER=0` turns it off, `EVR_FORK_AUTO_RECENTER_S` sets the delay |
+| `source/vrmod/fork/stereo_check.py` | Vertical offset and parallax per tile, from a bug report's pair picture |
 
 ## Updating from momotori (when he releases for a new game patch)
 
@@ -55,6 +58,15 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 | `source/vrmod/config/EnshroudedVR.defaults.ini` | 13 | `[Online] Sync=0` | Co-op sync off by default | Edited 2026-11-07. `"online":false` in a live log not verified |
 | `source/vrmod/include/evr/vr_settings.hpp` | 139 | `Values{... online=false ...}` | Sync off when the ini has no `Sync` line | Built, `vr_settings` test passes 2026-11-07 |
 | `source/vrmod/tests/vr_settings_tests.cpp` | 23 | Expects `read("").online` false | Follow the new default | Passes 2026-11-07 |
+| `source/vrmod/loader/loader.cpp` | include after `game_build.hpp`; first line of `applyRenderSettings`; before `list` in `applyRenderSettings`; `restore` in `restoreRenderSettings` | Include `fork/fork_game_settings.hpp`; seed the game's defaults when its settings file is missing; `fpsCap` off and restored | Baseline R4 | Live 2026-11-09 (first run, seed accepted). `fpsCap` above 0: unit test only |
+| `source/vrmod/config/EnshroudedVR.defaults.ini` | 16 | `RenderScale=1.0` | Item 3, Steve 2026-11-09: default 100% | Live 2026-11-09 |
+| `source/vrmod/include/evr/vr_settings.hpp` | 139 | `renderScale=1.` | Item 3 | Built, `vr_settings` test passes |
+| `source/vrmod/include/evr/recommended_graphics.hpp` | 61 | 11 GB and up: `"1.0"` | Item 3 | Built, `recommended_graphics` test passes |
+| `source/vrmod/tests/vr_settings_tests.cpp`, `tests/recommended_graphics_tests.cpp` | 21; 22 and 40 | Follow the 100% default | Item 3 | Pass |
+| `source/vrmod/CMakeLists.txt` | after `add_test(NAME auto_start ...)` | Fork test target `fork_game_settings_tests` | Tests for the fork files | Pass |
+| `source/vrmod/hooks/view_resource_probe.cpp` | first include; the view reset block before `asked=` | Include `fork/fork_auto_recenter.hpp`; one automatic recenter, logged `auto_recenter`, reason `auto` | Baseline R5. Off: `[Environment] EVR_FORK_AUTO_RECENTER=0` | Built. Not yet seen live |
+| `source/vrmod/include/evr/openxr_client.hpp` | 533 (public) | `forkSessionFocused()` | R5: `hands.focused` stays 0 in pad mode | Built |
+| `source/vrmod/layer/native_xr.hpp` | before `evrSkipNativeXr` | Export `evrForkSessionFocused` | R5 | Built |
 
 ## Planned touch points: offline and update check (made 2026-11-07, see the table above)
 
