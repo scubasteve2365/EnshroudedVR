@@ -155,10 +155,46 @@ Nothing to add on RigA. Watcher version 5 finds the game folder from the Steam a
 7. The earlier Enshrouded lab folder (session 1, cutscene camera anchor) is not on RigB: nothing under
    `C:\VRLab\games` or `C:\VRLab\evidence`, and no lab repo commit mentions Enshrouded. Where are those notes, if anywhere?
 
+## Baseline table (reference v1.4 section 2a, written 2026-11-09)
+
+Source: `C:\VRLab\reference\VR_Modding_Preferences_and_Lessons.md` on RigB. Status from a code read of 0.9.22 plus the
+2026-11-07 RigB launches. Cost: S = under one RigB block, M = about one block, L = several blocks.
+
+| # | Item | Status | Why, for Enshrouded | Cost |
+|---|---|---|---|---|
+| 1 | Recenter button (and runtime recenter) | Applies | momotori has LT reset in TPS only, no menu row | S |
+| 2 | Explanation area | Applies | Part of the new in-headset menu | S (with menu) |
+| 3 | Resolution, 100% = OpenXR size | Needs Steve | momotori defaults to `RenderScale=0.8`; 100% costs about 5 ms a frame by his own numbers | S |
+| 4 | HUD mode Fixed / Follows head / Hidden | Applies | His HUD quads already support room space and head space | S |
+| 5 | HUD placement, per element | Applies | His HUD already splits into up to 12 part quads | M |
+| 6 | Mod menu placement, separate | Applies | New menu, own quad | S (with menu) |
+| 7 | Tabs | Applies | New menu | S (with menu) |
+| 8 | Navigation sound with volume to Off | Applies | The mod has no audio output yet: new generated tones | M |
+| 9 | World scale | Applies | Third person; no world scale in 0.9.22 | M |
+| 10 | Load VR baseline settings button | Applies | momotori already writes the game's `local_settings.json` (`include/evr/recommended_graphics.hpp`); reuse it | M |
+| 11 | Load best VR performance button | Applies | Same mechanism; his measurements list the heavy settings | S after 10 |
+| C1 | Xbox pad standard | Applies | Already the TPS input | none |
+| C2 | DualSense mapped, Controller row | Applies | Not verified that the game takes a DualSense; tell Steve if not | M |
+| C3 | Hold both sticks 0.5 s on both pads | Applies | The game uses stick clicks (sprint, lock on), hold avoids the clash | S (with menu) |
+| R1 | Native stereo | Applies, done | Proven 2026-11-07: 1298/1298 frames both eyes, 0.00 px vertical | none |
+| R2 | Picture layer by runtime | Applies | HUD, menus and title plate are quads today (see plan item 3) | M |
+| R3 | Find eye-mismatch effects | Applies | momotori already turns SSAO and contact shadows off for that reason; check SSR, GI, fog/volumetrics, bloom, grain, motion blur | M |
+| R4 | VSync and frame limits off on first run | Applies | His recommended button sets VSync off but only on press; make it automatic | S |
+| R5 | Automatic recenter at start | Applies | New, log when it fires | S |
+| A | Alternate eye, Rift Apart depth based | Needs Steve | momotori ships a test alternate eye (`AlternateEyes`, `EyeWarp` 1/2); the Rift Apart approach is a large job | L |
+| B1 | Test on the virtual display above 60 Hz | Applies | Not used in the 2026-11-07 runs (43 fps null driver) | S |
+| B2 | Launch through lab.py, respect the claim | Applies, done | In use since 2026-11-07 | none |
+
+Questions put to Steve 2026-11-09: item 3 (default resolution) and item A (alternate eye timing). Rows marked done
+were checked against evidence, not just code.
+
 ## Next work block on RigB (plan)
 
 1. When Steve reports back on build 1: `lab.py EnshroudedVR riga_logs` and `riga_fpsvr`, read his session before answering.
-2. Then the work list from ENSHROUDED_BRIEF.md section 3 and Steve's likes and dislikes: seated camera, menu, HUD panels.
+2. Before build 2 reaches Steve (baseline section 2a, table above): the in-headset mod menu with rows 1 to 11, controller
+   rows C1 to C3, picture layer by runtime (R2, item 3 below), eye-mismatch effects found and off (R3), VSync and frame
+   limits off on first run (R4), automatic recenter (R5), tests on the virtual display (B1). Then the work list from
+   ENSHROUDED_BRIEF.md section 3 and Steve's likes and dislikes: seated camera, HUD panels. Item A waits for Steve.
 3. Picture setting for flat panels (new standard for every mod, Steve 2026-11-08; see reference v1.3 section 8a and
    `C:\VRLab\games\OriVR\Proposal_Layer_Choice_For_All_Mods.md` on RigB). `[Picture] Panels=Auto|Steady|Panel`:
    Auto = projection (Steady) on Virtual Desktop, quad (Panel) on everything else. Where 0.9.22 sends flat content as quads
