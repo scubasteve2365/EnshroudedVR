@@ -166,7 +166,7 @@ Cost: S = under one RigB block, M = about one block, L = several blocks.
 |---|---|---|---|---|
 | 1 | Recenter button (and runtime recenter) | To do | momotori has LT reset in TPS only, no menu row | S |
 | 2 | Explanation area | To do | Part of the new in-headset menu | S |
-| 3 | Resolution, 100% = OpenXR size, now and next launch shown | To do | Steve: default 100% (momotori used `RenderScale=0.8`, about 5 ms a frame more) | S |
+| 3 | Resolution, 100% = OpenXR size, now and next launch shown | Default done, menu row to do | Default 100% live 2026-11-09: loader `RenderScale=1.0`, eye images 4200x3652 (`native_view_resolution_initialized`). The menu row and its readout come with the menu | S |
 | 4 | HUD mode Fixed / Follows head / Hidden | To do | His HUD quads already support room space and head space | S |
 | 5 | HUD placement, per element | To do | His HUD already splits into up to 12 part quads | M |
 | 6 | Mod menu placement, separate | To do | New menu, own quad | S |
@@ -178,16 +178,16 @@ Cost: S = under one RigB block, M = about one block, L = several blocks.
 | C1 | Xbox pad standard | Done for gameplay, menu to do | Used in the 2026-11-07 TPS runs; menu input comes with the menu | S |
 | C2 | DualSense mapped, Controller row | To do | Not verified that the game takes a DualSense; Steve is told if not | M |
 | C3 | Hold both sticks 0.5 s on both pads | To do | Comes with the menu | S |
-| R1 | Native stereo | Done | 2026-11-07 launch 3: 1298/1298 frames both eyes, vertical 0.00 px (max 0.86), near +28 px. Re-check on the virtual display | S |
+| R1 | Native stereo | Done | 2026-11-09 on the 144 Hz virtual display at 100%: 955/955 frames both eyes, vertical 0.00 px (max 0.15), near +34 px, far +4 to +7 px. `evidence\EnshroudedVR\2026-11-09\stereo_check.txt` | S |
 | R2 | Picture layer by runtime | To do | HUD, menus and title plate are quads today (plan item 3) | M |
 | R3 | Eye-mismatch effects found and off | To do | momotori already turns SSAO and contact shadows off; check SSR, GI, volumetrics, bloom, grain, motion blur | M |
-| R4 | VSync and frame limits off on first run | To do | His recommended button sets VSync off only on press | S |
-| R5 | Automatic recenter at start | To do | New, logged when it fires | S |
+| R4 | VSync and frame limits off on first run | Done | 2026-11-09 with the settings file deleted: loader log "first run ... wrote the game's defaults" and "vsync true->false"; file afterwards vsync false, fpsCap 0; the game's Display menu shows V-Sync Off. A cap above 0 is unit tested only | S |
+| R5 | Automatic recenter at start | Done | 2026-11-09: `auto_recenter` frame 8243, focused_seconds 5.0, `view_reset` reason auto. Once per start | S |
 | A | Alternate eye, Rift Apart depth based | To do, before the first build (v1.5; replaces "after build 2") | momotori's test mode (`AlternateEyes`, `EyeWarp` 1/2) is the start; RiftApartVR notes first | L |
-| B1 | Tests on the virtual display above 60 Hz | To do | 2026-11-07 runs used the null driver only (43 fps) | S |
+| B1 | Tests on the virtual display above 60 Hz | Done | Virtual Display Driver 1920x1080 at 144 Hz, primary, null driver 144 Hz. 31.8 fps, median 30.5 ms at 100% (GPU limited). Re-used for later tests | S |
 | B2 | Launch through lab.py, respect the claim | Done | All 2026-11-07 launches took the claim | none |
 
-Done: R1, B2 (C1 partly). N/A: none so far. Rough total before the first build: 14 S, 7 M, 1 L, about 8 to 12 RigB blocks,
+Done: R1, R4, R5, B1, B2 (C1 partly, item 3 default). N/A: none so far. Rough total before the first build: 14 S, 7 M, 1 L, about 8 to 12 RigB blocks,
 the alternate eye being the biggest unknown.
 
 ## Next work block on RigB (plan)
