@@ -18,6 +18,7 @@
 #include <evr/auto_start.hpp>
 #include <evr/recommended_graphics.hpp>
 #include <evr/game_build.hpp>
+#include "../fork/fork_game_settings.hpp"   // fork (scubasteve2365)
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -120,6 +121,7 @@ bool replaceFile(const std::wstring& path,const std::string& bytes){
     DeleteFileW(temporary.c_str());return false;
 }
 void applyRenderSettings(){
+    {std::string note;if(evr::fork::seedGameSettingsIfMissing(note))say(note);}   // fork (scubasteve2365): R4, FORK_NOTES.md
     std::string text,recordBytes,out,reason;start::RenderRecord earlier,record;
     if(!readFile(settingsPath(),text)){say("render settings: the game's settings file is not there yet (first start of the game?); HDR is not turned off for this start");return;}
     const bool hadRecord=readFile(recordPath(),recordBytes)&&start::parseRecord(recordBytes,earlier);
@@ -128,6 +130,7 @@ void applyRenderSettings(){
     // FSR 3 mode and everything else stay the player's own; a card without DLSS gets FSR 3 from the game itself, with the
     // player's FSR 3 preset. (No AFW mode any more - AfwDlss is not set.)
     if(!start::applyVr(text,std::string(),hadRecord?&earlier:nullptr,out,record,reason,std::string(),true)){say("render settings: not changed - "+reason);return;}
+    evr::fork::frameLimitOff(out,hadRecord?&earlier:nullptr,record);   // fork (scubasteve2365): R4, FORK_NOTES.md
     std::string list;for(const auto& c:record.changes)list+=" "+c.name+" "+c.original+"->"+c.applied;
     if(out==text&&hadRecord){say("render settings: already as VR wants them ("+list+" )");return;}
     if(!hadRecord)CopyFileW(settingsPath().c_str(),(g.paths.mod+L"\\enshrouded_local.before-vr.json").c_str(),FALSE);
@@ -161,7 +164,7 @@ void restoreRenderSettings(){
     if(!readFile(recordPath(),recordBytes))return;
     if(!start::parseRecord(recordBytes,record)){say("render settings: the record of the last VR start is unreadable, left as it is");return;}
     if(!readFile(settingsPath(),text)){say("render settings: the game's settings file could not be read, nothing put back");return;}
-    std::vector<std::string> restored;const auto out=start::restore(text,record,&restored);
+    std::vector<std::string> restored;const auto out=evr::fork::restoreFrameLimit(start::restore(text,record,&restored),record,&restored);   // fork (scubasteve2365): R4
     if(out!=text&&!replaceFile(settingsPath(),out)){say("render settings: could not be put back ("+lastError()+")");return;}
     DeleteFileW(recordPath().c_str());
     std::string list;for(const auto& name:restored)list+=" "+name;

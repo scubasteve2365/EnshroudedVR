@@ -19,7 +19,7 @@ std::string value(const std::string& text,const std::string& name){size_t b=0,e=
 int main(){try{unsigned n=0;auto ck=[&](bool b,int line=__builtin_LINE()){++n;if(!b)throw std::runtime_error(std::to_string(n)+" at line "+std::to_string(line));};
  const auto find=[](const Recommendation& r,const std::string& name){for(const auto& [k,v]:r.render)if(k==name)return v;return std::string("?");};
  // 16 GB (the user's RTX 4080): the usual picture, GI High, filtering High; detail scattering Medium in every class
- {const auto r=recommend(card(15.9));ck(r.renderScale=="0.8"&&r.giQuality=="High"&&r.dlss=="Quality"&&!r.vsync&&!r.hdr&&r.tier=="16 GB");
+ {const auto r=recommend(card(15.9));ck(r.renderScale=="1.0"&&r.giQuality=="High"&&r.dlss=="Quality"&&!r.vsync&&!r.hdr&&r.tier=="16 GB");
   ck(find(r,"detailScattering")=="Medium"&&find(r,"textureAnisotropy")=="High"&&find(r,"fog")=="Medium"&&find(r,"contactShadows")=="Disabled"&&find(r,"ssao")=="Disabled");
   // what is seen stays as the user set it on this PC (18:55): distance, deco, tessellation Medium, voxels Low
   ck(find(r,"distantObjects")=="Medium"&&find(r,"decoObjects")=="Medium"&&find(r,"tessellation")=="Medium"&&find(r,"voxelMeshQuality")=="Low");
@@ -37,7 +37,7 @@ int main(){try{unsigned n=0;auto ck=[&](bool b,int line=__builtin_LINE()){++n;if
  // 6 GB: fog Low, filtering Low
  {const auto r=recommend(card(6));ck(r.renderScale=="0.7"&&find(r,"textureAnisotropy")=="Low"&&find(r,"fog")=="Medium"&&find(r,"distantObjects")=="Medium"&&find(r,"detailScattering")=="Medium");}   // looks never lowered
  // unknown card: as the usual class
- {const auto r=recommend(Machine{});ck(r.renderScale=="0.8"&&r.giQuality=="High"&&r.tier=="unknown");}
+ {const auto r=recommend(Machine{});ck(r.renderScale=="1.0"&&r.giQuality=="High"&&r.tier=="unknown");}
  // into the game's settings: only the recommended values change, every other byte stays
  {Applied a;const auto out=applyGame(game,recommend(card(16)),a);
   ck(value(out,"distantObjects")=="Medium"&&value(out,"decoObjects")=="Medium"&&value(out,"tessellation")=="Medium"&&value(out,"textureAnisotropy")=="High"&&value(out,"detailScattering")=="Medium");

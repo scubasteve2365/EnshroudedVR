@@ -1,3 +1,4 @@
+#include "../fork/fork_auto_recenter.hpp"   // fork (scubasteve2365): R5, FORK_NOTES.md
 #include <functional>
 #include <unordered_set>
 #include <algorithm>
@@ -1420,6 +1421,7 @@ bool beginLiveFrame(uintptr_t view,uint32_t eyes=3){
              else if(count!=liveLocalChangesSeen){liveLocalChangesSeen=count;liveRuntimeRecenterPending=true;liveRuntimeRecenterTime=at;
                  logFile->event("view_reset_runtime_announced","\"frame\":"+std::to_string(liveFrame.frame)+",\"time\":"+std::to_string(liveFrame.time)+",\"change_time\":"+std::to_string(at)+",\"changes\":"+std::to_string(count));}}
          if(liveRuntimeRecenterPending&&liveFrame.time>=liveRuntimeRecenterTime){liveRuntimeRecenterPending=false;recenter="runtime";}
+         {static auto forkAuto=evr::fork::autoRecenterFromEnvironment();if(liveOriginInitialized&&forkAuto.update(liveFrame.hands.focused,evr::fork::secondsNow())){recenter="auto";logFile->event("auto_recenter","\"frame\":"+std::to_string(liveFrame.frame)+",\"focused_seconds\":"+std::to_string(forkAuto.focusedSeconds()));}}   // fork (scubasteve2365): R5, FORK_NOTES.md
          const auto asked=controllerUiFixture::recenterRequests.load();
          if(!liveOriginInitialized)liveRecenterRequestsSeen=asked;
          else if(asked!=liveRecenterRequestsSeen){liveRecenterRequestsSeen=asked;if(!recenter)recenter="pose";}}
