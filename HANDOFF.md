@@ -155,46 +155,49 @@ Nothing to add on RigA. Watcher version 5 finds the game folder from the Steam a
 7. The earlier Enshrouded lab folder (session 1, cutscene camera anchor) is not on RigB: nothing under
    `C:\VRLab\games` or `C:\VRLab\evidence`, and no lab repo commit mentions Enshrouded. Where are those notes, if anywhere?
 
-## Baseline table (reference v1.4 section 2a, written 2026-11-09)
+## Baseline table (reference v1.5 section 2a, updated 2026-11-09)
 
-Source: `C:\VRLab\reference\VR_Modding_Preferences_and_Lessons.md` on RigB. Status from a code read of 0.9.22 plus the
-2026-11-07 RigB launches. Cost: S = under one RigB block, M = about one block, L = several blocks.
+Source: `C:\VRLab\reference\VR_Modding_Preferences_and_Lessons.md` on RigB (v1.5, VRLab commit 1545642). **Every item
+is due before the first build Steve tests** (he has tested none yet; build 1 on RigA does not count). Before that build,
+each row must read Done with evidence (a log line, a number or a snapshot looked at), or N/A as agreed with Steve.
+Cost: S = under one RigB block, M = about one block, L = several blocks.
 
-| # | Item | Status | Why, for Enshrouded | Cost |
+| # | Item | Status | Evidence or reason | Cost |
 |---|---|---|---|---|
-| 1 | Recenter button (and runtime recenter) | Applies | momotori has LT reset in TPS only, no menu row | S |
-| 2 | Explanation area | Applies | Part of the new in-headset menu | S (with menu) |
-| 3 | Resolution, 100% = OpenXR size | Applies (Steve 2026-11-09: default 100%) | momotori defaults to `RenderScale=0.8`; change the default to 1.0. Costs about 5 ms a frame by his numbers | S |
-| 4 | HUD mode Fixed / Follows head / Hidden | Applies | His HUD quads already support room space and head space | S |
-| 5 | HUD placement, per element | Applies | His HUD already splits into up to 12 part quads | M |
-| 6 | Mod menu placement, separate | Applies | New menu, own quad | S (with menu) |
-| 7 | Tabs | Applies | New menu | S (with menu) |
-| 8 | Navigation sound with volume to Off | Applies | The mod has no audio output yet: new generated tones | M |
-| 9 | World scale | Applies | Third person; no world scale in 0.9.22 | M |
-| 10 | Load VR baseline settings button | Applies | momotori already writes the game's `local_settings.json` (`include/evr/recommended_graphics.hpp`); reuse it | M |
-| 11 | Load best VR performance button | Applies | Same mechanism; his measurements list the heavy settings | S after 10 |
-| C1 | Xbox pad standard | Applies | Already the TPS input | none |
-| C2 | DualSense mapped, Controller row | Applies | Not verified that the game takes a DualSense; tell Steve if not | M |
-| C3 | Hold both sticks 0.5 s on both pads | Applies | The game uses stick clicks (sprint, lock on), hold avoids the clash | S (with menu) |
-| R1 | Native stereo | Applies, done | Proven 2026-11-07: 1298/1298 frames both eyes, 0.00 px vertical | none |
-| R2 | Picture layer by runtime | Applies | HUD, menus and title plate are quads today (see plan item 3) | M |
-| R3 | Find eye-mismatch effects | Applies | momotori already turns SSAO and contact shadows off for that reason; check SSR, GI, fog/volumetrics, bloom, grain, motion blur | M |
-| R4 | VSync and frame limits off on first run | Applies | His recommended button sets VSync off but only on press; make it automatic | S |
-| R5 | Automatic recenter at start | Applies | New, log when it fires | S |
-| A | Alternate eye, Rift Apart depth based | Applies, after build 2 (Steve 2026-11-09) | momotori ships a test alternate eye (`AlternateEyes`, `EyeWarp` 1/2); the Rift Apart approach is a large job | L |
-| B1 | Test on the virtual display above 60 Hz | Applies | Not used in the 2026-11-07 runs (43 fps null driver) | S |
-| B2 | Launch through lab.py, respect the claim | Applies, done | In use since 2026-11-07 | none |
+| 1 | Recenter button (and runtime recenter) | To do | momotori has LT reset in TPS only, no menu row | S |
+| 2 | Explanation area | To do | Part of the new in-headset menu | S |
+| 3 | Resolution, 100% = OpenXR size, now and next launch shown | To do | Steve: default 100% (momotori used `RenderScale=0.8`, about 5 ms a frame more) | S |
+| 4 | HUD mode Fixed / Follows head / Hidden | To do | His HUD quads already support room space and head space | S |
+| 5 | HUD placement, per element | To do | His HUD already splits into up to 12 part quads | M |
+| 6 | Mod menu placement, separate | To do | New menu, own quad | S |
+| 7 | Tabs | To do | New menu | S |
+| 8 | Navigation sound, volume to Off | To do | No audio output in the mod yet: new generated tones | M |
+| 9 | World scale | To do | Third person; none in 0.9.22 | M |
+| 10 | Load VR baseline settings button | To do | Reuse momotori's `local_settings.json` writer (`include/evr/recommended_graphics.hpp`) | M |
+| 11 | Load best VR performance button | To do | Same mechanism | S |
+| C1 | Xbox pad standard | Done for gameplay, menu to do | Used in the 2026-11-07 TPS runs; menu input comes with the menu | S |
+| C2 | DualSense mapped, Controller row | To do | Not verified that the game takes a DualSense; Steve is told if not | M |
+| C3 | Hold both sticks 0.5 s on both pads | To do | Comes with the menu | S |
+| R1 | Native stereo | Done | 2026-11-07 launch 3: 1298/1298 frames both eyes, vertical 0.00 px (max 0.86), near +28 px. Re-check on the virtual display | S |
+| R2 | Picture layer by runtime | To do | HUD, menus and title plate are quads today (plan item 3) | M |
+| R3 | Eye-mismatch effects found and off | To do | momotori already turns SSAO and contact shadows off; check SSR, GI, volumetrics, bloom, grain, motion blur | M |
+| R4 | VSync and frame limits off on first run | To do | His recommended button sets VSync off only on press | S |
+| R5 | Automatic recenter at start | To do | New, logged when it fires | S |
+| A | Alternate eye, Rift Apart depth based | To do, before the first build (v1.5; replaces "after build 2") | momotori's test mode (`AlternateEyes`, `EyeWarp` 1/2) is the start; RiftApartVR notes first | L |
+| B1 | Tests on the virtual display above 60 Hz | To do | 2026-11-07 runs used the null driver only (43 fps) | S |
+| B2 | Launch through lab.py, respect the claim | Done | All 2026-11-07 launches took the claim | none |
 
-Steve answered 2026-11-09: item 3 default 100%, item A after build 2. Rows marked done
-were checked against evidence, not just code.
+Done: R1, B2 (C1 partly). N/A: none so far. Rough total before the first build: 14 S, 7 M, 1 L, about 8 to 12 RigB blocks,
+the alternate eye being the biggest unknown.
 
 ## Next work block on RigB (plan)
 
-1. When Steve reports back on build 1: `lab.py EnshroudedVR riga_logs` and `riga_fpsvr`, read his session before answering.
-2. Before build 2 reaches Steve (baseline section 2a, table above): the in-headset mod menu with rows 1 to 11, controller
-   rows C1 to C3, picture layer by runtime (R2, item 3 below), eye-mismatch effects found and off (R3), VSync and frame
-   limits off on first run (R4), automatic recenter (R5), tests on the virtual display (B1), Resolution default 100% (item 3). Then the work list from
-   ENSHROUDED_BRIEF.md section 3 and Steve's likes and dislikes: seated camera, HUD panels. Item A (alternate eye) comes after build 2.
+1. When Steve reports back on any build: `lab.py EnshroudedVR riga_logs` and `riga_fpsvr`, read his session before answering.
+2. Before the first build Steve tests (all of section 2a, table above, v1.5): the in-headset mod menu with rows 1 to 11,
+   controller rows C1 to C3, picture layer by runtime (R2, item 3 below), eye-mismatch effects found and off (R3), VSync
+   and frame limits off on first run (R4), automatic recenter (R5), the alternate eye (A), all tested on the virtual
+   display (B1). Every row Done with evidence or N/A agreed with Steve before the hand-off. The seated camera and the
+   rest of ENSHROUDED_BRIEF.md section 3 follow Steve's first test. Build 1 on RigA is not a tested build.
 3. Picture setting for flat panels (new standard for every mod, Steve 2026-11-08; see reference v1.3 section 8a and
    `C:\VRLab\games\OriVR\Proposal_Layer_Choice_For_All_Mods.md` on RigB). `[Picture] Panels=Auto|Steady|Panel`:
    Auto = projection (Steady) on Virtual Desktop, quad (Panel) on everything else. Where 0.9.22 sends flat content as quads
