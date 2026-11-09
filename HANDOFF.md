@@ -164,7 +164,7 @@ Source: `C:\VRLab\reference\VR_Modding_Preferences_and_Lessons.md` on RigB. Stat
 |---|---|---|---|---|
 | 1 | Recenter button (and runtime recenter) | Applies | momotori has LT reset in TPS only, no menu row | S |
 | 2 | Explanation area | Applies | Part of the new in-headset menu | S (with menu) |
-| 3 | Resolution, 100% = OpenXR size | Needs Steve | momotori defaults to `RenderScale=0.8`; 100% costs about 5 ms a frame by his own numbers | S |
+| 3 | Resolution, 100% = OpenXR size | Applies (Steve 2026-11-09: default 100%) | momotori defaults to `RenderScale=0.8`; change the default to 1.0. Costs about 5 ms a frame by his numbers | S |
 | 4 | HUD mode Fixed / Follows head / Hidden | Applies | His HUD quads already support room space and head space | S |
 | 5 | HUD placement, per element | Applies | His HUD already splits into up to 12 part quads | M |
 | 6 | Mod menu placement, separate | Applies | New menu, own quad | S (with menu) |
@@ -181,11 +181,11 @@ Source: `C:\VRLab\reference\VR_Modding_Preferences_and_Lessons.md` on RigB. Stat
 | R3 | Find eye-mismatch effects | Applies | momotori already turns SSAO and contact shadows off for that reason; check SSR, GI, fog/volumetrics, bloom, grain, motion blur | M |
 | R4 | VSync and frame limits off on first run | Applies | His recommended button sets VSync off but only on press; make it automatic | S |
 | R5 | Automatic recenter at start | Applies | New, log when it fires | S |
-| A | Alternate eye, Rift Apart depth based | Needs Steve | momotori ships a test alternate eye (`AlternateEyes`, `EyeWarp` 1/2); the Rift Apart approach is a large job | L |
+| A | Alternate eye, Rift Apart depth based | Applies, after build 2 (Steve 2026-11-09) | momotori ships a test alternate eye (`AlternateEyes`, `EyeWarp` 1/2); the Rift Apart approach is a large job | L |
 | B1 | Test on the virtual display above 60 Hz | Applies | Not used in the 2026-11-07 runs (43 fps null driver) | S |
 | B2 | Launch through lab.py, respect the claim | Applies, done | In use since 2026-11-07 | none |
 
-Questions put to Steve 2026-11-09: item 3 (default resolution) and item A (alternate eye timing). Rows marked done
+Steve answered 2026-11-09: item 3 default 100%, item A after build 2. Rows marked done
 were checked against evidence, not just code.
 
 ## Next work block on RigB (plan)
@@ -193,8 +193,8 @@ were checked against evidence, not just code.
 1. When Steve reports back on build 1: `lab.py EnshroudedVR riga_logs` and `riga_fpsvr`, read his session before answering.
 2. Before build 2 reaches Steve (baseline section 2a, table above): the in-headset mod menu with rows 1 to 11, controller
    rows C1 to C3, picture layer by runtime (R2, item 3 below), eye-mismatch effects found and off (R3), VSync and frame
-   limits off on first run (R4), automatic recenter (R5), tests on the virtual display (B1). Then the work list from
-   ENSHROUDED_BRIEF.md section 3 and Steve's likes and dislikes: seated camera, HUD panels. Item A waits for Steve.
+   limits off on first run (R4), automatic recenter (R5), tests on the virtual display (B1), Resolution default 100% (item 3). Then the work list from
+   ENSHROUDED_BRIEF.md section 3 and Steve's likes and dislikes: seated camera, HUD panels. Item A (alternate eye) comes after build 2.
 3. Picture setting for flat panels (new standard for every mod, Steve 2026-11-08; see reference v1.3 section 8a and
    `C:\VRLab\games\OriVR\Proposal_Layer_Choice_For_All_Mods.md` on RigB). `[Picture] Panels=Auto|Steady|Panel`:
    Auto = projection (Steady) on Virtual Desktop, quad (Panel) on everything else. Where 0.9.22 sends flat content as quads
