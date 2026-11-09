@@ -26,6 +26,7 @@ CASES = {
     "gi_low": ("dynamicGi", "Performance"),
     "fog_low": ("fog", "Low"),
     "bloom_low": ("bloomStrength", "bf800000"),
+    "baseline2": ("sharpness", "0")  # nothing changed: the noise floor,
 }
 
 

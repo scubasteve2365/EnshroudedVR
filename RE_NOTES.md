@@ -38,6 +38,28 @@ Enshrouded. Only reference copies of momotori's and ivannikoffm's repos are in `
 Newest first. Format: date, game build, what, how found, verified live or static only, evidence path.
 Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (RigB). For 2026-11-09: `C:\VRLab\evidence\EnshroudedVR\2026-11-09` (RigB).
 
+- 2026-11-09, build 26430625: **R3 eye-mismatch series, inconclusive in the start vault.** One setting per launch in
+  `local_settings.json`, static view, 14 half-size pairs each, `fork/eye_mismatch.py` (after removing parallax, per tile) and
+  the left eye's change against the baseline. `evidence\EnshroudedVR\2026-11-09\r3\r3_results.txt`:
+
+  | Case | Mismatch MAD (grey levels) | Picture change against baseline |
+  |---|---|---|
+  | baseline | 1.01 | 0 by definition |
+  | baseline2 (nothing changed) | 0.99 | 1.11, the noise floor |
+  | contactShadows Disabled | 0.99 | 1.14 |
+  | ssao Disabled | 0.99 | 1.44 |
+  | reflections Performance | 1.03 | 1.32 |
+  | dynamicGi Performance | 1.01 | 1.13 |
+  | fog Low | 0.97 | 1.33 |
+  | bloomStrength bf800000 (-1) | 1.17 | 3.24 |
+
+  No setting lowered the mismatch. Contact shadows and GI did not change the picture above noise here, so the vault
+  cannot test them; the file names for the lowest reflections and fog values are guesses (`Performance`, `Low`) and were not
+  confirmed in the game's menu. `MotionBlur`, `FilmGrain` and `Chromatic` do not appear in `enshrouded.exe` or in its settings.
+  `ScreenSpaceReflections` does exist. Needs an outdoor scene with water and fog. Display names differ from file names
+  (file `High` shows as Quality).
+- 2026-11-09: the game's Display menu shows V-Sync Off after the first-run path. Automatic recenter live: `auto_recenter`
+  frame 8243, focused_seconds 5.0, `view_reset` reason auto.
 - 2026-11-09, build 26430625: **native stereo on the 144 Hz virtual display at 100% resolution.** Virtual Display Driver
   `\\.\DISPLAY9` 1920x1080 at 144 Hz, primary; null driver `displayFrequency` 144, per eye 3432x2984, which SteamVR scales
   to about 4200x3652 (`native_view_resolution_initialized` 4200x3652 `render_scale` 1.0; eye pair pictures 4188x3652 after
