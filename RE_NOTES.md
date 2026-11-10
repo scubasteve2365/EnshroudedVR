@@ -38,6 +38,17 @@ Enshrouded. Only reference copies of momotori's and ivannikoffm's repos are in `
 Newest first. Format: date, game build, what, how found, verified live or static only, evidence path.
 Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (RigB). For 2026-11-09: `C:\VRLab\evidence\EnshroudedVR\2026-11-09` (RigB).
 
+- 2026-11-10, build 26430625: **static search for the game's own frame pacing (reference v1.9 section 7), static only.**
+  `fork/pacing_scan.py` over `enshrouded.exe`: 262 float and double constants matching tick values in `.rdata`/`.data`,
+  872 RIP-relative uses in `.text`. Almost all are packed vector maths (`mulps`, `addps`, `vfmadd213sd` with 1/120, which
+  is a polynomial term), not timing: 1/60 is used only by two `mulps` (0x140928c6c, 0x14092bfaf), 12.5 only by `subps`,
+  1/72 and 144 by none as scalars. One scalar compare against 60.0f at 0x140bf3852 (`comiss xmm0, [0x1413d5288]`) reads a
+  float from a structure before unrelated maths; not a frame-time check as far as read. No frame-time against tick-time
+  compare found. Strings that matter: the reflected type `DaytimeSync` with fields `ecsTime`, `gameTime`, `gameTimeScale`
+  (at file offset 0x151c9c8, the engine's own clock and its scale), `vsync`, `vsyncIntervalValue`, `fpsCap`,
+  `isFpsCapAvailable`, `deltaTime`, `fDeltaTime`. No `timeScale` / `fixedStep` / `targetFrameRate` names. Evidence:
+  `evidence\EnshroudedVR\2026-11-10\pacing_scan.txt`. Not verified live: whether `gameTimeScale` ever moves from 1.
+
 - 2026-11-09, build 26430625: **R3 eye-mismatch series, inconclusive in the start vault.** One setting per launch in
   `local_settings.json`, static view, 14 half-size pairs each, `fork/eye_mismatch.py` (after removing parallax, per tile) and
   the left eye's change against the baseline. `evidence\EnshroudedVR\2026-11-09\r3\r3_results.txt`:

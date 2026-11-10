@@ -131,6 +131,7 @@ void applyRenderSettings(){
     // player's FSR 3 preset. (No AFW mode any more - AfwDlss is not set.)
     if(!start::applyVr(text,std::string(),hadRecord?&earlier:nullptr,out,record,reason,std::string(),true)){say("render settings: not changed - "+reason);return;}
     evr::fork::frameLimitOff(out,hadRecord?&earlier:nullptr,record);   // fork (scubasteve2365): R4, FORK_NOTES.md
+    if(evr::settings::get(g.iniText,"Fork","GameVsync")=="1"){evr::fork::keepGameVsync(out,record);say("render settings: [Fork] GameVsync=1, the game's own VSync is kept (lab test)");}   // fork (scubasteve2365): speed test switch
     std::string list;for(const auto& c:record.changes)list+=" "+c.name+" "+c.original+"->"+c.applied;
     if(out==text&&hadRecord){say("render settings: already as VR wants them ("+list+" )");return;}
     if(!hadRecord)CopyFileW(settingsPath().c_str(),(g.paths.mod+L"\\enshrouded_local.before-vr.json").c_str(),FALSE);

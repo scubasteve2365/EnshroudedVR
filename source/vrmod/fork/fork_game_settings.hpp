@@ -137,6 +137,18 @@ inline std::string restoreFrameLimit(std::string text, const autostart::RenderRe
     return text;
 }
 
+// Lab test switch, [Fork] GameVsync=1 (reference v1.9 section 2a, game speed with the game's own defaults): the VR start
+// leaves the game's VSync as the player set it. Not for players.
+inline void keepGameVsync(std::string& out, autostart::RenderRecord& record) {
+    for (auto it = record.changes.begin(); it != record.changes.end(); ++it) {
+        if (it->name != "vsync") continue;
+        size_t b = 0, e = 0;
+        if (autostart::flag(out, "vsync", b, e) && out.substr(b, e - b) == it->applied) out = out.substr(0, b) + it->original + out.substr(e);
+        record.changes.erase(it);
+        return;
+    }
+}
+
 // The game has never written its settings on this PC: write its own defaults. Returns true and a line for the log if it
 // did something (written, or failed).
 inline bool seedGameSettingsIfMissing(std::string& note) {

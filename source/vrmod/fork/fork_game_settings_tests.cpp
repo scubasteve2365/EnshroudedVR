@@ -66,6 +66,17 @@ int main() {
             ck(out.find("\"antiAliasing\": \"Dlss\"") != std::string::npos && out.find("\"fpsCap\": 0") != std::string::npos);
             ck(fork::restoreFrameLimit(autostart::restore(out, r), r) == seed);
         }
+        // Lab switch: the game's own VSync stays, HDR still goes off.
+        {
+            const std::string seed = fork::gameDefaults;
+            std::string out, reason;
+            RenderRecord r;
+            ck(autostart::applyVr(seed, "", nullptr, out, r, reason, "", true));
+            fork::keepGameVsync(out, r);
+            ck(out.find("\"vsync\": true") != std::string::npos && out.find("\"enableHdr\": false") != std::string::npos);
+            for (const auto& c : r.changes) ck(c.name != "vsync");
+            ck(autostart::restore(out, r) == seed);
+        }
         // Automatic recenter: once, after the delay in focused time; unfocused time does not count.
         {
             fork::AutoRecenter a(5.0, true);
