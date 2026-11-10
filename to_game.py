@@ -2,7 +2,8 @@
 
     py -3.12 C:\\VRLab\\games\\EnshroudedVR\\to_game.py [timeout_s]
 
-Route: main menu A (Play), A (Start a session), A (first world), A (session mode Offline, the first card), then wait for
+Route: main menu A (Play), A (Start a session), A (first world), left twice (session mode Offline, the leftmost card: RigB's
+VR Lab Steam account preselects Friends Only), A (Start), then wait for
 the loader's "VR: running". Keeps hiding the SteamVR dashboard meanwhile, because it holds the OpenXR session at state 4
 (and launch 1 of 2026-11-07 hung with it up). Exit code 0 when VR runs in the world, and prints this start's log folder.
 SteamVR must be running first. Stops rather than guess if the loader says VR did not start.
@@ -56,7 +57,7 @@ def main():
     for _ in range(12):
         hide()
         time.sleep(3)
-    print(lab("pad", "a:100 wait:3000 a:100 wait:3000 a:100 wait:2500 a:100 wait:500").stdout.strip())
+    print(lab("pad", "a:100 wait:3000 a:100 wait:3000 a:100 wait:2500 left:100 wait:600 left:100 wait:600 a:100 wait:500").stdout.strip())
     while time.time() - start < timeout:
         hide()
         text = tail_from(pos)

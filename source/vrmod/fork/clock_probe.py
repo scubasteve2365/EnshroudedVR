@@ -68,7 +68,7 @@ def snapshot(h):
     return (t + time.perf_counter()) / 2, snap
 
 
-def advancing(s1, s2, dt, lo=0.3, hi=3.0):
+def advancing(s1, s2, dt, lo=0.01, hi=1000.0):
     found = []
     for base, a in s1[1].items():
         b = s2[1].get(base)
@@ -88,13 +88,28 @@ def advancing(s1, s2, dt, lo=0.3, hi=3.0):
             ok = np.isfinite(fa) & (fa > 1.0) & (fa < 1e6) & (r > lo) & (r < hi)
         for i in np.nonzero(ok)[0]:
             found.append((base + int(i) * 4, "f32"))
+        # whole-number tick counters: 32 and 64 bit, 1 to 1e10 counts per second
+        ia, ib = a[:n8].view(np.int64), b[:n8].view(np.int64)
+        d = (ib - ia).astype(np.float64) / dt
+        ok = (ia > 0) & (d >= 1.0) & (d < 1e10)
+        for i in np.nonzero(ok)[0]:
+            found.append((base + int(i) * 8, "i64"))
+        ua, ub = a[:n4].view(np.uint32), b[:n4].view(np.uint32)
+        d = (ub.astype(np.float64) - ua) / dt
+        ok = (ua > 0) & (d >= 1.0) & (d < 1e5)
+        for i in np.nonzero(ok)[0]:
+            found.append((base + int(i) * 4, "u32"))
     return found
 
 
 def value(h, addr, kind):
-    b = read(h, addr, 8 if kind == "f64" else 4)
+    b = read(h, addr, 8 if kind in ("f64", "i64") else 4)
     if b is None:
         return None
+    if kind == "i64":
+        return float(b.view(np.int64)[0])
+    if kind == "u32":
+        return float(b[:4].view(np.uint32)[0])
     return float(b.view(np.float64)[0] if kind == "f64" else b.view(np.float32)[0])
 
 
@@ -154,5 +169,65 @@ def speed(path, seconds=20.0):
 if __name__ == "__main__":
     if sys.argv[1] == "find":
         find(sys.argv[2])
-    else:
+    elif sys.argv[1] == "speed":
         speed(sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else 20.0)
+
+
+# ---- 2026-11-10: the clock found in build 26430625 ----
+# The game simulates in fixed 60 Hz ticks. Its clock is three u32 tick counters (ticks, ticks - 1, another) followed by an
+# int64 game time in nanoseconds equal to ticks x 16 666 667 ns (found by the pause test above: stops in the pause menu,
+# 59.97 to 60.1 ticks per real second while playing). Found again in each launch by that layout, then kept only if its
+# ticks and its nanoseconds advance together. Game speed = game ns per real ns = ticks per second / 60.
+TICK_NS = 1e9 / 60
+
+
+def locate(h):
+    s = snapshot(h)
+    hits = []
+    for base, a in s[1].items():
+        n = len(a) // 8 * 8
+        if n < 16:
+            continue
+        q, u = a[:n].view(np.int64), a[:n].view(np.uint32)
+        k = np.arange(2, len(q))
+        tk, t2 = u[2 * k - 3].astype(np.int64), u[2 * k - 2].astype(np.int64)
+        ns = q[k].astype(np.float64)
+        ok = (tk > 1000) & (ns > 1e10) & (np.abs(ns / TICK_NS - tk) < 2.0) & ((t2 == tk) | (t2 == tk - 1))
+        hits += [base + int(k[i]) * 8 for i in np.nonzero(ok)[0]]
+    return hits
+
+
+def clock(h, addr):
+    b = read(h, addr - 12, 20)
+    return (None, None) if b is None else (int(b[:4].view(np.uint32)[0]), int(b[12:20].view(np.int64)[0]))
+
+
+def measure(seconds=20.0, repeats=2):
+    h = open_process(pid())
+    hits = locate(h)
+    out = {"candidates": len(hits), "windows": []}
+    good = None
+    for r in range(repeats):
+        a = [(time.perf_counter(), clock(h, x)) for x in hits]
+        time.sleep(seconds)
+        b = [(time.perf_counter(), clock(h, x)) for x in hits]
+        cand = []
+        for x, (ta, (ka, na)), (tb, (kb, nb)) in zip(hits, a, b):
+            if ka is None or kb is None:
+                continue
+            dt = tb - ta
+            tps, gs = (kb - ka) / dt, (nb - na) / 1e9 / dt
+            if 1 < tps < 1000 and abs(gs - tps / 60) < 0.02:
+                cand.append((abs(gs - tps / 60), x, dt, tps, gs))
+        if cand:
+            _, x, dt, tps, gs = min(cand)   # the game's own copy: ticks and ns agree exactly; stack copies jitter
+            good = x
+            out["windows"].append({"address": hex(x), "seconds": round(dt, 2), "ticks_per_s": round(tps, 3),
+                                   "game_s_per_real_s": round(gs, 4), "tick_ms": round(1000 / 60, 3)})
+    out["clock"] = hex(good) if good else None
+    print(json.dumps(out))
+    return out
+
+
+if __name__ == "__main__" and sys.argv[1] == "measure":
+    measure(float(sys.argv[2]) if len(sys.argv) > 2 else 20.0)

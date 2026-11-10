@@ -122,14 +122,13 @@ def case(rate, mode, setting, out):
         time.sleep(2)
     subprocess.run([VRCMD, "--hidedashboard"], capture_output=True, timeout=30)
     time.sleep(10)
-    clocks = os.path.join(out, name + "_clocks.json")
-    f = subprocess.run(["py", "-3.12", "-I", PROBE, "find", clocks], capture_output=True, text=True)
-    row["find"] = f.stdout.strip()[-300:]
-    speeds = []
-    if os.path.exists(clocks):
-        for _ in range(2):
-            s = subprocess.run(["py", "-3.12", "-I", PROBE, "speed", clocks, "20"], capture_output=True, text=True).stdout
-            speeds.append(s.strip())
+    lab("pad", "b:100 wait:1500")   # closes a reward pop-up if one is up; nothing otherwise
+    time.sleep(5)
+    m = subprocess.run(["py", "-3.12", "-I", PROBE, "measure", "20"], capture_output=True, text=True)
+    try:
+        speeds = json.loads(m.stdout.strip().splitlines()[-1])
+    except Exception:
+        speeds = {"error": (m.stdout + m.stderr)[-300:]}
     row["speed"] = speeds
     loader = open(os.path.join(LOGS, "loader.log"), encoding="utf-8", errors="replace").read()
     row["loader_vsync"] = [l[20:] for l in loader.splitlines()[-30:] if "vsync" in l.lower() or "GameVsync" in l][-2:]
