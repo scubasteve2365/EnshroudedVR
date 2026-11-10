@@ -1,6 +1,8 @@
 // Fork tests: fork_game_settings.hpp (frame limit off and back, the seeded defaults go through momotori's applyVr).
 #include "fork_game_settings.hpp"
 #include "fork_auto_recenter.hpp"
+#include "fork_game_speed.hpp"
+#include <cstring>
 #include <iostream>
 #include <stdexcept>
 using namespace evr;
@@ -76,6 +78,34 @@ int main() {
             ck(out.find("\"vsync\": true") != std::string::npos && out.find("\"enableHdr\": false") != std::string::npos);
             for (const auto& c : r.changes) ck(c.name != "vsync");
             ck(autostart::restore(out, r) == seed);
+        }
+        // Game speed: the clock layout, the line and its warning.
+        {
+            uint8_t b[24]{};
+            const uint32_t t = 10746, t1 = 10745;
+            const int64_t ns = 179100003582;
+            std::memcpy(b, &t, 4);
+            std::memcpy(b + 4, &t1, 4);
+            std::memcpy(b + 12, &ns, 8);
+            ck(fork::clockLayout(b + 12));
+            const int64_t off = ns + 20'000'000'000;
+            std::memcpy(b + 12, &off, 8);
+            ck(!fork::clockLayout(b + 12));
+            fork::SpeedWindow w;
+            w.realSeconds = 5;
+            w.gameSeconds = 5;
+            w.ticks = 300;
+            w.xrFrames = 360;
+            w.xrSeconds = 5;
+            bool warn = true;
+            ck(fork::speedLine(w, true, warn).find("game speed 1.000") == 0 && !warn);
+            w.gameSeconds = 6.5;
+            ck(fork::speedLine(w, true, warn).find("30 percent faster") != std::string::npos && warn);
+            fork::speedLine(w, false, warn);
+            ck(!warn);   // not settled yet
+            w.ticks = 0;
+            w.paused = true;
+            ck(fork::speedLine(w, true, warn).find("paused") != std::string::npos && !warn);
         }
         // Automatic recenter: once, after the delay in focused time; unfocused time does not count.
         {

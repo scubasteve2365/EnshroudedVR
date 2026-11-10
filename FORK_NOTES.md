@@ -27,6 +27,8 @@ changes momotori's code, so an upstream merge knows where to look.
 | `source/vrmod/fork/fork_game_settings.hpp`, `fork_game_settings_tests.cpp` | R4: seeds the game's settings on a true first run, `fpsCap` off and back. The test file also covers the recenter |
 | `source/vrmod/fork/fork_auto_recenter.hpp` | R5: one recenter after 5 s of focused world frames. `[Environment] EVR_FORK_AUTO_RECENTER=0` turns it off, `EVR_FORK_AUTO_RECENTER_S` sets the delay |
 | `source/vrmod/fork/stereo_check.py` | Vertical offset and parallax per tile, from a bug report's pair picture |
+| `source/vrmod/fork/fork_game_speed.hpp` | Game speed log: finds the game's 60 Hz tick clock by its layout (read only), every 5 s writes game s per real s, ticks/s, tick length, XR frames/s, headset rate, a warning over 5 %, and any VSync or frame cap change in the game's settings file during VR. To the start's jsonl and `EnshroudedVR\logs\game_speed.log` |
+| `source/vrmod/fork/clock_probe.py`, `speed_series.py`, `pacing_scan.py` | Lab tools for the game speed test (outside the game, read only) and the static pacing search |
 
 ## Updating from momotori (when he releases for a new game patch)
 
@@ -67,6 +69,8 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 | `source/vrmod/hooks/view_resource_probe.cpp` | first include; the view reset block before `asked=` | Include `fork/fork_auto_recenter.hpp`; one automatic recenter, logged `auto_recenter`, reason `auto` | Baseline R5. Off: `[Environment] EVR_FORK_AUTO_RECENTER=0` | Built. Not yet seen live |
 | `source/vrmod/include/evr/openxr_client.hpp` | 533 (public) | `forkSessionFocused()` | R5: `hands.focused` stays 0 in pad mode | Built |
 | `source/vrmod/layer/native_xr.hpp` | before `evrSkipNativeXr` | Export `evrForkSessionFocused` | R5 | Built |
+| `source/vrmod/hooks/view_resource_probe.cpp` | include after the R5 include; one line before `asked=` in the view reset block | Include `fork/fork_game_speed.hpp`; per world frame `GameSpeedLog::update` | Game speed log (reference v1.9 section 10). Off: `[Environment] EVR_FORK_GAME_SPEED=0` | Built 2026-11-10, not yet seen live |
+| `source/vrmod/loader/loader.cpp` | after `frameLimitOff` | `[Fork] GameVsync=1` keeps the game's own VSync at a VR start | Lab test switch for the game speed test with game defaults. Not for players | Live 2026-11-10 (speed series) |
 
 ## Planned touch points: offline and update check (made 2026-11-07, see the table above)
 
