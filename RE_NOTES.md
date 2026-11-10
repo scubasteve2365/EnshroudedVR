@@ -38,6 +38,69 @@ Enshrouded. Only reference copies of momotori's and ivannikoffm's repos are in `
 Newest first. Format: date, game build, what, how found, verified live or static only, evidence path.
 Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (RigB). For 2026-11-09: `C:\VRLab\evidence\EnshroudedVR\2026-11-09` (RigB).
 
+- 2026-11-10, build 26430625: **game speed holds at 72, 90 and 120 Hz in VR, in every stereo mode, with the game's defaults
+  and with the mod's settings (reference v1.9 section 2a). 24 of 24 pass, every window 1.0000.** Conditions for every row:
+  VR, focused session (state 5, after the automatic recenter), RigB fake headset (null driver, 3432x2984 per eye) on the
+  144 Hz virtual display with the SteamVR rate set as shown (SteamVR's own log: `Updated HMD Prop_DisplayFrequency_Float`
+  to 72, 90 and 120 at 13:41, 14:03 and 14:24), mod at 100% resolution, DLSS Quality, standing still in the start vault of
+  a new offline world on RigB's VR Lab Steam account. Each case is a fresh launch; the first case at each rate (native, game
+  defaults) follows a SteamVR restart. "Game defaults" = the game's own VSync left on (`[Fork] GameVsync=1`, lab test
+  switch; settings file `vsync: true` checked after the start) with HDR off (the mod must turn HDR off, momotori found VR
+  stops with it on). "Mod settings" = VSync off. Stereo mode from the loader's `AlternateEyes` value and the layer's
+  `eye_warp_enabled` / `afw_own_queue` events. Evidence: `evidence\EnshroudedVR\2026-11-10\speed\speed_results.jsonl`
+  and the per-case `*_openxr.jsonl`.
+
+  | Rate | Stereo mode | Settings | Game s per real s (2 windows of 20 s) | Ticks per s | Pass |
+  |---|---|---|---|---|---|
+  | 72 Hz | Native (both eyes) | Game defaults (game VSync on) | 1.0000, 1.0000 | 59.999, 59.999 | yes |
+  | 72 Hz | Native (both eyes) | Mod settings (game VSync off) | 1.0000, 1.0000 | 59.999, 59.999 | yes |
+  | 72 Hz | AlternateEyes=1 | Game defaults (game VSync on) | 1.0000, 1.0000 | 59.999, 60.000 | yes |
+  | 72 Hz | AlternateEyes=1 | Mod settings (game VSync off) | 1.0000, 1.0000 | 60.000, 59.999 | yes |
+  | 72 Hz | AlternateEyes=1, EyeWarp=1 | Game defaults (game VSync on) | 1.0000, 1.0000 | 59.999, 59.999 | yes |
+  | 72 Hz | AlternateEyes=1, EyeWarp=1 | Mod settings (game VSync off) | 1.0000, 1.0000 | 59.999, 59.999 | yes |
+  | 72 Hz | AlternateEyes=1, EyeWarp=2 | Game defaults (game VSync on) | 1.0000, 1.0000 | 60.000, 60.000 | yes |
+  | 72 Hz | AlternateEyes=1, EyeWarp=2 | Mod settings (game VSync off) | 1.0000, 1.0000 | 59.999, 59.999 | yes |
+  | 90 Hz | Native (both eyes) | Game defaults (game VSync on) | 1.0000, 1.0000 | 59.999, 59.999 | yes |
+  | 90 Hz | Native (both eyes) | Mod settings (game VSync off) | 1.0000, 1.0000 | 59.999, 60.000 | yes |
+  | 90 Hz | AlternateEyes=1 | Game defaults (game VSync on) | 1.0000, 1.0000 | 59.998, 59.999 | yes |
+  | 90 Hz | AlternateEyes=1 | Mod settings (game VSync off) | 1.0000, 1.0000 | 59.998, 59.999 | yes |
+  | 90 Hz | AlternateEyes=1, EyeWarp=1 | Game defaults (game VSync on) | 1.0000, 1.0000 | 59.999, 59.999 | yes |
+  | 90 Hz | AlternateEyes=1, EyeWarp=1 | Mod settings (game VSync off) | 1.0000, 1.0000 | 59.998, 60.000 | yes |
+  | 90 Hz | AlternateEyes=1, EyeWarp=2 | Game defaults (game VSync on) | 1.0000, 1.0000 | 59.999, 59.999 | yes |
+  | 90 Hz | AlternateEyes=1, EyeWarp=2 | Mod settings (game VSync off) | 1.0000, 1.0000 | 59.999, 59.999 | yes |
+  | 120 Hz | Native (both eyes) | Game defaults (game VSync on) | 1.0000, 1.0000 | 59.999, 60.000 | yes |
+  | 120 Hz | Native (both eyes) | Mod settings (game VSync off) | 1.0000, 1.0000 | 59.999, 60.000 | yes |
+  | 120 Hz | AlternateEyes=1 | Game defaults (game VSync on) | 1.0000, 1.0000 | 59.999, 59.999 | yes |
+  | 120 Hz | AlternateEyes=1 | Mod settings (game VSync off) | 1.0000, 1.0000 | 59.999, 60.000 | yes |
+  | 120 Hz | AlternateEyes=1, EyeWarp=1 | Game defaults (game VSync on) | 1.0000, 1.0000 | 59.998, 59.999 | yes |
+  | 120 Hz | AlternateEyes=1, EyeWarp=1 | Mod settings (game VSync off) | 1.0000, 1.0000 | 59.999, 59.998 | yes |
+  | 120 Hz | AlternateEyes=1, EyeWarp=2 | Game defaults (game VSync on) | 1.0000, 1.0000 | 59.999, 60.000 | yes |
+  | 120 Hz | AlternateEyes=1, EyeWarp=2 | Mod settings (game VSync off) | 1.0000, 1.0000 | 59.999, 59.998 | yes |
+
+  Also 144 Hz, native, mod settings, earlier launch: 59.998 and 59.999 ticks/s, 1.0000 (`probe144_native_mod.json`).
+  Not verified: a real headset (the fake one paces differently, section 9), 144 Hz with game defaults, flat play, other
+  scenes, and a player who changes VSync in the game's menu during VR.
+- 2026-11-10: **the mod does not log game speed yet** (reference v1.9 section 10). What adding it takes:
+  1. Find the clock from inside the game without a memory scan: the code that writes the tick counter (read-only probe:
+     a page-guard or data-breakpoint style watch is too invasive; better a static search for the writer through the
+     reflected `DaytimeSync` serializer and its callers), giving a function to hook or a pointer path. About one RigB block.
+  2. A fork file that, every 5 s while VR runs, logs game s per real s (ns clock against QueryPerformanceCounter), ticks
+     per second and tick length (16.667 ms, fixed), headset rate and XR frames per second (the layer already has
+     `predictedDisplayPeriod` and its frame count), and `gameTimeScale` once found; plus a plain-words warning when a
+     settled window is more than 5 % off. Small.
+  3. VSync or frame cap changed during VR: the mod only sets them in the settings file before the game starts. Catching a
+     change made in the game's menu needs the game's settings object in memory (reflected names `vsync`, `fpsCap`) or a
+     hook on its apply; not found yet. About one block.
+  The temporary probe used here (`fork/clock_probe.py`, `fork/speed_series.py`) runs outside the game and only reads its
+  memory; it is not part of the package.
+- 2026-11-10, build 26430625: **the game's clock (verified live).** The game simulates in fixed 60 Hz ticks. Its clock is
+  three u32 tick counters (ticks, ticks - 1, a third) followed by an int64 game time in nanoseconds = ticks x 16 666 667 ns.
+  Found read-only by `fork/clock_probe.py`: memory diff of advancing values, then the game's pause menu: these stop when
+  paused and run at 59.97 to 60.1 ticks per real second when playing; rate before and after the pause equal. In that
+  launch at `0xbddcccd588` (a low private region; stack-like, moves per launch), so each launch finds it again by that
+  layout (`clock_probe.py measure`) and keeps the copy whose ticks and nanoseconds agree; copies on the stack pass too and
+  read the same within 0.3 %. Game speed = ticks per second / 60. Where the reflected `DaytimeSync.gameTimeScale` lives is
+  not found yet.
 - 2026-11-10, build 26430625: **static search for the game's own frame pacing (reference v1.9 section 7), static only.**
   `fork/pacing_scan.py` over `enshrouded.exe`: 262 float and double constants matching tick values in `.rdata`/`.data`,
   872 RIP-relative uses in `.text`. Almost all are packed vector maths (`mulps`, `addps`, `vfmadd213sd` with 1/120, which
