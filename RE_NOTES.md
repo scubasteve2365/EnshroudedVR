@@ -363,7 +363,7 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   compass, quest tracker) and the mod menu in both eyes only in Steady; Headset Window shows one HUD, same place as Panel.
 - Seen in Panel mode: the action bar's slots draw over the bottom of the mod menu (Headset Window `steady2\1_panel.png`); in
   Steady the menu covers them. Not looked into yet.
-- **Panel overlap fixed** (2026-11-11, `C:/VRLab/evidence/EnshroudedVR/2026-11-11/overlap`, was `evidence\EnshroudedVR6-11-11\overlap`): the menu quad was already the last layer, yet
+- **Panel overlap fixed** (2026-11-11, `C:/VRLab/evidence/EnshroudedVR/2026-11-11/overlap`): the menu quad was already the last layer, yet
   SteamVR drew the HUD's action bar (1.5 m) over the menu (1.6 m). Now, while the mod menu is open in Panel mode, momotori's UI
   quads are left out of the frame (log `Panel: momotori's UI quads left out while the mod menu is open`); shots: HUD before,
   menu alone while open, HUD back after closing.
