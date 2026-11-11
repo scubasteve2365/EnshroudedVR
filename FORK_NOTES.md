@@ -77,6 +77,7 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 | `source/vrmod/layer/native_xr.hpp` | before `xr.markUiRendered(frame,placement)` | When the HUD has no parts: `layerMenu().hud(placement, xr.headLocation)` sets mode, size and position from the HUD tab | Mod menu HUD tab | Placement logged live 2026-11-10, look not verified |
 | `source/vrmod/hooks/view_resource_probe.cpp` | end of file | Exports `evrForkRequestRecenter`, `evrForkSetPitchLock`, `evrForkSetWorldScale`, `evrForkSetAutoRecenter` | Menu rows Recenter, Decoupled pitch, World scale, Automatic recenter | Recenter and pitch live 2026-11-10 (menu1) |
 | `source/vrmod/hooks/view_resource_probe.cpp` | after `anchor=sceneryAnchor(anchor);` (the pad camera replaces the anchor before it) | `anchor.worldUnitsPerMeter=1.0/worldScale` | Menu World scale (momotori's stereo code already scales the eye offsets by it) | Live 2026-11-10 (worldscale2) |
+| `source/vrmod/layer/diagnostic_layer.cpp` | include after the menu include; `evrCreateSwapchainKHR` (the create calls go through `forkCreate`, one `fork_present_mode` note) | VSync request (FIFO) swapped for IMMEDIATE or MAILBOX | Step 2: VSync held off all session. Off: `[Environment] EVR_FORK_HOLD_VSYNC_OFF=0` | Live 2026-11-10 (vsync_hold) |
 | `source/vrmod/fork/fork_auto_recenter.hpp` (fork file) | | `autoRecenterAllowed` and `worldScale` atomics | Set through the exports above | Built |
 
 ## Planned touch points: offline and update check (made 2026-11-07, see the table above)

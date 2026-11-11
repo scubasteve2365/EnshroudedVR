@@ -238,3 +238,20 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - **Load buttons** use momotori's `recommend::applyGame` plus `autostart::applyVr` plus the fork's frame limit off on
   `local_settings.json`; changes apply at the next game start (menu3 log lists each changed key).
 - Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-10\menu1`, `menu2`, `menu3`, `worldscale`, `worldscale2`.
+
+## VSync and frame cap held off during VR, build 26430625, 2026-11-10
+
+- **The game's VSync is its desktop swapchain's present mode.** With VSync off the game asks `vkCreateSwapchainKHR` for
+  IMMEDIATE; turning V-Sync On in Settings > Display mid-session makes a new swapchain asking FIFO (game stack
+  `0x10020e4`, `0x1001cab` vs `0x101aa80` at start). `layer/diagnostic_layer.cpp` `evrCreateSwapchainKHR` now goes
+  through `fork/fork_present_mode.hpp`: FIFO or FIFO_RELAXED becomes IMMEDIATE (MAILBOX if refused, the game's own
+  request if both are refused). Verified live: vulkan.jsonl `fork_present_mode asked "fifo (VSync)" used "immediate"
+  result 0`; the start swapchain `asked "immediate" used "immediate"` (no change). game_speed.log logs the change from
+  `local_settings.json` (`vsync false -> true`). Off switch for a control: `EVR_FORK_HOLD_VSYNC_OFF=0`.
+- **No frame cap in the game's options.** Settings > Display (all 26 rows), Sound, Game (to HUD Visibility) and
+  Accessibility have no frame rate limit. `fpsCap` exists only in `local_settings.json`, which the loader sets to 0 at
+  every start (R4). So a player cannot turn a cap on mid-session; Keyboard & Mouse and Controller tabs not opened.
+- Seen on the way: Settings > Sound has "Controller Speaker" (DualSense speaker, native support likely; step 3), Game
+  has "HUD Visibility" per element and "HUD Aspect Ratio", Accessibility has "Reduce Dynamic Camera Motion" and
+  "Idle Camera Movement" (comfort, worth a look for VR defaults).
+- Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-10\vsync_hold`.

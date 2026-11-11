@@ -210,7 +210,7 @@ private:
             std::snprintf(j, sizeof j, "\"vsync\":\"%s->%s\",\"fps_cap\":\"%s->%s\"", vsync_.c_str(), vsync.c_str(), cap_.c_str(), cap.c_str());
             say(event, "game_settings_changed", j,
                 "game setting changed during VR: vsync " + vsync_ + " -> " + vsync + ", frame cap " + cap_ + " -> " + cap +
-                    (vsync == "true" || (cap != "0" && !cap.empty()) ? " (VSync or a frame cap paces the game in VR; the mod turns them off at the next start)" : ""));
+                    (vsync == "true" || (cap != "0" && !cap.empty()) ? " (the mod keeps VSync off now: the game's new desktop swapchain gets a non-VSync present mode, vulkan.jsonl fork_present_mode; a frame cap is set back to 0 at the next start)" : ""));
         }
         vsync_ = vsync;
         cap_ = cap;

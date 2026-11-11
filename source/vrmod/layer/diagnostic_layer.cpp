@@ -9,6 +9,7 @@
 #include "xr_preflight.hpp"
 #include <evr/openxr_client.hpp>
 #include "../fork/fork_menu_game_settings.hpp"   // fork (scubasteve2365): mod menu, FORK_NOTES.md
+#include "../fork/fork_present_mode.hpp"   // fork (scubasteve2365): VSync held off, FORK_NOTES.md
 #include <atomic>
 #include <map>
 #include <algorithm>
@@ -758,14 +759,17 @@ VKAPI_ATTR VkResult VKAPI_CALL evrCreateSwapchainKHR(VkDevice d, const VkSwapcha
                                                      const VkAllocationCallbacks *a, VkSwapchainKHR *s)
 {
     auto fn = deviceFn<PFN_vkCreateSwapchainKHR>(d, "vkCreateSwapchainKHR");
+    VkPresentModeKHR forkAsked{}, forkUsed{};   // fork (scubasteve2365): VSync held off, fork/fork_present_mode.hpp, FORK_NOTES.md
+    const auto forkCreate = [&](VkDevice dd, const VkSwapchainCreateInfoKHR *ii, const VkAllocationCallbacks *aa, VkSwapchainKHR *ss) { return ::evr::fork::createWithoutVsync(fn, dd, ii, aa, ss, forkAsked, forkUsed); };
     // Desktop mirror: the right-eye blit needs TRANSFER_DST (and the diagnostic capture TRANSFER_SRC) on the swapchain images.
     VkSwapchainCreateInfoKHR mirrorInfo{};
     if (info && desktopMirror::requested() && (info->imageUsage & (VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT)) != (VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT)) { mirrorInfo = *info; mirrorInfo.imageUsage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT; }
-    auto r = mirrorInfo.sType ? fn(d, &mirrorInfo, a, s) : fn(d, info, a, s);
+    auto r = mirrorInfo.sType ? forkCreate(d, &mirrorInfo, a, s) : forkCreate(d, info, a, s);
     if (mirrorInfo.sType) { note("desktop_mirror_swapchain_usage", "\"usage\":" + std::to_string(mirrorInfo.imageUsage) + ",\"result\":" + std::to_string(r));
-        if (r != VK_SUCCESS) { r = fn(d, info, a, s); mirrorInfo = {}; } else info = &mirrorInfo; }
+        if (r != VK_SUCCESS) { r = forkCreate(d, info, a, s); mirrorInfo = {}; } else info = &mirrorInfo; }
     if (r == VK_SUCCESS)
         rememberSwap(d, *s, info);
+    note("fork_present_mode", std::string("\"asked\":\"") + ::evr::fork::presentModeName(forkAsked) + "\",\"used\":\"" + ::evr::fork::presentModeName(forkUsed) + "\",\"hold_vsync_off\":" + (::evr::fork::holdVsyncOff() ? "true" : "false") + ",\"result\":" + std::to_string(r));   // fork (scubasteve2365)
     note("game_swapchain", "\"width\":" + std::to_string(info->imageExtent.width) +
                                ',' + handleField("swapchain", r == VK_SUCCESS ? *s : VK_NULL_HANDLE) +
                                ",\"height\":" + std::to_string(info->imageExtent.height) +
