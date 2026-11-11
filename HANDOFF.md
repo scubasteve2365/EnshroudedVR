@@ -167,15 +167,15 @@ Cost: S = under one RigB block, M = about one block, L = several blocks.
 | 1 | Recenter button (and runtime recenter) | Done | 2026-11-10 menu3: General row Recenter, log `recenter requested` (view, HUD and menu). `evidence\EnshroudedVR\2026-11-10\menu1`, `menu3`, `worldscale2` | S |
 | 2 | Explanation area | Done | Every row has its text in the box under the list (menu3 shots `1_playstation_names.png`, `2_confirm_prompt.png`) | S |
 | 3 | Resolution, 100% = OpenXR size, now and next launch shown | Done | Default 100% live 2026-11-09: loader `RenderScale=1.0`, eye images 4200x3652 (`native_view_resolution_initialized`). Menu row (Performance tab) saves `[Picture] RenderScale` marked next start: menu2 log `set resolution = 1.1 (next start)` | S |
-| 4 | HUD mode Fixed / Follows head / Hidden | Built, look not verified | 2026-11-10 worldscale2: each mode logs `HUD quad placed: Fixed / Follows head / Hidden`. The HUD shows in the Headset Window in Fixed mode (2026-11-10, after closing the inventory); Follows head and Hidden: look not verified; momotori's `UiAutoHide=1` fades the HUD 5 s after its last change (a menu row for it: Steve's call) | S |
-| 5 | HUD placement, per element | Partly: whole HUD | Size, Horizontal, Vertical, Distance rows move the whole HUD quad (logged). Per element: to do | M |
+| 4 | HUD mode Fixed / Follows head / Hidden | Done on RigB, head follow for Steve | 2026-11-11 hud_pitch: Hidden shows no HUD, Follows head and Fixed show it in place (shots h1..h3, log lines). momotori's `UiAutoHide=1` fades the HUD 5 s after its last change. A turning head is only in a real headset | S |
+| 5 | HUD placement, per element | Done | 2026-11-11 hud_pitch: HUD tab `Adjust` (Whole HUD, Health and buffs, Compass, Quest, Action bar), each with its own Size / Horizontal / Vertical; the plate is cut into 11 parts; shot e1_elements: health block larger and moved, compass higher, quest unchanged | M |
 | 6 | Mod menu placement, separate | Done | Own quad, room fixed, Size / Horizontal / Vertical / Distance rows on the Mod Menu tab (menu1) | S |
 | 7 | Tabs | Done | General, Performance, HUD, Mod Menu; LB/RB, Page Up/Down, Q/E (menu1, menu3, worldscale2) | S |
 | 8 | Navigation sound, volume to Off | Built, not heard | Generated tones, Off / Low / Medium / High. RigB has no ears: not verified that they sound right | M |
 | 9 | World scale | Done | 2026-11-10 worldscale2, one capture, view held still: 100% near +17.8 px, 50% near +40.0 px (x2.25), back toward 100% as the menu steps up; vertical 0.01 px all through. Comfort at other scales: Steve | M |
 | 10 | Load VR baseline settings button | Done | Confirm on second press; menu3 log `vr_baseline: Already set. Nothing to change.` | M |
 | 11 | Load best VR performance button | Done | Confirm on second press; menu3 log `game settings written: preset High->Custom shadows High->Low ...`, applies at the next start | S |
-| 12 | Decoupled pitch (momotori's PitchLock, default On) | Built, effect not measured | General row, saves `[Pad] PitchLock`; the hooks get it at start and on change (log `hooks library found, saved values handed over`, worldscale2). The view staying level with it On: not measured yet | S |
+| 12 | Decoupled pitch (momotori's PitchLock, default On) | Done | 2026-11-11 hud_pitch: right stick up, On: view stays level while the camera orbits (p1, p2); Off: view tilts down (p3, p4); toggled live from the menu (log) | S |
 | C1 | Xbox pad standard | Done | Gameplay since 2026-11-07; menu by pad in menu1 and menu3 | S |
 | C2 | DualSense mapped, Controller row | Mod side done (DS4), game side open | Mod menu opens, works and shows PlayStation names with RigB's virtual DS4. The game itself did not play with that DS4 (likely needs Steam Input). Not verified with a real DualSense: Steve | M |
 | C3 | Hold both sticks 0.5 s on both pads | Done (Xbox) | menu1 and menu3 `menu opened by pad`; DualSense: with C2 | S |
@@ -190,7 +190,7 @@ Cost: S = under one RigB block, M = about one block, L = several blocks.
 | B1 | Tests on the virtual display above 60 Hz | Done | Virtual Display Driver 1920x1080 at 144 Hz, primary, null driver 144 Hz. 31.8 fps, median 30.5 ms at 100% (GPU limited). Re-used for later tests | S |
 | B2 | Launch through lab.py, respect the claim | Done | All 2026-11-07 launches took the claim | none |
 
-Status 2026-11-11: Done with evidence: 1, 2, 3, 6, 7, 9, 10, 11, C1, C3, K, R1, R3, R4 (and mid-session VSync), R5, R6, B1, B2; R2 done on RigB (headset look open). Open: 4 (Follows head and Hidden not seen in a headset), 5 (per element: whole HUD only), 8 (tones not heard), 12 (pitch effect not measured), C2 (game side of PlayStation pads: Steve's DualSense test), A (Steve: does momotori's best mode count, or mode 3 first). N/A: none.
+Status 2026-11-11 (after 01:45 RigB): Done with evidence: 1, 2, 3, 4 (RigB part), 5, 6, 7, 9, 10, 11, 12, C1, C3, K, R1, R3, R4, R5, R6, B1, B2; R2 done on RigB. Open: 8 (tones not heard: Steve), C2 (game side of PlayStation pads: Steve's DualSense test), A (Steve: momotori's best mode or mode 3 first), and the headset looks of 4 (Follows head) and R2 (Steady). N/A: none.
 
 ## Next work block on RigB (plan)
 

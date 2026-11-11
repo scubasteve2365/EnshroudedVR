@@ -408,3 +408,17 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   and compare with the real right eye of the same frame (Rift Apart's `rbtest`). Only then is a mode 3 tunable.
 - `to_game.py` failed on the first try in several of these launches (the retry worked).
 
+## Items 12, 4 and 5 live (2026-11-11, RigB clock 01:39, `C:/VRLab/evidence/EnshroudedVR/2026-11-11/hud_pitch`)
+
+- **12, Decoupled pitch.** Right stick up 0.6 s with PitchLock On, then Off (menu General row, logged `set pitch = 0`, `= 1`).
+  On (`p1`, `p2`): the camera orbits down behind the character and the view stays level (pillars vertical). Off (`p3`,
+  `p4`): the view tilts down steeply onto the floor and the character's back. The picture-shift number in the script is not
+  usable (the camera moves, the whole picture changes: 0 px reported); the shots are the evidence.
+- **4, HUD modes.** Hidden (`h1`): no HUD; Follows head (`h2`) and Fixed (`h3`): the HUD in its place. Each logged
+  (`HUD quad placed: Hidden / Follows head / Fixed`). RigB's null headset cannot turn, so following a turning head is for
+  a real headset.
+- **5, per element.** HUD tab, `Adjust` = Health and buffs, Size 1.25, Horizontal 0.3 m; `Adjust` = Compass, Vertical 0.1 m.
+  Saved `HudVitalsSize=1.25`, `HudVitalsX=0.3`, `HudCompassY=0.1`; log `11 part(s)`; shot `e1_elements` against `h3_fixed`:
+  the health block larger and to the right, the compass higher, the quest panel unchanged, no seams seen.
+- Not covered: per-element placement with momotori's own parts on screen (aim cluster, locked target's bar): his parts
+  take over and the elements stay on the plate then.
