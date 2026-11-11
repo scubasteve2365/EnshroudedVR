@@ -20,6 +20,8 @@ GAME = r"D:\SteamLibrary\steamapps\common\Enshrouded"
 LOGS = os.path.join(GAME, "EnshroudedVR", "logs")
 SETTINGS = os.path.expandvars(r"%USERPROFILE%\Saved Games\keen games\Enshrouded\local_settings.json")
 CASES = {
+    "baseline": ("sharpness", "0"),  # nothing changed
+    "water_low": ("water", "Performance"),
     "contact_off": ("contactShadows", "Disabled"),
     "ssao_off": ("ssao", "Disabled"),
     "reflections_low": ("reflections", "Performance"),

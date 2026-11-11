@@ -276,3 +276,20 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - momotori's start-menu VR panel (LT view reset, R3 pitch lock) now reads `evrForkPadState` (XInput plus the PlayStation
   pad); not verified, because the start menu never opened with the DS4.
 - Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-10\ds4`, `ds4_early`, `ds4_togame`.
+
+## R3 outdoors attempt, 2026-11-10 (paused for OriVR)
+
+- **Walked out of the vault with the pad** (one launch, by screenshots): pod room, the door with the blue seal (it opens as
+  you walk up), the Cinder Vault, Y at the Flame altar ("Commune with the Flame", story text, A to go on), the doorway
+  behind the altar opens to daylight, up the steps, outdoors (ruins, foliage, distant tower). Quest "Reach the Plains".
+  Left by Start > Return to Main Menu (character card says 2026-11-10 22:06).
+- **The next launches spawned in the vault again.** The series (`fork/r3_series.py`, 22:07 to 22:14) captured baseline,
+  contactShadows Disabled and ssao Disabled, all in the pod room, so they only repeat the 2026-11-09 vault series:
+  MAD median 1.07 to 1.14 grey levels in all three (noise floor). The saves under Steam `userdata\647088516\1203620\remote`
+  (world0.ksd, character0.ksd) are rewritten on every launch. Cause not known: not verified whether the quit stored the
+  position, whether Steam Cloud brings back an older world, or whether the game starts the player in the vault until a
+  quest step is done. Next with RigB: read world0.ksd's time and size right after the quit and right after the next
+  load, and look at the first frame of the next launch.
+- The game's HUD shows in the headset view in Fixed mode (quest tracker, vitals, compass, action bar) and fades when idle;
+  it comes back on events (closing the inventory, a new quest).
+- Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-10\r3_outdoors`.
