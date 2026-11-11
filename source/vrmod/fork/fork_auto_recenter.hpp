@@ -6,11 +6,16 @@
 //   [Environment] EVR_FORK_AUTO_RECENTER=0          off
 //   [Environment] EVR_FORK_AUTO_RECENTER_S=<1..60>  the delay in seconds, default 5
 #include <windows.h>
+#include <atomic>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
 
 namespace evr::fork {
+
+// Set by the mod menu (layer) through the hooks' exports: [Fork] AutoRecenter and [Fork] WorldScale.
+inline std::atomic<bool> autoRecenterAllowed{true};
+inline std::atomic<double> worldScale{1.0};
 
 class AutoRecenter {
 public:
@@ -18,7 +23,7 @@ public:
 
     // Call once per world frame. True on the one frame the recenter is due.
     bool update(bool focused, double nowSeconds) {
-        if (!enabled_ || fired_) return false;
+        if (!enabled_ || fired_ || !autoRecenterAllowed.load()) return false;
         if (!focused) {
             haveLast_ = false;
             return false;

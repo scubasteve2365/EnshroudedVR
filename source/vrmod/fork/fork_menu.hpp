@@ -135,7 +135,7 @@ public:
         const bool padIdle = pad.buttons == 0 && pad.lt < 30 && pad.rt < 30 && std::abs(int(pad.lx)) < 8000 && std::abs(int(pad.ly)) < 8000;
         if (swallowPad_ && !open && padIdle) swallowPad_ = false;
         if (swallowKeys_ && !open && !keys.any()) swallowKeys_ = false;
-        if (pad.buttons) playstationNames = pad.playstation || forcePlaystation;
+        if (pad.buttons) playstationNames = forceXbox ? false : (pad.playstation || forcePlaystation);
         // The menu key: on the press only.
         if (keys.menu && !keyWas_) {
             keyWas_ = true;
@@ -190,7 +190,7 @@ public:
         return out;
     }
 
-    bool forcePlaystation = false;
+    bool forcePlaystation = false, forceXbox = false;   // the Controller row: PlayStation, Xbox (both false: Auto)
 
 private:
     Outcome toggle(const char* by) {
@@ -343,7 +343,7 @@ inline std::vector<Tab> enshroudedTabs() {
         numberRow("hud_size", "Size", "Fork", "HudSize", 0.5, 2.0, 0.05, 0.25, 1.0, 100, "%", 0, "Size of the HUD."),
         numberRow("hud_x", "Horizontal", "Fork", "HudX", -1.0, 1.0, 0.02, 0.2, 0.0, 1, " m", 2, "Left and right position of the HUD."),
         numberRow("hud_y", "Vertical", "Fork", "HudY", -1.0, 1.0, 0.02, 0.2, 0.0, 1, " m", 2, "Up and down position of the HUD."),
-        numberRow("hud_distance", "Distance", "Fork", "HudDistance", 0.5, 5.0, 0.1, 0.5, 2.0, 1, " m", 1, "How far away the HUD is."),
+        numberRow("hud_distance", "Distance", "Fork", "HudDistance", 0.5, 5.0, 0.1, 0.5, 1.5, 1, " m", 1, "How far away the HUD is."),
     }});
     t.push_back({"Mod Menu", {
         numberRow("menu_size", "Size", "Fork", "MenuSize", 0.5, 2.0, 0.05, 0.25, 1.0, 100, "%", 0, "Size of this menu."),

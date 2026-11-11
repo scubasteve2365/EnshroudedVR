@@ -16,10 +16,12 @@
 #include "fork_menu_hook.hpp"
 #include <evr/vr_settings.hpp>
 #include <evr/vulkan.hpp>
+#include <evr/openxr_client.hpp>
 #include <openxr/openxr.h>
 #include <openxr/openxr_platform.h>
 #include <MinHook.h>
 #include <windows.h>
+#include <psapi.h>
 #include <xinput.h>
 #include <atomic>
 #include <cmath>
@@ -95,7 +97,62 @@ public:
         }
     }
 
+    // The HUD's quad (layer/native_xr.hpp, just before it hands the placement to the client): HUD mode, size and position
+    // from the HUD tab. Fixed: in the room where the last recenter put it (level, facing you); Follows head: from the
+    // head pose each frame; Hidden: a quad too small to see. The aim cluster's parts keep their own poses.
+    void hud(evr::UiQuadPlacement& p, const XrSpaceLocation& head) noexcept {
+        try {
+            if (disabled_ || !started_) return;
+            const Row* mode = menu_.find("hud_mode");
+            const Row* size = menu_.find("hud_size");
+            const Row* x = menu_.find("hud_x");
+            const Row* y = menu_.find("hud_y");
+            const Row* d = menu_.find("hud_distance");
+            if (!mode || !size || !x || !y || !d) return;
+            const bool valid = (head.locationFlags & (XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) ==
+                               (XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT);
+            if (!valid) return;
+            if (mode->choice == 0 && (!hudPlaced_ || hudRecenter_)) {
+                hudOrigin_ = levelPose(head.pose);
+                hudPlaced_ = true;
+                hudRecenter_ = false;
+            }
+            const XrPosef origin = mode->choice == 1 ? head.pose : hudOrigin_;
+            p.localSpace = true;
+            p.distance = float(d->number);
+            p.width = mode->choice == 2 ? 0.001f : float(2.0 * size->number);
+            // offsets along the origin's right and up
+            const auto& q = origin.orientation;
+            const float rx = 1 - 2 * (q.y * q.y + q.z * q.z), ry = 2 * (q.x * q.y + q.w * q.z), rz = 2 * (q.x * q.z - q.w * q.y);
+            const float ux = 2 * (q.x * q.y - q.w * q.z), uy = 1 - 2 * (q.x * q.x + q.z * q.z), uz = 2 * (q.y * q.z + q.w * q.x);
+            const float ox = float(x->number), oy = float(y->number);
+            p.origin.position = {origin.position.x + rx * ox + ux * oy, origin.position.y + ry * ox + uy * oy, origin.position.z + rz * ox + uz * oy};
+            p.origin.orientation = {q.x, q.y, q.z, q.w};
+            const int key = mode->choice * 1000003 + int(size->number * 100) * 1009 + int(x->number * 100) * 101 + int(y->number * 100) * 11 + int(d->number * 10);
+            if (key != hudLogged_) {
+                hudLogged_ = key;
+                char line[200];
+                snprintf(line, sizeof line, "HUD quad placed: %s, width %.2f m, distance %.1f m, centre %.2f %.2f %.2f",
+                         mode->choice == 0 ? "Fixed" : mode->choice == 1 ? "Follows head" : "Hidden", p.width, p.distance,
+                         p.origin.position.x, p.origin.position.y, p.origin.position.z);
+                say(line);
+            }
+        } catch (...) {
+        }
+    }
+    void recenterHud() { hudRecenter_ = true; }
+
 private:
+    static XrPosef levelPose(const XrPosef& head) {
+        const auto& q = head.orientation;
+        float fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y));
+        const float len = std::sqrt(fx * fx + fz * fz);
+        XrPosef out{{0, 0, 0, 1}, head.position};
+        if (len < 1e-4f) return out;
+        const float yaw = std::atan2(-fx / len, -fz / len);
+        out.orientation = {0, std::sin(yaw / 2), 0, std::cos(yaw / 2)};
+        return out;
+    }
     void fail(const char* why) noexcept {
         try {
             say(std::string("menu failed and is off for this start: ") + why);
@@ -187,15 +244,35 @@ private:
         }
         if (!MoveFileExW(temp.c_str(), iniPath_.c_str(), MOVEFILE_REPLACE_EXISTING)) say("could not save " + r.id);
     }
+    // momotori's loader runs the hooks from a numbered copy (EnshroudedVR/run/evr_hooks_<n>.dll, loader.cpp), so find
+    // the loaded module that carries our export instead of asking for a name. The newest such module wins.
+    static HMODULE hooksModule() {
+        HMODULE found = nullptr;
+        HMODULE mods[1024];
+        DWORD bytes = 0;
+        if (!K32EnumProcessModules(GetCurrentProcess(), mods, sizeof mods, &bytes)) return nullptr;
+        const DWORD n = std::min<DWORD>(bytes / sizeof(HMODULE), DWORD(std::size(mods)));
+        for (DWORD i = 0; i < n; ++i)
+            if (GetProcAddress(mods[i], "evrForkRequestRecenter")) found = mods[i];
+        return found;
+    }
     int volume() { const Row* r = menu_.find("menu_sound"); return r ? r->choice : 2; }
     void applyLive() {
-        if (const Row* c = menu_.find("controller")) menu_.forcePlaystation = c->choice == 2;
+        if (const Row* c = menu_.find("controller")) {
+            menu_.forcePlaystation = c->choice == 2;
+            menu_.forceXbox = c->choice == 1;
+            if (c->choice) menu_.playstationNames = c->choice == 2;   // follow the row at once, not at the next button
+        }
         if (const Row* s = menu_.find("menu_size")) width_ = float(1.3 * s->number);
         if (const Row* p = menu_.find("pitch")) {
             using Fn = void(*)(int);
-            HMODULE hooks = GetModuleHandleW(L"evr_hooks.dll");
-            if (!hooks) hooks = GetModuleHandleW(L"evr_view_resource_probe.dll");
+            const HMODULE hooks = hooksModule();
             if (const auto set = hooks ? reinterpret_cast<Fn>(GetProcAddress(hooks, "evrForkSetPitchLock")) : nullptr) set(p->choice);
+            if (const Row* a = menu_.find("auto_recenter"))
+                if (const auto set = hooks ? reinterpret_cast<Fn>(GetProcAddress(hooks, "evrForkSetAutoRecenter")) : nullptr) set(a->choice);
+            using Scale = void(*)(double);
+            if (const Row* w = menu_.find("world_scale"))
+                if (const auto set = hooks ? reinterpret_cast<Scale>(GetProcAddress(hooks, "evrForkSetWorldScale")) : nullptr) set(w->number);
         }
     }
 
@@ -238,6 +315,16 @@ private:
         const Pad pad = readPad();
         const Keys keys = readKeys();
         const uint64_t now = GetTickCount64();
+        // The hooks library arrives with the world, maybe as a new copy each time: hand it the saved values when it does.
+        if (now - lastHookCheck_ >= 2000) {
+            lastHookCheck_ = now;
+            const HMODULE h = hooksModule();
+            if (h && h != hooks_) {
+                hooks_ = h;
+                applyLive();
+                say("hooks library found, saved values handed over (world scale, pitch, automatic recenter)");
+            }
+        }
         const Outcome o = menu_.update(pad, keys, now);
         blockPad = menu_.padBlocked();
         blockKeys = menu_.keysBlocked();
@@ -283,10 +370,10 @@ private:
     void act(const std::string& id, const XrAccess& xr) {
         if (id == "recenter") {
             using Fn = void(*)();
-            HMODULE hooks = GetModuleHandleW(L"evr_hooks.dll");
-            if (!hooks) hooks = GetModuleHandleW(L"evr_view_resource_probe.dll");
+            const HMODULE hooks = hooksModule();
             const auto request = hooks ? reinterpret_cast<Fn>(GetProcAddress(hooks, "evrForkRequestRecenter")) : nullptr;
             if (request) request();
+            recenterHud();
             place(xr);
             menu_.note = request ? "Recentered." : "Recentered the menu (the view recenters in a world only).";
             say(std::string("recenter ") + (request ? "requested" : "menu only"));
@@ -446,7 +533,12 @@ private:
     std::unique_ptr<Painter> painter_;
     std::wstring iniPath_;
     FILE* file_ = nullptr;
-    bool started_ = false, disabled_ = false, visible_ = false, uploadedOnce_ = false;
+    bool started_ = false, disabled_ = false, visible_ = false, uploadedOnce_ = false, hudPlaced_ = false;
+    std::atomic<bool> hudRecenter_{false};
+    HMODULE hooks_ = nullptr;
+    int hudLogged_ = -1;
+    uint64_t lastHookCheck_ = 0;
+    XrPosef hudOrigin_{{0, 0, 0, 1}, {0, 0, 0}};
     XrSession session_ = XR_NULL_HANDLE;
     XrSwapchain swapchain_ = XR_NULL_HANDLE;
     std::vector<XrSwapchainImageVulkanKHR> images_;

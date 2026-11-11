@@ -72,6 +72,12 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 | `source/vrmod/hooks/view_resource_probe.cpp` | include after the R5 include; one line before `asked=` in the view reset block | Include `fork/fork_game_speed.hpp`; per world frame `GameSpeedLog::update` | Game speed log (reference v1.9 section 10). Off: `[Environment] EVR_FORK_GAME_SPEED=0` | Live 2026-11-10 |
 | `source/vrmod/loader/loader.cpp` | after `frameLimitOff` | `[Fork] GameVsync=1` keeps the game's own VSync at a VR start | Lab test switch for the game speed test with game defaults. Not for players | Live 2026-11-10 (speed series) |
 | `source/vrmod/include/evr/openxr_client.hpp` (public) and `layer/native_xr.hpp` | next to the R5 lines | `forkHeadsetPeriod()` and export `evrForkHeadsetPeriod` | Game speed log: the headset rate from OpenXR's display period | Live 2026-11-10 (144.0 Hz) |
+| `source/vrmod/include/evr/openxr_client.hpp` | include after `<mutex>`; game thread end frame before `pending.endAttempted = true`; refresh thread before `xrEndFrame (refresh)` | Include `fork/fork_menu_hook.hpp`; one line each that lets the mod menu add its quad to the layer list | Mod menu (`fork/fork_menu_layer.hpp`), MENU_DESIGN.md | Live 2026-11-10 (menu1) |
+| `source/vrmod/layer/diagnostic_layer.cpp` | top includes, global scope | Include `fork/fork_menu_game_settings.hpp` (menu, Load buttons, installs the hook) | Mod menu | Live 2026-11-10 (menu1) |
+| `source/vrmod/layer/native_xr.hpp` | before `xr.markUiRendered(frame,placement)` | When the HUD has no parts: `layerMenu().hud(placement, xr.headLocation)` sets mode, size and position from the HUD tab | Mod menu HUD tab | Built 2026-11-10 |
+| `source/vrmod/hooks/view_resource_probe.cpp` | end of file | Exports `evrForkRequestRecenter`, `evrForkSetPitchLock`, `evrForkSetWorldScale`, `evrForkSetAutoRecenter` | Menu rows Recenter, Decoupled pitch, World scale, Automatic recenter | Recenter and pitch live 2026-11-10 (menu1) |
+| `source/vrmod/hooks/view_resource_probe.cpp` | where the live `StableAnchor` is built (`anchor.orientation=baseRotation;`) | `anchor.worldUnitsPerMeter=1.0/worldScale` | Menu World scale (momotori's stereo code already scales the eye offsets by it) | Built 2026-11-10 |
+| `source/vrmod/fork/fork_auto_recenter.hpp` (fork file) | | `autoRecenterAllowed` and `worldScale` atomics | Set through the exports above | Built |
 
 ## Planned touch points: offline and update check (made 2026-11-07, see the table above)
 

@@ -1478,6 +1478,7 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
                      <<"],\"cluster_metres\":["<<c.width<<','<<c.height<<"],\"aimed\":["<<aimedPoint.x<<','<<aimedPoint.y<<','<<aimedPoint.z<<"],\"space\":\"LOCAL\"";}
                 state.log->event("native_aim_cluster",o.str());
             }
+            if(!placement.partCount)::evr::fork::menu::layerMenu().hud(placement,xr.headLocation);   // fork (scubasteve2365): HUD tab of the mod menu, FORK_NOTES.md
             xr.markUiRendered(frame,placement);
             std::string fields="\"fixture_capture_tag\":"+std::to_string(fixtureCapture)+",\"frame\":"+std::to_string(frame)+",\"begin_present\":"+std::to_string(state.beginPresent)+
                 ",\"source_present\":"+std::to_string(uiSource.present)+",\"source_version\":"+std::to_string(uiSource.version)+
