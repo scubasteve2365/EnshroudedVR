@@ -128,7 +128,11 @@ public:
         try {
             if (disabled_) return;
             if (gameThread) tick(xr);
-            if (picture::steady() && !steadyHudFailed_ && steadyHud_.ready() && steadyHudDraws_ > 0) {
+            // Panel with the mod menu open: SteamVR drew momotori's nearer HUD quads (1.5 m) over the menu (1.6 m) although the
+            // menu is the last layer (2026-11-11, steady2 1_panel.png: the action bar's slots over the menu). While the menu is
+            // open it takes the game's input anyway, so his UI quads are left out until it closes.
+            const bool menuCovers = visible_ && !(picture::steady() && !steadyFailed_);
+            if (menuCovers || (picture::steady() && !steadyHudFailed_ && steadyHud_.ready() && steadyHudDraws_ > 0)) {
                 // Steady: momotori's UI is in the eye images (steadyDraw); his quads of it are left out
                 uint32_t kept = 0, dropped = 0;
                 for (uint32_t i = 0; i < count; ++i) {
@@ -136,7 +140,8 @@ public:
                     layers[kept++] = layers[i];
                 }
                 count = kept;
-                if (dropped && !steadyHudDropLogged_) { steadyHudDropLogged_ = true; say("Steady: momotori's UI quads left out of the frame (" + std::to_string(dropped) + " this frame)"); }
+                if (dropped && !menuCovers && !steadyHudDropLogged_) { steadyHudDropLogged_ = true; say("Steady: momotori's UI quads left out of the frame (" + std::to_string(dropped) + " this frame)"); }
+                if (dropped && menuCovers && !menuCoverLogged_) { menuCoverLogged_ = true; say("Panel: momotori's UI quads left out while the mod menu is open (" + std::to_string(dropped) + " this frame)"); }
             }
             std::lock_guard<std::mutex> lock(mutex_);
             if (!visible_ || !swapchain_ || session_ != xr.session || !uploadedOnce_ || count >= capacity) return;
@@ -746,6 +751,7 @@ private:
     std::atomic<bool> steadyHudFailed_{false};
     std::atomic<uint64_t> steadyHudDraws_{0};
     bool steadyHudDropLogged_ = false;
+    bool menuCoverLogged_ = false;
     uint64_t lastHookCheck_ = 0;
     XrPosef hudOrigin_{{0, 0, 0, 1}, {0, 0, 0}};
     XrSession session_ = XR_NULL_HANDLE;
