@@ -382,3 +382,29 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - Not measurable with his check: mode 1 (own last picture warped) and the real alternation over time (flicker), since the
   check needs both eyes drawn in the same frame. Mode 3 work adds an own-history check.
 
+## Alternate eye, flicker measured in real alternation (2026-11-11, RigB clock 00:20 to 01:05)
+
+- Bug report pairs cannot show a made eye: the report draws both eyes on every frame it captures (frames.csv `eyes_drawn` 3
+  on all pair frames). Used momotori's own pictures instead (`fork/alt_flicker.py`): the drawn right eye from his check on
+  the both-eye frames at the start (`EVR_EYE_WARP_CHECK=20`, `EVR_EYE_WARP_CHECK_CAPTURE=6`) as the reference, the made right
+  eye from `EVR_EYE_WARP_CAPTURE=12`, both from `EVR_EYE_WARP_CAPTURE_FROM=8400` (his check pictures only start from that
+  frame too). Camera still, start vault. `C:/VRLab/evidence/EnshroudedVR/2026-11-11/alt_flicker`.
+
+  | Mode | Mean abs | Brightest 2 % | Off > 12 |
+  |---|---|---|---|
+  | noise (drawn vs drawn, over ~120 frames) | 1.1 to 1.6 | 3.9 to 5.6 | 1.0 to 1.5 % |
+  | EyeWarp 2, as shipped (history 2) | 1.67 | 10.05 | 1.36 % |
+  | EyeWarp 1 (own picture warped) | 2.13 | 10.16 | 2.22 % |
+  | EyeWarp 2, `EVR_EYE_WARP_HISTORY=0` | 2.43 | 15.06 | 2.39 % |
+  | EyeWarp 2, `EVR_EYE_WARP_HISTORY_MIX=0.5` | 2.42 | 15.63 | 2.77 % |
+  | EyeWarp 2, `EVR_EYE_WARP_HISTORY_BOX=1` | 1.71 | 11.94 | 1.40 % |
+
+- momotori's default (EyeWarp 2 with his own-history colour, his answer to the flicker Rift Apart had) is the best of his
+  modes; the history takes the bright error from 15 to 10. Where the rest is (`warp2_ref_and_error.png`): the character's
+  idle animation, the floating embers and the brazier's flame: things that change over time, because the reference frames
+  are ~150 frames earlier than the made ones. So this method cannot separate warp error from animation.
+- Next (needs code in his warp, `include/evr/eye_warp.hpp`): a same-moment check: on native frames hold the right eye's kept
+  picture for two frames, then make the right eye as alternation would (own held picture plus the left eye of this frame)
+  and compare with the real right eye of the same frame (Rift Apart's `rbtest`). Only then is a mode 3 tunable.
+- `to_game.py` failed on the first try in several of these launches (the retry worked).
+
