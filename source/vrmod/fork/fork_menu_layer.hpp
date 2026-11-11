@@ -14,6 +14,7 @@
 #include "fork_menu_draw.hpp"
 #include "fork_menu_sound.hpp"
 #include "fork_menu_hook.hpp"
+#include "fork_dualsense.hpp"
 #include <evr/vr_settings.hpp>
 #include <evr/vulkan.hpp>
 #include <evr/openxr_client.hpp>
@@ -46,13 +47,59 @@ inline RawFn origRaw = nullptr;
 inline std::atomic<bool> blockPad{false}, blockKeys{false};
 inline std::atomic<uint64_t> padBlocked{0}, keysBlocked{0};
 
+// A PlayStation pad the game does not play with by itself (RigB, virtual DS4, 2026-11-10: the game opened it but did not
+// move) is handed to the game as the Xbox pad on port 0: its presses are added to port 0's state, and port 0 reads as
+// connected while it is there. Opt-in: [Environment] EVR_FORK_PLAYSTATION_TO_GAME=1. Not enough by itself (2026-11-10,
+// ds4_togame): with no Xbox pad attached the game does not call XInputGetState at all, so it never sees port 0; it would
+// also need the game's pad rescan (momotori's controller fixture knows one). Off by default until that is solved.
+using XInputCapsFn = DWORD(WINAPI*)(DWORD, DWORD, XINPUT_CAPABILITIES*);
+inline XInputCapsFn origCaps = nullptr;
+inline std::atomic<uint64_t> dsToGame{0};
+inline bool playstationToGame() {
+    static const bool on = [] {
+        char v[8]{};
+        return GetEnvironmentVariableA("EVR_FORK_PLAYSTATION_TO_GAME", v, sizeof v) == 1 && v[0] == '1';
+    }();
+    return on;
+}
+inline DWORD mergePlaystation(DWORD user, XINPUT_STATE* s, DWORD r) {
+    ds::State d;
+    if (user != 0 || !s || !playstationToGame() || !ds::read(d)) return r;
+    static DWORD packet = 0x40000000;
+    if (r != ERROR_SUCCESS) {
+        *s = {};
+        s->dwPacketNumber = ++packet;
+    } else if (d.buttons || d.lt || d.rt || d.lx || d.ly) {
+        s->dwPacketNumber += 0x10000;
+    }
+    auto& g = s->Gamepad;
+    g.wButtons |= d.buttons;
+    g.bLeftTrigger = std::max(g.bLeftTrigger, d.lt);
+    g.bRightTrigger = std::max(g.bRightTrigger, d.rt);
+    if (std::abs(int(d.lx)) > std::abs(int(g.sThumbLX))) g.sThumbLX = d.lx;
+    if (std::abs(int(d.ly)) > std::abs(int(g.sThumbLY))) g.sThumbLY = d.ly;
+    ++dsToGame;
+    return ERROR_SUCCESS;
+}
+inline DWORD WINAPI hookCaps(DWORD user, DWORD flags, XINPUT_CAPABILITIES* c) {
+    const DWORD r = origCaps(user, flags, c);
+    ds::State d;
+    if (r == ERROR_SUCCESS || user != 0 || !c || !playstationToGame() || !ds::read(d)) return r;
+    *c = {};
+    c->Type = XINPUT_DEVTYPE_GAMEPAD;
+    c->SubType = XINPUT_DEVSUBTYPE_GAMEPAD;
+    c->Gamepad.wButtons = 0xf3ff;
+    c->Gamepad.bLeftTrigger = c->Gamepad.bRightTrigger = 0xff;
+    c->Gamepad.sThumbLX = c->Gamepad.sThumbLY = c->Gamepad.sThumbRX = c->Gamepad.sThumbRY = -64;
+    return ERROR_SUCCESS;
+}
 inline DWORD WINAPI hookState(DWORD user, XINPUT_STATE* s) {
-    const DWORD r = origState(user, s);
+    const DWORD r = mergePlaystation(user, s, origState(user, s));
     if (r == ERROR_SUCCESS && s && blockPad.load()) { s->Gamepad = {}; ++padBlocked; }
     return r;
 }
 inline DWORD WINAPI hookStateEx(DWORD user, XINPUT_STATE* s) {
-    const DWORD r = origStateEx(user, s);
+    const DWORD r = mergePlaystation(user, s, origStateEx(user, s));
     if (r == ERROR_SUCCESS && s && blockPad.load()) { s->Gamepad = {}; ++padBlocked; }
     return r;
 }
@@ -142,6 +189,8 @@ public:
     }
     void recenterHud() { hudRecenter_ = true; }
 
+    void note(const char* text) { say(text); }
+
 private:
     static XrPosef levelPose(const XrPosef& head) {
         const auto& q = head.orientation;
@@ -209,6 +258,9 @@ private:
             if (ex && MH_CreateHook(reinterpret_cast<void*>(ex), reinterpret_cast<void*>(&hookStateEx), reinterpret_cast<void**>(&origStateEx)) == MH_OK)
                 MH_EnableHook(reinterpret_cast<void*>(ex));
             if (!origState && get) origState = reinterpret_cast<XInputStateFn>(get);   // read the pad even without the hook
+            auto caps = GetProcAddress(x, "XInputGetCapabilities");
+            if (caps && MH_CreateHook(reinterpret_cast<void*>(caps), reinterpret_cast<void*>(&hookCaps), reinterpret_cast<void**>(&origCaps)) == MH_OK)
+                MH_EnableHook(reinterpret_cast<void*>(caps));
         }
         HMODULE user = GetModuleHandleW(L"user32.dll");
         auto raw = user ? GetProcAddress(user, "GetRawInputData") : nullptr;
@@ -289,6 +341,15 @@ private:
             if (std::abs(int(s.Gamepad.sThumbLY)) > std::abs(int(p.ly))) p.ly = s.Gamepad.sThumbLY;
             if (std::abs(int(s.Gamepad.sThumbLX)) > std::abs(int(p.lx))) p.lx = s.Gamepad.sThumbLX;
         }
+        ds::State d;   // a DS4 or DualSense the game reads over HID (fork_dualsense.hpp)
+        if (ds::read(d)) {
+            p.buttons |= d.buttons;
+            p.lt = std::max(p.lt, d.lt);
+            p.rt = std::max(p.rt, d.rt);
+            if (std::abs(int(d.ly)) > std::abs(int(p.ly))) p.ly = d.ly;
+            if (std::abs(int(d.lx)) > std::abs(int(p.lx))) p.lx = d.lx;
+            if (d.buttons || d.lt > 30 || d.rt > 30) p.playstation = true;
+        }
         return p;
     }
     static bool gameInFront() {
@@ -327,6 +388,7 @@ private:
         }
         const Outcome o = menu_.update(pad, keys, now);
         blockPad = menu_.padBlocked();
+        ds::blockGame = blockPad.load();
         blockKeys = menu_.keysBlocked();
         if (o.sound != Sound::None) play(o.sound, volume());
         bool redraw = o.event != Event::None;
@@ -338,7 +400,9 @@ private:
         case Event::Closed:
             say("menu closed by " + o.opener + "; its quad was in " + std::to_string(submitted_) + " frames so far, " +
                 std::to_string(uploads_) + " pictures uploaded; game input held back: pad reads " + std::to_string(padBlocked.load()) +
-                ", key records " + std::to_string(keysBlocked.load()));
+                ", key records " + std::to_string(keysBlocked.load()) + "; PlayStation pad: game handles " + std::to_string(ds::gameHandles.load()) +
+                ", game reads " + std::to_string(ds::gameReads.load()) + ", blanked " + std::to_string(ds::gameBlanked.load()) +
+                ", handed to the game as port 0 " + std::to_string(dsToGame.load()) + " times");
             break;
         case Event::Changed:
             if (Row* r = menu_.find(o.rowId)) {

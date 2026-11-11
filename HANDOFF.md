@@ -177,7 +177,7 @@ Cost: S = under one RigB block, M = about one block, L = several blocks.
 | 11 | Load best VR performance button | Done | Confirm on second press; menu3 log `game settings written: preset High->Custom shadows High->Low ...`, applies at the next start | S |
 | 12 | Decoupled pitch (momotori's PitchLock, default On) | Built, effect not measured | General row, saves `[Pad] PitchLock`; the hooks get it at start and on change (log `hooks library found, saved values handed over`, worldscale2). The view staying level with it On: not measured yet | S |
 | C1 | Xbox pad standard | Done | Gameplay since 2026-11-07; menu by pad in menu1 and menu3 | S |
-| C2 | DualSense mapped, Controller row | To do | Not verified that the game takes a DualSense; Steve is told if not | M |
+| C2 | DualSense mapped, Controller row | Mod side done (DS4), game side open | Mod menu opens, works and shows PlayStation names with RigB's virtual DS4. The game itself did not play with that DS4 (likely needs Steam Input). Not verified with a real DualSense: Steve | M |
 | C3 | Hold both sticks 0.5 s on both pads | Done (Xbox) | menu1 and menu3 `menu opened by pad`; DualSense: with C2 | S |
 | R1 | Native stereo | Done | 2026-11-09 on the 144 Hz virtual display at 100%: 955/955 frames both eyes, vertical 0.00 px (max 0.15), near +34 px, far +4 to +7 px. `evidence\EnshroudedVR\2026-11-09\stereo_check.txt` | S |
 | R2 | Picture layer by runtime | To do | HUD, menus and title plate are quads today (plan item 3) | M |

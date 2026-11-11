@@ -51,4 +51,40 @@ inline std::string LayerMenu::applyGameSettings(bool performance) {
 namespace evr::fork::menu {
 // The layer is the only place that includes this file: the client calls the menu through appendHook.
 inline const bool appendHookSet = (appendHook.store(&layerAppend), true);
+
+// PlayStation pads (fork_dualsense.hpp): the hooks on the game's pad reads go in as the layer loads, on a thread of their
+// own (not under the loader lock), so the game's own opening of the pad is seen. Lines go to mod_menu.log.
+inline void dsLog(const char* line) { layerMenu().note(line); }
+inline DWORD WINAPI dsStart(void*) {
+    ds::log = &dsLog;
+    const auto status = MH_Initialize();
+    if (status != MH_OK && status != MH_ERROR_ALREADY_INITIALIZED) { dsLog("PlayStation pad: MinHook could not start"); return 0; }
+    ds::install();
+    return 0;
+}
+inline const bool dsStarted = (CloseHandle(CreateThread(nullptr, 0, dsStart, nullptr, 0, nullptr)), true);
 }  // namespace evr::fork::menu
+
+// For momotori's VR panel in the start menu (hooks/pad_settings.hpp): XInputGetState with a PlayStation pad the game reads
+// over HID added to port 0. Pressed buttons are or-ed, the larger stick and trigger values win.
+extern "C" __declspec(dllexport) DWORD WINAPI evrForkPadState(DWORD user, XINPUT_STATE* s) {
+    using Fn = DWORD(WINAPI*)(DWORD, XINPUT_STATE*);
+    static const Fn get = [] {
+        const HMODULE x = LoadLibraryW(L"xinput1_4.dll");
+        return x ? reinterpret_cast<Fn>(GetProcAddress(x, "XInputGetState")) : Fn(nullptr);
+    }();
+    DWORD r = get ? get(user, s) : ERROR_DEVICE_NOT_CONNECTED;
+    namespace ds = evr::fork::ds;
+    ds::State d;
+    if (user != 0 || !s || ds::blockGame.load() || !ds::read(d)) return r;
+    if (r != ERROR_SUCCESS) *s = {};
+    static DWORD packet = 0;
+    s->dwPacketNumber = r == ERROR_SUCCESS ? s->dwPacketNumber : ++packet;
+    auto& g = s->Gamepad;
+    g.wButtons |= d.buttons;
+    g.bLeftTrigger = std::max(g.bLeftTrigger, d.lt);
+    g.bRightTrigger = std::max(g.bRightTrigger, d.rt);
+    if (std::abs(int(d.lx)) > std::abs(int(g.sThumbLX))) g.sThumbLX = d.lx;
+    if (std::abs(int(d.ly)) > std::abs(int(g.sThumbLY))) g.sThumbLY = d.ly;
+    return ERROR_SUCCESS;
+}

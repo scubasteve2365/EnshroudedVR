@@ -255,3 +255,24 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   has "HUD Visibility" per element and "HUD Aspect Ratio", Accessibility has "Reduce Dynamic Camera Motion" and
   "Idle Camera Movement" (comfort, worth a look for VR defaults).
 - Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-10\vsync_hold`.
+
+## PlayStation pads (C2), build 26430625, 2026-11-10
+
+- **The exe knows PlayStation pads.** Strings: DirectInput product GUIDs `05c4054c-...-504944564944` (DS4) and
+  `0ce6054c-...` (DualSense), `DualSenseGyro`, `DualSenseTouchGesture*`, `adaptiveTriggerStrength`, `gamepadSpeaker`
+  (Settings > Sound > "Controller Speaker"), and Steam's `SteamInput007` interface. No Sony pad library, no SDL.
+- **RigB's virtual DS4 (ViGEm, VID 054C PID 05C4) does not play the game.** Plugged in mid-game: the game never opened
+  it. Plugged in before the start: the game opened its HID path 15 times (`CreateFileW`, read/write, 12 overlapped) and
+  read it twice; the character did not move with its stick and Options did not open the start menu (ds4, ds4_early).
+  Likely reason, not proven: the game takes PlayStation pads through the Steam Input API, so it needs Steam's
+  PlayStation support and a pad Steam accepts. A real DualSense on RigA is the test.
+- **The mod's own controls work with a DS4** through `fork/fork_dualsense.hpp` (ported from RiftApartVR
+  `dualsense.inc`, MIT, DS4 layout added): the mod opens the HID device shared and read only; L3+R3 0.7 s opened the
+  mod menu, Circle closed it, the left stick moved the cursor, and the menu switched itself to PlayStation names
+  (Cross Choose, Circle Close; shot `3_menu_open.png`). DualSense report layout: ported as is, not tested here.
+- **Handing the PlayStation pad to the game as XInput port 0** (`EVR_FORK_PLAYSTATION_TO_GAME=1`, off by default) is not
+  enough: with no Xbox pad attached the game makes no `XInputGetState` calls (the menu's blocked count stayed 0 while
+  the merge ran 3736 times for other callers), so it would also need the game's pad rescan. Stopped after three launches.
+- momotori's start-menu VR panel (LT view reset, R3 pitch lock) now reads `evrForkPadState` (XInput plus the PlayStation
+  pad); not verified, because the start menu never opened with the DS4.
+- Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-10\ds4`, `ds4_early`, `ds4_togame`.

@@ -44,6 +44,7 @@ inline std::vector<TestPress> parseTests(const std::string& text){
 inline void prepare(){
     tried=true;
     for(const wchar_t* name:{L"xinput1_4.dll",L"xinput9_1_0.dll",L"xinput1_3.dll"})if(const auto m=LoadLibraryW(name)){getState=reinterpret_cast<GetStateFn>(GetProcAddress(m,"XInputGetState"));if(getState)break;}
+    if(const auto layer=GetModuleHandleW(L"evr_diagnostic.dll"))if(const auto merged=GetProcAddress(layer,"evrForkPadState"))getState=reinterpret_cast<GetStateFn>(merged);   // fork (scubasteve2365): PlayStation pads too, FORK_NOTES.md
     if(const auto layer=GetModuleHandleW(L"evr_diagnostic.dll")){setOverlay=reinterpret_cast<bugReport::OverlayFn>(GetProcAddress(layer,"evrSetUiOverlay"));setPlate=reinterpret_cast<PlateFn>(GetProcAddress(layer,"evrSetUiPlate"));}
     {wchar_t path[MAX_PATH*2]{};const DWORD n=GetEnvironmentVariableW(L"EVR_SETTINGS_INI",path,DWORD(std::size(path)));if(n&&n<std::size(path))ini=path;}
     {char v[512]{};const auto n=GetEnvironmentVariableA("EVR_PAD_TEST_PRESSES",v,sizeof v);if(n&&n<sizeof v)tests=parseTests(v);}
