@@ -69,8 +69,9 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 | `source/vrmod/hooks/view_resource_probe.cpp` | first include; the view reset block before `asked=` | Include `fork/fork_auto_recenter.hpp`; one automatic recenter, logged `auto_recenter`, reason `auto` | Baseline R5. Off: `[Environment] EVR_FORK_AUTO_RECENTER=0` | Built. Not yet seen live |
 | `source/vrmod/include/evr/openxr_client.hpp` | 533 (public) | `forkSessionFocused()` | R5: `hands.focused` stays 0 in pad mode | Built |
 | `source/vrmod/layer/native_xr.hpp` | before `evrSkipNativeXr` | Export `evrForkSessionFocused` | R5 | Built |
-| `source/vrmod/hooks/view_resource_probe.cpp` | include after the R5 include; one line before `asked=` in the view reset block | Include `fork/fork_game_speed.hpp`; per world frame `GameSpeedLog::update` | Game speed log (reference v1.9 section 10). Off: `[Environment] EVR_FORK_GAME_SPEED=0` | Built 2026-11-10, not yet seen live |
+| `source/vrmod/hooks/view_resource_probe.cpp` | include after the R5 include; one line before `asked=` in the view reset block | Include `fork/fork_game_speed.hpp`; per world frame `GameSpeedLog::update` | Game speed log (reference v1.9 section 10). Off: `[Environment] EVR_FORK_GAME_SPEED=0` | Live 2026-11-10 |
 | `source/vrmod/loader/loader.cpp` | after `frameLimitOff` | `[Fork] GameVsync=1` keeps the game's own VSync at a VR start | Lab test switch for the game speed test with game defaults. Not for players | Live 2026-11-10 (speed series) |
+| `source/vrmod/include/evr/openxr_client.hpp` (public) and `layer/native_xr.hpp` | next to the R5 lines | `forkHeadsetPeriod()` and export `evrForkHeadsetPeriod` | Game speed log: the headset rate from OpenXR's display period | Live 2026-11-10 (144.0 Hz) |
 
 ## Planned touch points: offline and update check (made 2026-11-07, see the table above)
 

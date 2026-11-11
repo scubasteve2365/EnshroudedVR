@@ -532,6 +532,7 @@ class OpenXrClient : private OpenXrDispatch
     // from which poses are in the new space; the hooks read them (evrNativeLocalSpaceChange) and take the view's
     // origin again from then on.
     bool forkSessionFocused() const { return state == XR_SESSION_STATE_FOCUSED; }   // fork (scubasteve2365): R5, FORK_NOTES.md
+    int64_t forkHeadsetPeriod() const { return headsetPeriod; }   // fork (scubasteve2365): game speed log, FORK_NOTES.md
     uint64_t localSpaceChanges = 0;
     XrTime localSpaceChangeTime = 0;
     float movementYaw = 0;

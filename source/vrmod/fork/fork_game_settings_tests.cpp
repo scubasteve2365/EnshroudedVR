@@ -96,13 +96,18 @@ int main() {
             w.gameSeconds = 5;
             w.ticks = 300;
             w.xrFrames = 360;
-            w.xrSeconds = 5;
+            w.headsetPeriodSeconds = 1.0 / 144;
             bool warn = true;
+            ck(std::fabs(w.headsetHz() - 144) < 0.01);
             ck(fork::speedLine(w, true, warn).find("game speed 1.000") == 0 && !warn);
             w.gameSeconds = 6.5;
             ck(fork::speedLine(w, true, warn).find("30 percent faster") != std::string::npos && warn);
             fork::speedLine(w, false, warn);
             ck(!warn);   // not settled yet
+            w.partlyPaused = true;   // a pause began in the window: 0.15 game s per real s, but no warning
+            w.gameSeconds = 0.76;
+            ck(fork::speedLine(w, true, warn).find("partly paused") != std::string::npos && !warn);
+            w.partlyPaused = false;
             w.ticks = 0;
             w.paused = true;
             ck(fork::speedLine(w, true, warn).find("paused") != std::string::npos && !warn);

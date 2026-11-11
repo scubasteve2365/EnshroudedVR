@@ -80,6 +80,30 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   Also 144 Hz, native, mod settings, earlier launch: 59.998 and 59.999 ticks/s, 1.0000 (`probe144_native_mod.json`).
   Not verified: a real headset (the fake one paces differently, section 9), 144 Hz with game defaults, flat play, other
   scenes, and a player who changes VSync in the game's menu during VR.
+- 2026-11-10, build 26430625: **game speed log live** (`fork/fork_game_speed.hpp`; reference v1.9 section 10). The hooks
+  library finds the 60 Hz tick clock by its layout on a background thread (22 to 24 copies, read only), then every 5 s
+  writes `game_speed` to the start's jsonl and a plain line to `EnshroudedVR\logs\game_speed.log`. Headset rate from
+  OpenXR's own display period (`evrForkHeadsetPeriod`, the client's shortest `predictedDisplayPeriod`). Evidence:
+  `evidence\EnshroudedVR\2026-11-10\game_speed_run3.log`, `speedlog2\*_game_speed.log`, `speedlog\launch_logs`.
+  | Situation | Log line (verbatim) |
+  |---|---|
+  | Normal play, 144 Hz fake headset | `game speed 1.000 game s per real s; 60.03 ticks/s, tick 16.667 ms; 22.3 XR frames/s, headset 144.0 Hz; over 5.0 s` |
+  | Pause menu open | `game speed: paused (no game ticks in 5.0 s); 31.7 XR frames/s, headset 36.6 Hz` (before the period fix) |
+  | Window a pause started or ended in | `game speed: partly paused (the game stopped or started in this 5.0 s); 14.14 ticks/s; ...` (no warning) |
+  | V-Sync turned on in the game's Display menu during VR | `game setting changed during VR: vsync false -> true, frame cap 0 -> 0 (VSync or a frame cap paces the game in VR; the mod turns them off at the next start)` |
+  The game writes `local_settings.json` the moment a menu value changes (19:03:42, same second as the toggle), so the
+  log watches that file each window. The first build warned falsely on windows a pause began or ended in (0.15, 0.51,
+  0.85); fixed by marking a window where the ticks stood still for over 0.5 s as partly paused. A real off-speed warning
+  is unit tested only (no safe way found to slow the game's tick in the lab). Time scale: `DaytimeSync.gameTimeScale`
+  not located, logged as null. The mod logs a VSync change but does not turn it back off mid-session (reference v1.9
+  section 7 asks for that; not done, waiting for Steve).
+- 2026-11-10, build 26430625: **default keyboard bindings (Preset A), read from the game's Keyboard & Mouse Bindings
+  pages in VR** (`speedlog\keys_*_stack*.png`). Used: W A S D, arrows, Space, Shift, Ctrl, Alt, Tab, Esc, Enter, Delete
+  (Delete save data, Delete item), Page Up / Page Down (camera zoom, menu scroll), F1 (Feedback, Show Tutorial, Alt+F1),
+  0 to 9, letters B C E F G H I J L M N O P Q R T U V X Y Z, mouse buttons and wheel. Not seen in any row: Insert, Home,
+  End, Pause, Scroll Lock, F2 to F12, numpad. A few rows between screenshots were not seen, so "free" is not verified for
+  every row. The exe's key list includes Insert, Home, Page Up/Down, Pause, Scroll Lock, F1 to F12 and Numpad0 to 9, so
+  a player can rebind them. momotori binds no player keys (F8 only with EVR_CAPTURE_KEY=1).
 - 2026-11-10: **the mod does not log game speed yet** (reference v1.9 section 10). What adding it takes:
   1. Find the clock from inside the game without a memory scan: the code that writes the tick counter (read-only probe:
      a page-guard or data-breakpoint style watch is too invasive; better a static search for the writer through the

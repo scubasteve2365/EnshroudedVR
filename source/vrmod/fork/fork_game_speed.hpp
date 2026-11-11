@@ -23,27 +23,35 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <share.h>
 #include <vector>
 
 namespace evr::fork {
 
 struct SpeedWindow {
-    double realSeconds = 0, gameSeconds = 0, ticks = 0, xrFrames = 0, xrSeconds = 0;
-    bool paused = false;
+    double realSeconds = 0, gameSeconds = 0, ticks = 0, xrFrames = 0;
+    double headsetPeriodSeconds = 0;   // the shortest step between two frames' predicted display times: one display period
+    bool paused = false;               // no game ticks at all in the window
+    bool partlyPaused = false;         // the ticks stood still for more than half a second somewhere in the window
     double speed() const { return realSeconds > 0 ? gameSeconds / realSeconds : 0; }
     double ticksPerSecond() const { return realSeconds > 0 ? ticks / realSeconds : 0; }
     double framesPerSecond() const { return realSeconds > 0 ? xrFrames / realSeconds : 0; }
-    double headsetHz() const { return xrSeconds > 0 ? xrFrames / xrSeconds : 0; }
+    double headsetHz() const { return headsetPeriodSeconds > 0 ? 1.0 / headsetPeriodSeconds : 0; }
 };
 
-// Pure: the text of one window and whether it warns. A paused game (no ticks) never warns; the first window after the
-// clock was (re)found is not settled.
+// Pure: the text of one window and whether it warns. A paused game (no ticks) never warns, nor a window that a pause
+// started or ended in (the ticks stood still for a moment), nor the first window after the clock was (re)found.
 inline std::string speedLine(const SpeedWindow& w, bool settled, bool& warn) {
     char b[400];
     warn = false;
     if (w.paused) {
         std::snprintf(b, sizeof b, "game speed: paused (no game ticks in %.1f s); %.1f XR frames/s, headset %.1f Hz",
                       w.realSeconds, w.framesPerSecond(), w.headsetHz());
+        return b;
+    }
+    if (w.partlyPaused) {
+        std::snprintf(b, sizeof b, "game speed: partly paused (the game stopped or started in this %.1f s); %.2f ticks/s; %.1f XR frames/s, headset %.1f Hz",
+                      w.realSeconds, w.ticksPerSecond(), w.framesPerSecond(), w.headsetHz());
         return b;
     }
     std::snprintf(b, sizeof b,
@@ -74,7 +82,9 @@ class GameSpeedLog {
 public:
     using Event = std::function<void(const std::string& name, const std::string& json)>;
 
-    void update(uint64_t frame, int64_t xrTime, const Event& event) {
+    // headsetPeriod: the runtime's own display period in ns (the shortest predictedDisplayPeriod it has given), 0 if unknown.
+    void update(uint64_t frame, int64_t xrTime, int64_t headsetPeriod, const Event& event) {
+        if (headsetPeriod > 0) headsetPeriod_ = headsetPeriod;
         if (!enabled_) return;
         LARGE_INTEGER now;
         QueryPerformanceCounter(&now);
@@ -99,11 +109,25 @@ public:
             haveStart_ = false;
             return;
         }
+        // Per frame: when the ticks last moved (a stall over half a second marks the window), and the display period.
+        if (s.ticks != lastTicks_) {
+            lastTicks_ = s.ticks;
+            lastMoveQpc_ = now.QuadPart;
+        } else if (lastMoveQpc_ && double(now.QuadPart - lastMoveQpc_) / freq_ > 0.5) {
+            stalled_ = true;
+        }
+        if (lastXr_ && frame == lastFrame_ + 1 && xrTime > lastXr_) {
+            const int64_t step = xrTime - lastXr_;
+            if (!minStep_ || step < minStep_) minStep_ = step;
+        }
+        lastXr_ = xrTime;
+        lastFrame_ = frame;
         if (!haveStart_) {
             start_ = s;
             startQpc_ = now.QuadPart;
             startFrame_ = frame;
-            startXr_ = xrTime;
+            stalled_ = false;
+            minStep_ = 0;
             haveStart_ = true;
             return;
         }
@@ -114,20 +138,22 @@ public:
         w.ticks = double(s.ticks - start_.ticks);
         w.gameSeconds = double(s.ns - start_.ns) / 1e9;
         w.xrFrames = double(frame - startFrame_);
-        w.xrSeconds = double(xrTime - startXr_) / 1e9;
+        w.headsetPeriodSeconds = double(headsetPeriod_ > 0 ? headsetPeriod_ : minStep_) / 1e9;
         w.paused = w.ticks == 0;
+        w.partlyPaused = !w.paused && stalled_;
         bool warn = false;
         const auto text = speedLine(w, windows_++ > 0, warn);
         char j[300];
         std::snprintf(j, sizeof j,
-                      "\"game_s_per_real_s\":%.4f,\"ticks_per_s\":%.3f,\"tick_ms\":16.667,\"xr_frames_per_s\":%.2f,\"headset_hz\":%.2f,\"seconds\":%.2f,\"paused\":%s,\"time_scale\":null",
-                      w.speed(), w.ticksPerSecond(), w.framesPerSecond(), w.headsetHz(), real, w.paused ? "true" : "false");
+                      "\"game_s_per_real_s\":%.4f,\"ticks_per_s\":%.3f,\"tick_ms\":16.667,\"xr_frames_per_s\":%.2f,\"headset_hz\":%.2f,\"seconds\":%.2f,\"paused\":%s,\"partly_paused\":%s,\"time_scale\":null",
+                      w.speed(), w.ticksPerSecond(), w.framesPerSecond(), w.headsetHz(), real, w.paused ? "true" : "false", w.partlyPaused ? "true" : "false");
         say(event, warn ? "game_speed_warning" : "game_speed", j, text);
         watchSettings(event);
         start_ = s;
         startQpc_ = now.QuadPart;
         startFrame_ = frame;
-        startXr_ = xrTime;
+        stalled_ = false;
+        minStep_ = 0;
     }
 
 private:
@@ -197,7 +223,7 @@ private:
         if (!n || n >= std::size(exe)) return;
         std::wstring path(exe);
         path = path.substr(0, path.find_last_of(L"\\/")) + L"\\EnshroudedVR\\logs\\game_speed.log";
-        _wfopen_s(&file_, path.c_str(), L"w");
+        file_ = _wfsopen(path.c_str(), L"w", _SH_DENYNO);   // others may read it while the game runs
     }
 
     // Reads every candidate; true when the ones that still agree give a sample (their median).
@@ -273,8 +299,10 @@ private:
     std::vector<uintptr_t> candidates_;
     Sample start_;
     bool haveStart_ = false;
-    int64_t startQpc_ = 0, startXr_ = 0;
-    uint64_t startFrame_ = 0;
+    int64_t startQpc_ = 0, lastXr_ = 0, minStep_ = 0, lastTicks_ = -1, lastMoveQpc_ = 0;
+    uint64_t startFrame_ = 0, lastFrame_ = 0;
+    bool stalled_ = false;
+    int64_t headsetPeriod_ = 0;
     int windows_ = 0;
     FILE* file_ = nullptr;
     std::wstring settingsPath_;
