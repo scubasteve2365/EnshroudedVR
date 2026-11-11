@@ -300,3 +300,35 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   The route that worked once: pod room, turn to the door with the blue seal, through it, the altar, the doorway straight
   behind the altar between two braziers, up the steps; the gaps left of the steps are a trap.
 
+## R3 outdoors, live series in one launch, build 26430625, 2026-11-11 (RigB clock 2026-11-10 23:19 to 23:31)
+
+- **Walk-out made repeatable enough**: `fork/walk_helper.py` (Headset Window shots, the HUD compass's quest marker
+  "Reach the Plains" found by colour and turned to; stuck detection) plus sight checks; out in about 15 moves. With
+  momotori's `UiAutoHide=1` (default) the HUD fades 5 s after its last change and the compass is often left out
+  (openxr.jsonl `native_ui_hud ... hidden:true`, `hold_ms 5000`), so the lab ini had `UiAutoHide=0` for this launch only
+  (put back to 1 after).
+- **Settings changed live** in Settings > Display (cursor and tab are remembered between visits; tabs wrap; values clamp;
+  the game writes `local_settings.json` up to about 10 s after a press). Per case: lowest value, back to the pause menu,
+  L3 bug report, pairs kept, then the exact number of right presses to put it back. Files compared at the end: the same
+  as before but `preset` Custom and `bloomStrength` 33a00000 (1e-7, float rounding); the file was then put back.
+- **Result, `fork/eye_mismatch.py` method on far tiles** (top three 256 px tile rows: sky, distant hills, tower; 8 pairs
+  each; `C:\VRLab\evidence\EnshroudedVR\2026-11-11\r3_outdoors\far_tiles.txt`):
+
+  | Case | Far MAD (grey levels) | Mean grey | Per 100 grey |
+  |---|---|---|---|
+  | baseline (first) | 0.46 | 50.5 | 0.91 |
+  | contactShadows Disabled | 0.61 | 61.0 | 1.01 |
+  | ssao Disabled | 0.55 | 74.3 | 0.74 |
+  | reflections Performance | 0.54 | 82.1 | 0.66 |
+  | water Performance | 0.56 | 86.3 | 0.65 |
+  | fog Low | 0.59 | 88.2 | 0.66 |
+  | dynamicGi Performance | 0.64 | 86.2 | 0.74 |
+  | bloomStrength -1 | 0.67 | 80.0 | 0.84 |
+  | baseline2 (last) | 1.00 | 81.4 | 1.23 |
+
+  All within about 1 grey level, no case below both baselines: **no eye mismatch from any of these settings found
+  outdoors.** The whole-picture MAD rose from 2.45 to 6.01 through the run because the game's day went from sunset to
+  full daylight in 12 minutes (mean grey 51 to 82) and near foliage cannot be aligned by one shift per tile; that is
+  method limit, not the effects (`mismatch.txt`). Lake mist and the brazier glow look the same in both eyes
+  (crop checked by eye). Limits: JPEG pairs, the lake is small in view, rain, night and caves not seen.
+- Spawn point outdoors not tried: the lab character has no materials for a Flame Altar or bed.
