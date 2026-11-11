@@ -26,7 +26,7 @@ int main(){try{unsigned n=0;auto ck=[&](bool b,int line=__builtin_LINE()){++n;if
   // The GI quality of VR: not read any more (2026-10-25) - a VR start keeps the game's own GI, whatever the file says.
   ck(read(ini).giQuality.empty()&&read(set(ini,"Picture","GiQuality","ultra")).giQuality.empty()&&read(set(ini,"Picture","GiQuality","High")).giQuality.empty());
   // The warp of the eye left out: off unless [Picture] EyeWarp=1 (2026-10-15).
-  ck(read(ini).eyeWarp==0&&read(set(ini,"Picture","EyeWarp","1")).eyeWarp==1&&read(set(ini,"Picture","EyeWarp","2")).eyeWarp==2&&read(set(ini,"Picture","EyeWarp","3")).eyeWarp==0);}
+  ck(read(ini).eyeWarp==0&&read(set(ini,"Picture","EyeWarp","1")).eyeWarp==1&&read(set(ini,"Picture","EyeWarp","2")).eyeWarp==2&&read(set(ini,"Picture","EyeWarp","3")).eyeWarp==3&&read(set(ini,"Picture","EyeWarp","4")).eyeWarp==0);}   // fork: 3 = mode 3
  // Sneaking by crouching: on at 30 % unless [Body] says otherwise; a threshold out of 10 .. 50 % gives 30 (2026-10-18).
  ck(read(ini).realCrouch&&read(ini).crouchDrop==30&&!read(set(ini,"Body","RealCrouch","0")).realCrouch&&read(set(ini,"Body","CrouchDrop","25")).crouchDrop==25&&
     read(set(ini,"Body","CrouchDrop","60")).crouchDrop==30&&read(set(ini,"Body","CrouchDrop","5")).crouchDrop==30&&read(set(ini,"Body","RealCrouch","x")).realCrouch);

@@ -669,6 +669,7 @@ class EyeWarp {
         result.compared=covered;result.meanDifference=covered?sum/(3.*double(covered)):0;result.holes=(covered+holes)?double(holes)/double(covered+holes):0;
         return result;
     }
+#include "../../fork/fork_eye_warp_mode3.inl"   // fork (scubasteve2365): alternate eye mode 3 and its check, FORK_NOTES.md
     // RGBA8 bytes of the eye's size as a binary PPM.
     void writePpm(const std::string& path,const std::vector<uint8_t>& rgba)const{
         if(rgba.size()!=size_t(width)*height*4)throw std::invalid_argument("eye warp picture size");

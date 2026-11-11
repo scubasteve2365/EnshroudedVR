@@ -155,7 +155,7 @@ inline Environment vrEnvironment(const Paths& p,const Shaders& s,bool online,dou
         {L"EVR_LOG_NAME_CAP",L"300"},{L"EVR_PLAY_LOG",L"1"},
         {L"EVR_ONLINE_SYNC",online?L"1":L""},
         {L"EVR_ALTERNATE_EYES",alternateEyes?L"1":L""},
-        {L"EVR_EYE_WARP",alternateEyes&&eyeWarp==2?L"2":alternateEyes&&eyeWarp==1?L"1":L""},
+        {L"EVR_EYE_WARP",alternateEyes&&eyeWarp==3?L"3"/* fork (scubasteve2365): mode 3 */:alternateEyes&&eyeWarp==2?L"2":alternateEyes&&eyeWarp==1?L"1":L""},
         // the alternate eyes' pacing (vr_settings.hpp afwPacing; include/evr/afw_pacing.hpp), changed in the game's VR settings too
         {L"EVR_AFW_PACING",alternateEyes&&afwPacing>=1&&afwPacing<=2?std::to_wstring(afwPacing):L""},
         // Only the tests' runtime reads these; nothing of an earlier shell may reach a play session.

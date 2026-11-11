@@ -9,6 +9,7 @@
 #include "xr_preflight.hpp"
 #include <evr/openxr_client.hpp>
 #include "../fork/fork_menu_game_settings.hpp"   // fork (scubasteve2365): mod menu, FORK_NOTES.md
+#include "../fork/fork_alt_eye.hpp"   // fork (scubasteve2365): alternate eye mode 3, FORK_NOTES.md
 #include "../fork/fork_present_mode.hpp"   // fork (scubasteve2365): VSync held off, FORK_NOTES.md
 #include <atomic>
 #include <map>

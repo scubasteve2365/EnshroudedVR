@@ -1,0 +1,81 @@
+#pragma once
+// Fork (scubasteve2365): alternate eye mode 3 and the same-moment check (reference 2a; Steve 2026-11-11: mode 3 first).
+//   Mode 3 ([Picture] EyeWarp=3, EVR_EYE_WARP=3): the eye left out is made from its own last picture, moved by depth and
+//   carried on by its things' own motion, the other eye's picture of this frame only in the holes (EyeWarp::drawMode3,
+//   fork/fork_eye_warp_mode3.inl).
+//   The motion: game ticks since the eye's own picture was kept (the frames' predicted display times, 60 ticks a second),
+//   times EVR_FORK_MODE3_MOTION_GAIN (default 1).
+//   Same-moment check (EVR_FORK_SAME_MOMENT=N, with both eyes drawn every frame, AlternateEyes=0, and the warp made by
+//   [Environment] EVR_EYE_WARP=2): every N frames the right eye is not kept that frame, so its kept picture is the last
+//   frame's while the left eye's is this frame's (as in alternation); the right eye is then made with modes 1, 2 and 3 and
+//   each compared with the real right eye of the same frame. Logged as fork_mode_check; EVR_FORK_SAME_MOMENT_CAPTURE=M
+//   writes the first M checks' pictures (native-xr/same-<frame>-mode<m>.ppm and same-<frame>-real.ppm).
+#include <evr/eye_warp.hpp>
+
+#include <array>
+#include <atomic>
+#include <cstdlib>
+#include <cstring>
+#include <sstream>
+#include <string>
+
+namespace evr::fork::alt {
+
+inline unsigned envNumber(const char* name, unsigned def) {
+    const char* v = std::getenv(name);
+    return v ? unsigned(std::strtoul(v, nullptr, 10)) : def;
+}
+inline bool mode3() {
+    static const bool on = [] { const char* w = std::getenv("EVR_EYE_WARP"); return w && !std::strcmp(w, "3"); }();
+    return on;
+}
+inline unsigned sameMomentEvery() { static const unsigned n = envNumber("EVR_FORK_SAME_MOMENT", 0); return n; }
+inline float motionGain() {
+    static const float g = [] { const char* v = std::getenv("EVR_FORK_MODE3_MOTION_GAIN"); const float f = v ? std::strtof(v, nullptr) : 1.f;
+                                return f >= 0.f && f <= 4.f ? f : 1.f; }();
+    return g;
+}
+inline std::array<int64_t, 2> keptTime{0, 0};
+inline unsigned checks = 0;
+
+// Called where the eye's picture would be kept: true = do not keep it this frame (the check's frame, right eye).
+inline bool skipKeep(uint32_t eye, uint64_t frame, int64_t time) {
+    const unsigned n = sameMomentEvery();
+    if (n && eye == 1 && frame % n == 0) return true;
+    if (eye < 2) keptTime[eye] = time;
+    return false;
+}
+// Game ticks to carry the eye's own picture's things on by, for a frame displayed at `now`.
+inline float motionFor(uint32_t eye, int64_t now) {
+    if (eye >= 2 || !keptTime[eye] || now <= keptTime[eye]) return 0.f;
+    const float ticks = float(double(now - keptTime[eye]) / 16666667.0);
+    return std::clamp(ticks * motionGain(), 0.f, 4.f);
+}
+
+// After the frame's eyes were copied and kept: the check, if this is its frame. Returns the log fields, empty if none.
+template <class Snapshot>
+std::string sameMomentCheck(EyeWarp* warp, const TransferImage& realRight, const Snapshot& snapshot, uint64_t frame, uint32_t eyes,
+                            const std::string& output) {
+    const unsigned n = sameMomentEvery();
+    if (!n || !warp || eyes != 3 || frame % n != 0) return {};
+    if (!warp->keptThisFrame(0, frame) || warp->keptFrame(1) + 1 != frame) return {};
+    static const unsigned captures = envNumber("EVR_FORK_SAME_MOMENT_CAPTURE", 0);
+    const bool capture = checks < captures;
+    std::ostringstream o;
+    o.precision(5);
+    o << "\"frame\":" << frame << ",\"own_age_ticks\":" << motionFor(1, snapshot.predictedDisplayTime) / motionGain();
+    for (int mode = 1; mode <= 3; ++mode) {
+        std::vector<uint8_t> made, real;
+        const float motion = mode == 3 ? motionFor(1, snapshot.predictedDisplayTime) : 0.f;
+        const auto c = warp->checkMode(mode, 1, realRight, snapshot.views[1], motion, capture ? &made : nullptr, capture && mode == 1 ? &real : nullptr);
+        o << ",\"mode" << mode << "\":{\"mean\":" << c.mean << ",\"off24\":" << c.offShare << ",\"bright\":" << c.bright << ",\"holes\":" << c.holes << '}';
+        if (capture) {
+            warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-mode" + std::to_string(mode) + ".ppm", made);
+            if (mode == 1) warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-real.ppm", real);
+        }
+    }
+    ++checks;
+    return o.str();
+}
+
+}  // namespace evr::fork::alt
