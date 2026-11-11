@@ -410,6 +410,8 @@ private:
         if (iniPath_.empty() || r.section.empty()) return;
         auto ini = readIni();
         ini = evr::settings::set(ini, r.section, r.key, saveText(r));
+        // Stereo: momotori's AlternateEyes alone would be the plain alternate eye; ours is his depth rebuild with history (EyeWarp 2)
+        if (r.id == "stereo") ini = evr::settings::set(ini, "Picture", "EyeWarp", r.choice == 1 ? "2" : "0");
         const auto temp = iniPath_ + L".menu-new";
         {
             std::ofstream f(temp, std::ios::binary | std::ios::trunc);

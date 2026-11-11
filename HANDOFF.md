@@ -155,7 +155,7 @@ Nothing to add on RigA. Watcher version 5 finds the game folder from the Steam a
 7. The earlier Enshrouded lab folder (session 1, cutscene camera anchor) is not on RigB: nothing under
    `C:\VRLab\games` or `C:\VRLab\evidence`, and no lab repo commit mentions Enshrouded. Where are those notes, if anywhere?
 
-## Baseline table (reference v1.5 section 2a, updated 2026-11-09)
+## Baseline table (reference section 2a, updated 2026-11-11)
 
 Source: `C:\VRLab\reference\VR_Modding_Preferences_and_Lessons.md` on RigB (v1.5, VRLab commit 1545642). **Every item
 is due before the first build Steve tests** (he has tested none yet; build 1 on RigA does not count). Before that build,
@@ -179,18 +179,18 @@ Cost: S = under one RigB block, M = about one block, L = several blocks.
 | C1 | Xbox pad standard | Done | Gameplay since 2026-11-07; menu by pad in menu1 and menu3 | S |
 | C2 | DualSense mapped, Controller row | Mod side done (DS4), game side open | Mod menu opens, works and shows PlayStation names with RigB's virtual DS4. The game itself did not play with that DS4 (likely needs Steam Input). Not verified with a real DualSense: Steve | M |
 | C3 | Hold both sticks 0.5 s on both pads | Done (Xbox) | menu1 and menu3 `menu opened by pad`; DualSense: with C2 | S |
+| K | Keyboard: Insert opens, arrows, Enter, Esc, Page Up/Down navigate, game gets no input, key repeat debounced | Done | menu1, stereo_row, steady tests: Insert opened and Esc closed, keyboard records held back from the game (`key records`), rows changed with arrows | S |
 | R1 | Native stereo | Done | 2026-11-09 on the 144 Hz virtual display at 100%: 955/955 frames both eyes, vertical 0.00 px (max 0.15), near +34 px, far +4 to +7 px. `evidence\EnshroudedVR\2026-11-09\stereo_check.txt` | S |
 | R2 | Picture layer by runtime | Done on RigB, headset look open | Experimental > Picture (Auto, Steady, Panel); Auto picks Panel on SteamVR (log). Steady draws momotori's HUD and plates and the mod menu into both eye images and leaves the quads out (2026-11-11 steady1, steady2: in the bug report pairs only in Steady). How it looks in a headset, and VDXR's runtime name: Steve | M |
 | R3 | Eye-mismatch effects found and off | Done (none found) | 2026-11-11 outdoors, one launch, seven settings changed live (contact shadows, SSAO, reflections, water, fog, GI, bloom) with a baseline before and after: far-tile mismatch 0.46 to 1.00 grey levels in every case, none stands out. Same verdict as the vault series. Film grain, motion blur and CA are not in the game. `evidence\EnshroudedVR\2026-11-11\r3_outdoors` | M |
 | R4 | VSync and frame limits off on first run | Done | 2026-11-09 with the settings file deleted: loader log "first run ... wrote the game's defaults" and "vsync true->false"; file afterwards vsync false, fpsCap 0; the game's Display menu shows V-Sync Off. A cap above 0 is unit tested only Mid-session (2026-11-10): V-Sync turned On in the game's options gets a non-VSync swapchain (vulkan.jsonl `fork_present_mode asked fifo used immediate`); the game has no frame cap option, `fpsCap` is reset at each start | S |
 | R5 | Automatic recenter at start | Done | 2026-11-09: `auto_recenter` frame 8243, focused_seconds 5.0, `view_reset` reason auto. Once per start | S |
 | R6 | Game speed holds at every headset rate, measured in VR | Done (RigB fake headset) | 2026-11-10: 72, 90, 120 Hz x native, AlternateEyes, EyeWarp 1 and 2 x game defaults (VSync on) and mod settings: 24 of 24 at 1.0000 game s per real s (60.0 ticks/s, fixed 60 Hz tick). Game speed log live: every 5 s in `EnshroudedVR\logs\game_speed.log` and the jsonl, paused / partly paused without a warning, VSync change in the game's menu logged. Real headset not done; time scale not found; VSync not turned back off mid-session | S |
-| A | Alternate eye, Rift Apart depth based | To do, before the first build (v1.5; replaces "after build 2") | momotori's test mode (`AlternateEyes`, `EyeWarp` 1/2) is the start; RiftApartVR notes first | L |
+| A | Alternate eye, Rift Apart depth based | Built (momotori's best mode), mode 3 waits for Steve | Performance > Stereo: Native (default) / Alternate eye = AlternateEyes 1 + EyeWarp 2 (rebuilt from the eye just drawn plus its own last picture where the surface matches: momotori's answer to Rift Apart's light flicker), next start. 2026-11-11 stereo_row: row saves AlternateEyes=1 EyeWarp=2, the next start runs it (`eye_warp_enabled from_other_eye`), 51.9 to 52.9 XR frames/s against about 32 native, game speed 0.998 to 1.006. Measured against the real eye (alt_flicker): best of momotori's modes (bright error 10 against 15 without history); the rest is animation over time, a same-moment check is needed to tune further (RE_NOTES). Steve decides whether this counts | L |
 | B1 | Tests on the virtual display above 60 Hz | Done | Virtual Display Driver 1920x1080 at 144 Hz, primary, null driver 144 Hz. 31.8 fps, median 30.5 ms at 100% (GPU limited). Re-used for later tests | S |
 | B2 | Launch through lab.py, respect the claim | Done | All 2026-11-07 launches took the claim | none |
 
-Done: R1, R4, R5, B1, B2 (C1 partly, item 3 default). N/A: none so far. Rough total before the first build: 14 S, 7 M, 1 L, about 8 to 12 RigB blocks,
-the alternate eye being the biggest unknown.
+Status 2026-11-11: Done with evidence: 1, 2, 3, 6, 7, 9, 10, 11, C1, C3, K, R1, R3, R4 (and mid-session VSync), R5, R6, B1, B2; R2 done on RigB (headset look open). Open: 4 (Follows head and Hidden not seen in a headset), 5 (per element: whole HUD only), 8 (tones not heard), 12 (pitch effect not measured), C2 (game side of PlayStation pads: Steve's DualSense test), A (Steve: does momotori's best mode count, or mode 3 first). N/A: none.
 
 ## Next work block on RigB (plan)
 

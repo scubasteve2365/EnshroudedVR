@@ -336,6 +336,11 @@ inline std::vector<Tab> enshroudedTabs() {
                   "Sets the game's graphics back to what the mod sets on first install: V-Sync off, frame limit off, HDR off, DLSS on. Applies at the next start of the game.", true),
         actionRow("vr_performance", "Load best VR performance",
                   "Sets most of the game's graphics for the highest frame rate in VR: shadows, distance and detail lower, DLSS Quality per eye. Applies at the next start of the game.", true),
+        choiceRow("stereo", "Stereo", "Picture", "AlternateEyes", {"Native", "Alternate eye"}, {"0", "1"}, 0,
+                  "Native: both eyes drawn every frame (the default and the best picture). Alternate eye: one eye drawn each frame, "
+                  "the other rebuilt from the eye just drawn and its own last picture, by depth. Faster (on the lab PC about 51 "
+                  "instead of 32 frames a second, the rebuild costs about 1.7 ms), with small errors on moving things and lights. "
+                  "Applies at the next start.", true),
     }});
     t.push_back({"HUD", {
         choiceRow("hud_mode", "HUD", "Fork", "HudMode", {"Fixed", "Follows head", "Hidden"}, {"Fixed", "Head", "Hidden"}, 0,
