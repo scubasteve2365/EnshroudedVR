@@ -353,6 +353,13 @@ inline std::vector<Tab> enshroudedTabs() {
         choiceRow("menu_sound", "Navigation sound", "Fork", "MenuSound", {"Off", "Low", "Medium", "High"}, {"0", "1", "2", "3"}, 2,
                   "Volume of the menu's clicks."),
     }});
+    t.push_back({"Experimental", {
+        choiceRow("picture", "Picture", "Fork", "Picture", {"Auto", "Steady", "Panel"}, {"Auto", "Steady", "Panel"}, 0,
+                  "How the HUD and menus are shown. Panel: as flat panels the headset software places (sharpest). Steady: drawn into "
+                  "the picture of each eye (for Virtual Desktop, where panels can smear when you turn your head). Auto picks Steady "
+                  "on Virtual Desktop and Panel everywhere else."),
+        infoRow("picture_now", "Picture now", "What Auto picked, for which runtime and headset."),
+    }});
     return t;
 }
 

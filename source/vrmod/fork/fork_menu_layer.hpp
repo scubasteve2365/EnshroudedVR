@@ -18,6 +18,8 @@
 #include <evr/vr_settings.hpp>
 #include <evr/vulkan.hpp>
 #include <evr/openxr_client.hpp>
+#include <evr/eye_panel.hpp>
+#include <evr/aim_mark.hpp>
 #include <openxr/openxr.h>
 #include <openxr/openxr_platform.h>
 #include <MinHook.h>
@@ -127,6 +129,7 @@ public:
             if (gameThread) tick(xr);
             std::lock_guard<std::mutex> lock(mutex_);
             if (!visible_ || !swapchain_ || session_ != xr.session || !uploadedOnce_ || count >= capacity) return;
+            if (picture::steady() && !steadyFailed_) return;   // Steady: drawn into each eye's image instead (steadyDraw)
             quad_ = XrCompositionLayerQuad{XR_TYPE_COMPOSITION_LAYER_QUAD};
             quad_.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
             quad_.space = xr.local;
@@ -190,6 +193,77 @@ public:
     void recenterHud() { hudRecenter_ = true; }
 
     void note(const char* text) { say(text); }
+
+    // Steady (R2): the menu drawn into one eye's image, right after momotori's eye copy (layer/native_xr.hpp, beside his aim
+    // mark and spell panel), with his EyePanel and the eye's own pose and field of view: the plane where the quad would stand,
+    // seen through this eye. Returns the new `drawn` (the image is in attachment layout once something was drawn).
+    bool steadyDraw(VkCommandBuffer cmd, const evr::TransferImage& dst, const XrView& view, evr::Vulkan& vk, VkFormat format, bool drawn) noexcept {
+        try {
+            if (steadyFailed_ || disabled_ || !picture::steady()) return drawn;
+            std::vector<uint8_t> straight;
+            XrPosef pose;
+            float width;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                if (!visible_ || steadyPixels_.empty()) return drawn;
+                pose = pose_;
+                width = width_;
+                if (steadySerial_ != steadyUploaded_) {
+                    straight = steadyPixels_;
+                    steadyUploaded_ = steadySerial_;
+                }
+            }
+            if (!steadyPanel_) {
+                steadyPanel_ = std::make_unique<evr::EyePanel>(vk, format);
+                say("Steady: menu drawn into the eye images (format " + std::to_string(int(format)) + ")");
+            }
+            if (!straight.empty()) {   // premultiplied (Painter) to straight alpha (EyePanel)
+                for (size_t i = 0; i + 3 < straight.size(); i += 4) {
+                    const unsigned a = straight[i + 3];
+                    if (a == 0 || a == 255) continue;
+                    for (int c = 0; c < 3; ++c) straight[i + c] = uint8_t(std::min(255u, (straight[i + c] * 255u + a / 2) / a));
+                }
+                steadyPanel_->setPicture(straight, kWidth, kHeight);
+            }
+            if (!steadyPanel_->hasPicture()) return drawn;
+            // the quad's plane: its centre, right and up from the pose; the picture's (0, 0) is its top left corner
+            const auto& q = pose.orientation;
+            const evr::Vec3 right{1 - 2 * (q.y * q.y + q.z * q.z), 2 * (q.x * q.y + q.w * q.z), 2 * (q.x * q.z - q.w * q.y)};
+            const evr::Vec3 up{2 * (q.x * q.y - q.w * q.z), 1 - 2 * (q.x * q.x + q.z * q.z), 2 * (q.y * q.z + q.w * q.x)};
+            const float h = width * float(kHeight) / float(kWidth);
+            evr::aim::PanelQuad quad;
+            quad.valid = true;
+            quad.origin = {pose.position.x - right.x * width / 2 + up.x * h / 2, pose.position.y - right.y * width / 2 + up.y * h / 2,
+                           pose.position.z - right.z * width / 2 + up.z * h / 2};
+            quad.u = {right.x * width, right.y * width, right.z * width};
+            quad.v = {-up.x * h, -up.y * h, -up.z * h};
+            evr::EyePanelParams params;
+            std::array<float, 4> box{};
+            if (!evr::aim::panelInEye(quad, view.pose, view.fov.angleLeft, view.fov.angleRight, view.fov.angleUp, view.fov.angleDown,
+                                      dst.width, dst.height, params.h, box)) return drawn;
+            params.x0 = std::max(0.f, box[0]); params.y0 = std::max(0.f, box[1]);
+            params.x1 = std::min(float(dst.width), box[2]); params.y1 = std::min(float(dst.height), box[3]);
+            if (!(params.x1 > params.x0) || !(params.y1 > params.y0)) return drawn;
+            params.strength = 1;
+            steadyPanel_->record(cmd, dst, params, drawn);
+            if (++steadyFrames_ <= 2 || steadyFrames_ % 1800 == 0) {
+                char line[200];
+                std::snprintf(line, sizeof line, "Steady: menu in an eye image, box %.0f %.0f %.0f %.0f of %u x %u (draws %llu)",
+                              params.x0, params.y0, params.x1, params.y1, dst.width, dst.height, (unsigned long long)steadyFrames_);
+                say(line);
+            }
+            return true;
+        } catch (const std::exception& e) {
+            steadyFailed_ = true;
+            say(std::string("Steady failed, the menu stays a panel: ") + e.what());
+            picture::setting = picture::Panel;
+            return drawn;
+        } catch (...) {
+            steadyFailed_ = true;
+            picture::setting = picture::Panel;
+            return drawn;
+        }
+    }
 
 private:
     static XrPosef levelPose(const XrPosef& head) {
@@ -309,7 +383,21 @@ private:
         return found;
     }
     int volume() { const Row* r = menu_.find("menu_sound"); return r ? r->choice : 2; }
+    // Picture (R2): the row's setting, the readout row and one log line whenever the outcome changes.
+    void refreshPicture() {
+        Row* now = menu_.find("picture_now");
+        const std::string line = picture::describe();
+        if (now) now->info = !picture::known.load() ? "Runtime not known yet" :
+            std::string(picture::steady() ? "Steady" : "Panel") + (picture::setting.load() == picture::Auto ? " (Auto)" : "") +
+            (picture::steady() ? ", mod menu only so far" : "");
+        if (line != pictureLogged_ && picture::known.load()) {
+            pictureLogged_ = line;
+            say(line);
+        }
+    }
     void applyLive() {
+        if (const Row* p = menu_.find("picture")) picture::setting = p->choice;
+        refreshPicture();
         if (const Row* c = menu_.find("controller")) {
             menu_.forcePlaystation = c->choice == 2;
             menu_.forceXbox = c->choice == 1;
@@ -379,6 +467,7 @@ private:
         // The hooks library arrives with the world, maybe as a new copy each time: hand it the saved values when it does.
         if (now - lastHookCheck_ >= 2000) {
             lastHookCheck_ = now;
+            refreshPicture();
             const HMODULE h = hooksModule();
             if (h && h != hooks_) {
                 hooks_ = h;
@@ -474,6 +563,11 @@ private:
         if (!xr.vk || !xr.queueLock || !xr.session || !xr.createSwapchain) return;
         if (!painter_) painter_ = std::make_unique<Painter>();
         const auto pixels = painter_->draw(menu_, "fork 0.9.22", "Insert");
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            steadyPixels_ = pixels;
+            ++steadySerial_;
+        }
         if (session_ != xr.session || !swapchain_) create(xr);
         auto& v = *xr.vk;
         std::memcpy(mapped_, pixels.data(), pixels.size());
@@ -601,6 +695,11 @@ private:
     std::atomic<bool> hudRecenter_{false};
     HMODULE hooks_ = nullptr;
     int hudLogged_ = -1;
+    std::string pictureLogged_;
+    std::vector<uint8_t> steadyPixels_;
+    uint64_t steadySerial_ = 0, steadyUploaded_ = 0, steadyFrames_ = 0;
+    std::unique_ptr<evr::EyePanel> steadyPanel_;
+    bool steadyFailed_ = false;
     uint64_t lastHookCheck_ = 0;
     XrPosef hudOrigin_{{0, 0, 0, 1}, {0, 0, 0}};
     XrSession session_ = XR_NULL_HANDLE;

@@ -1,4 +1,5 @@
 #pragma once
+#include "fork_picture.hpp"
 // Fork (scubasteve2365): the one thing include/evr/openxr_client.hpp needs to know about the mod menu: what it passes and
 // the function to call. The menu itself (fork_menu_layer.hpp) lives in the layer only and sets appendHook there, so the
 // tests that include the client need no MinHook, GDI or sounds.

@@ -332,3 +332,22 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   method limit, not the effects (`mismatch.txt`). Lake mist and the brazier glow look the same in both eyes
   (crop checked by eye). Limits: JPEG pairs, the lake is small in view, rain, night and caves not seen.
 - Spawn point outdoors not tried: the lab character has no materials for a Flame Altar or bed.
+
+## R2 Picture layer (Auto / Steady / Panel), build 26430625, 2026-11-11 (RigB clock 2026-11-10 23:42)
+
+- **Auto rule** (reference 8a, Steve 2026-11-08) in `fork/fork_picture.hpp`: runtime name lower case, spaces, hyphens and
+  underscores removed, "virtualdesktop" or "vdxr" anywhere = Steady, everything else = Panel. `fork_picture_tests`: SteamVR/
+  OpenXR, Oculus, Windows Mixed Reality Runtime, Pimax, Meta Quest Link, empty = Panel; VirtualDesktopXR, Virtual Desktop,
+  virtual-desktop, VisionALVR (VDXR) = Steady (the last is a real runtime name from a momotori bug report, openxr_client.hpp
+  comment of 2026-10-27). The names come from momotori's own `runtime` / `xr_system` reads (one fork line hands them over).
+- **Live, SteamVR null driver** (`C:\VRLab\evidence\EnshroudedVR\2026-11-11\steady1`): mod_menu.log `Picture Auto: Panel
+  (quad layer), picked for runtime "SteamVR/OpenXR", headset "SteamVR/OpenXR : null"`. Menu row Experimental > Picture.
+- **Steady draws the mod menu into each eye's image** with momotori's `EyePanel` (eye_panel.frag homography) in his
+  `afterCopy` callback (layer/native_xr.hpp, runs for every eye after the copy into the runtime's image), using that eye's
+  pose and field of view from `pendingFrame().views`; the quad layer is then left out. Eye format 43 (R8G8B8A8_SRGB).
+  Boxes `1288 1418 2994 2577` (left) and `1206 1418 2912 2577` (right) of 4200x3652: 82 px apart, the parallax of a panel
+  1.6 m away; 1800 draws, no failure. Bug report pairs: with Panel the menu is not in the eye pictures, with Steady it is in
+  both (`pairs_panel`, `pairs_steady`). Switching Steady > Panel > Auto live logged each step.
+- **Not yet in Steady**: momotori's HUD, start-menu plate and title plate. Their pictures are in his UI swapchain (drawn by
+  his ui transfer), not on the CPU, so Steady for them needs a copy of his UI image at his draw point. Not verified: how
+  Steady looks in a headset (sharpness, edges), and VDXR's real runtime name.

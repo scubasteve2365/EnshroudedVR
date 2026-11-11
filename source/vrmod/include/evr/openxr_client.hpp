@@ -640,6 +640,7 @@ class OpenXrClient : private OpenXrDispatch
                 (alternate && !std::strcmp(alternate, "1")) ? "alternate_eyes" : forced ? "fit_by_setting" : alvrByName ? "alvr_by_name" : alvrRuntime ? "alvr_runtime" : "alvr_driver_in_vrserver";
             if (!std::strcmp(why, "symmetric_fov_off") || !std::strcmp(why, "alternate_eyes")) fitRuntimeFov = false;
             if (fitRuntimeFov) cantedFov = false;
+            ::evr::fork::picture::noteRuntime(props.runtimeName, name.c_str());   // fork (scubasteve2365): Picture Auto, FORK_NOTES.md
             log.event("xr_system", "\"name\":" + jsonString(name) + ",\"vendor_id\":" + std::to_string(named ? sp.vendorId : 0u) +
                 ",\"fit_runtime_fov\":" + (fitRuntimeFov ? "true" : "false") + ",\"fit_why\":\"" + why + "\",\"fit_setting\":" + jsonString(forced ? fitFlag : "auto") +
                 ",\"alvr_driver\":" + std::to_string(alvrDriver) + ",\"canted_fov\":" + (cantedFov ? "true" : "false"));

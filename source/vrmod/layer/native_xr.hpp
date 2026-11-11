@@ -834,6 +834,7 @@ int createLiveNativeXr(VkInstance instance,VkPhysicalDevice physical,VkDevice de
                         }
                     }catch(const std::exception& e){aimPanelFailed=true;st->log->event("aim_panel_failed","\"reason\":"+jsonString(e.what()));}
                 }
+                if(eye<2)drawn=::evr::fork::menu::layerMenu().steadyDraw(cmd,dst,st->xr->pendingFrame().views[eye],st->xr->vk,st->xr->format,drawn);   // fork (scubasteve2365): Picture Steady, FORK_NOTES.md
                 // The throw's guide: a short white beam from its first point to its last (user 2026-10-18 12:40: "a short laser
                 // rather than a dotted line", 13:20 "white"), about 5 mm thick near the hand, fainter towards its end.
                 std::array<Vec3,16> guide{};
