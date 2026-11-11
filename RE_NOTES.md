@@ -448,3 +448,26 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - **Next**: object motion for mode 3: keep it in normal alternate eye (set keepObjectMotion with alternate eye on), and for the
   check run the motion fix on native frames too (a hooks-side change: call `evrFixEyeMotion` with frames 1 without handing
   its result to DLSS). Then compare on braziers and the character while walking, where mode 3 should gain.
+
+## Mode 3, second block (2026-11-11, RigB clock 13:11 to 13:50, `C:/VRLab/evidence/EnshroudedVR/2026-11-11/mode3` run3..run5)
+
+- **Object motion now kept**: the layer sets `eyeMotion::keepObjectMotion` for mode 3 and the check; for the check the hooks
+  run momotori's `fixMotion` on native frames for the right eye (`forkEye`, frames 1, result not handed to DLSS; log
+  `fork_native_motion`; `rightFeature` now also filled when the check is on). **Slowdown fixed**: cached readback memory,
+  the real eye read once per check: 21 to 30 XR frames/s with checks every 30 frames (was 3.4), game speed 0.997 to 1.002.
+- **The check needed the moved-world pose** (run3 without it: modes 1 and 3 at 3 to 7.6 mean while turning or walking).
+  momotori's real draw passes the stale pose; the check now places the own picture with this frame's world motion
+  (`compose(perFrame, keptView)`, as his refresh's carried()). Object motion is carried by frames (gain 1); gain 2 was worse.
+- **run5 medians** (standing 21 checks, moving 12; mean / brightest 2 % / off>24):
+
+  | | mode 1 | mode 2 (momotori) | mode 3 | mode 3 + nearer wins |
+  |---|---|---|---|---|
+  | standing | 0.50 / 2.38 / 0.10 % | 0.46 / 2.71 / 0.10 % | 0.49 / 2.35 / 0.09 % | 0.58 / 2.68 / 0.09 % |
+  | moving | 1.92 / 9.3 / 1.45 % | 0.80 / 4.48 / 0.26 % | 0.92 / 6.77 / 0.48 % | 0.81 / 3.41 / 0.30 % |
+
+  "Nearer wins" (`recordOwnThenNearer`): own picture first with the depth test, then the other eye's current picture with
+  holes at its depth steps (nearer surfaces win: the moving character), then the hole fill. Best on bright pixels while
+  moving, but worse standing mean: at nearly equal depth the other eye wins too. Rift Apart's rule is "clearly nearer"
+  (7 %): needs a depth margin in the other eye's pass (shaders/eye_warp.vert, momotori's) or a push constant for it.
+- Not done yet: crops of the braziers and the character (captures only on standing checks so far), mode 3 in real
+  alternation (drawMode3 still uses recordEye without nearer-wins).
