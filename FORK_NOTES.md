@@ -85,6 +85,10 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 | `source/vrmod/CMakeLists.txt` | after `fork_menu_tests` | Test target `fork_picture_tests` | R2 Auto rule | Pass |
 | `source/vrmod/layer/native_xr.hpp` | after the HUD tab line, before `markUiRendered` | `layerMenu().noteUi(xr, uiIndex, placement)` | R2 Steady: copy of his UI image for the eyes | Live 2026-11-11 (steady2) |
 | `source/vrmod/shaders/fork_eye_ui.frag` (fork file) and `CMakeLists.txt` (custom command, `evr_ui_transfer_shaders` list) | | Shader for his UI in the eyes | R2 Steady | Built, live |
+| `source/vrmod/include/evr/eye_warp.hpp` | in the class, before `writePpm` | `#include fork/fork_eye_warp_mode3.inl` (drawMode3, checkMode) | Alternate eye mode 3 and its check | Built, check live 2026-11-11 |
+| `source/vrmod/layer/native_xr.hpp` | EVR_EYE_WARP parse; keep lambda; the warp's draw call; before momotori's warp check | `3` accepted; `alt::skipKeep`; `drawMode3` when mode 3; `alt::sameMomentCheck` | Mode 3, same-moment check | Check live 2026-11-11 |
+| `source/vrmod/layer/diagnostic_layer.cpp` | top includes | `#include fork/fork_alt_eye.hpp` | Mode 3 | Built |
+| `source/vrmod/include/evr/vr_settings.hpp`, `include/evr/auto_start.hpp`, `tests/vr_settings_tests.cpp` | EyeWarp range; EVR_EYE_WARP map; test | 0..3, `3` passed on, 3 kept / 4 refused | Mode 3 | Tests pass |
 | `source/vrmod/fork/fork_auto_recenter.hpp` (fork file) | | `autoRecenterAllowed` and `worldScale` atomics | Set through the exports above | Built |
 
 ## Planned touch points: offline and update check (made 2026-11-07, see the table above)

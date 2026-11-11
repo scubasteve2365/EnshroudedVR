@@ -67,7 +67,7 @@ std::string sameMomentCheck(EyeWarp* warp, const TransferImage& realRight, const
     for (int mode = 1; mode <= 3; ++mode) {
         std::vector<uint8_t> made, real;
         const float motion = mode == 3 ? motionFor(1, snapshot.predictedDisplayTime) : 0.f;
-        const auto c = warp->checkMode(mode, 1, realRight, snapshot.views[1], motion, capture ? &made : nullptr, capture && mode == 1 ? &real : nullptr);
+        const auto c = warp->checkMode(mode, 1, realRight, snapshot.views[1], motion, mode == 1, capture ? &made : nullptr, capture && mode == 1 ? &real : nullptr);
         o << ",\"mode" << mode << "\":{\"mean\":" << c.mean << ",\"off24\":" << c.offShare << ",\"bright\":" << c.bright << ",\"holes\":" << c.holes << '}';
         if (capture) {
             warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-mode" + std::to_string(mode) + ".ppm", made);

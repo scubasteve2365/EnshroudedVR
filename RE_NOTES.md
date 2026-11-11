@@ -422,3 +422,29 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   the health block larger and to the right, the compass higher, the quest panel unchanged, no seams seen.
 - Not covered: per-element placement with momotori's own parts on screen (aim cluster, locked target's bar): his parts
   take over and the elements stay on the plate then.
+
+## Alternate eye mode 3 and the same-moment check, first launches (2026-11-11, RigB clock 08:20 to 08:28)
+
+- **Built** (`fork/fork_eye_warp_mode3.inl` inside momotori's EyeWarp, `fork/fork_alt_eye.hpp`): mode 3 = his recordEye with the
+  eye's own kept picture first (depth + its things' own motion, by the game ticks since it was kept) and the other eye's
+  picture of this frame in the holes only. Same-moment check (`EVR_FORK_SAME_MOMENT=N`, native frames, `EVR_EYE_WARP=2` makes
+  the warp): every N frames the right eye is not kept, so its kept picture is one frame old while the left's is current;
+  the right eye is then made with modes 1, 2 and 3 and compared with the real right eye of that frame (`fork_mode_check`).
+- **Live** (`C:/VRLab/evidence/EnshroudedVR/2026-11-11/mode3`, `fork/mode_check.py`): the check works (no failures), own picture
+  age 2.09 ticks. Standing in the vault, 3 to 4 checks per run:
+
+  | | mode 1 | mode 2 | mode 3 |
+  |---|---|---|---|
+  | run1 mean / off>24 / bright 2% | 0.60 / 0.08 % / 2.59 | 0.55 / 0.06 % / 2.47 | = mode 1 |
+  | run2 mean / off>24 / bright 2% | 0.56 / 0.14 % / 2.38 | 0.50 / 0.13 % / 3.14 | = mode 1 |
+
+  Mode 3 came out identical to mode 1: no object motion was kept. momotori keeps the things' own motion only with his
+  refresh pacing (`eyeMotion::keepObjectMotion`, set in native_xr.hpp when his own queue is made, AfwPacing 2), and the
+  motion fix pass (`evrFixEyeMotion`, called from the hooks at DLSS) runs only in alternate eye; on native frames there is
+  none. Holes were 0 here, so the other eye's fill added nothing either.
+- **Check too slow**: with checks every 30 frames the game fell to 3.4 XR frames/s (control without checks: 31 fps, game speed
+  1.00 in all). Cause: the CPU reading four full pictures per check from uncached host memory (plus, in run1, 180 MB of PPM
+  per captured check). Fixed in code, not yet run: cached readback memory, the real eye read once per check.
+- **Next**: object motion for mode 3: keep it in normal alternate eye (set keepObjectMotion with alternate eye on), and for the
+  check run the motion fix on native frames too (a hooks-side change: call `evrFixEyeMotion` with frames 1 without handing
+  its result to DLSS). Then compare on braziers and the character while walking, where mode 3 should gain.

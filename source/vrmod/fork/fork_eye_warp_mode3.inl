@@ -21,7 +21,7 @@
     // this frame (`drawn`, the runtime image in COLOR_ATTACHMENT_OPTIMAL, both eyes drawn this frame) while its kept picture is
     // the last frame's (the caller kept only the other eye this frame). Every 2nd pixel each way. Waits for the GPU.
     struct ModeCheck { double mean = 0, offShare = 0, bright = 0, holes = 0; uint64_t compared = 0; };
-    ModeCheck checkMode(int mode, uint32_t eye, const TransferImage& drawn, const XrView& now, float motion,
+    ModeCheck checkMode(int mode, uint32_t eye, const TransferImage& drawn, const XrView& now, float motion, bool copyReal,
                         std::vector<uint8_t>* madeOut = nullptr, std::vector<uint8_t>* drawnOut = nullptr) {
         if (eye >= 2 || !kept[eye].valid || drawn.width != width || drawn.height != height) throw std::logic_error("mode check inputs");
         waitAll(); use(0);
@@ -39,7 +39,7 @@
                 VkBufferCreateInfo b{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO}; b.size = bytes; b.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
                 vkCheck(v.vkCreateBuffer(v.device, &b, nullptr, &checkReadback[i]), "mode check readback");
                 VkMemoryRequirements req{}; v.vkGetBufferMemoryRequirements(v.device, checkReadback[i], &req);
-                checkReadbackMemory[i] = v.allocate(req, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+                checkReadbackMemory[i] = v.allocate(req, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT);   // cached: the CPU reads it (uncached: 3 fps)
                 vkCheck(v.vkBindBufferMemory(v.device, checkReadback[i], checkReadbackMemory[i], 0), "mode check readback memory");
             }
         }
@@ -54,14 +54,16 @@
         else recordEye(cmd, eye, target, now, false, false, nullptr, nullptr, 0, 0, false);
         barrier(cmd, scratch, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                 VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
-        barrier(cmd, drawn.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
         VkBufferImageCopy region{}; region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}; region.imageExtent = {width, height, 1};
         v.vkCmdCopyImageToBuffer(cmd, scratch, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, checkReadback[0], 1, &region);
-        v.vkCmdCopyImageToBuffer(cmd, drawn.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, checkReadback[1], 1, &region);
-        barrier(cmd, drawn.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+        if (copyReal) {   // the real eye once per check (the first mode); the others compare with the same bytes
+            barrier(cmd, drawn.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                    VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+            v.vkCmdCopyImageToBuffer(cmd, drawn.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, checkReadback[1], 1, &region);
+            barrier(cmd, drawn.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                    VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                    VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+        }
         barrier(cmd, scratch, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                 VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
         VkMemoryBarrier host{VK_STRUCTURE_TYPE_MEMORY_BARRIER}; host.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT; host.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
