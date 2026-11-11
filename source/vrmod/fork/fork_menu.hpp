@@ -1,0 +1,359 @@
+#pragma once
+// Fork (scubasteve2365): the in-headset mod menu, its model and its input (reference v1.10 sections 2a and 5,
+// docs/MENU_DESIGN.md). Pure: no Windows, no Vulkan, no OpenXR, so it is unit tested (fork_menu_tests.cpp). Drawing is
+// fork_menu_draw.hpp, sounds fork_menu_sound.hpp, the quad and the input hooks fork_menu_layer.hpp.
+// Structure ported from RiftApartVR's menu (C:\VRLab\games\RiftApartVR\mod\src\main.cpp, MIT, (c) 2026 scubasteve2365):
+// tabs of rows, blocked rows with a reason, one step per press then repeat (400 ms, then 120 ms), both sticks held 0.5 s.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace evr::fork::menu {
+
+// ---- rows ----
+enum class Kind { Action, Choice, Number, Info };
+struct Row {
+    std::string id;          // stable name, also the log name
+    std::string label;
+    Kind kind = Kind::Choice;
+    std::string section, key;                     // where it saves in EnshroudedVR.ini ("" = not saved)
+    std::vector<std::string> choices, values;     // Choice: shown text and the value written
+    double min = 0, max = 1, step = 0.1, bigStep = 0.5, scale = 1;   // Number: shown = value * scale
+    std::string unit;                             // Number: "%", " m", ...
+    int decimals = 0;
+    std::string tip;                              // the explanation area
+    bool nextLaunch = false;                      // the change applies at the next launch (said in the explanation)
+    bool confirm = false;                         // Action: needs a second press
+    // Live value
+    int choice = 0;
+    double number = 0;
+    std::string info;                             // Info: the text shown on the right
+    std::string blocked;                          // not empty: greyed out, the reason
+};
+struct Tab {
+    std::string name;
+    std::vector<Row> rows;
+};
+
+inline std::string numberText(const Row& r) {
+    char b[64];
+    std::snprintf(b, sizeof b, "%.*f%s", r.decimals, r.number * r.scale, r.unit.c_str());
+    return b;
+}
+inline std::string valueText(const Row& r) {
+    switch (r.kind) {
+    case Kind::Choice: return r.choices.empty() ? "" : r.choices[size_t(std::clamp(r.choice, 0, int(r.choices.size()) - 1))];
+    case Kind::Number: return numberText(r);
+    case Kind::Info: return r.info;
+    default: return "";
+    }
+}
+// The value as written to the ini.
+inline std::string saveText(const Row& r) {
+    if (r.kind == Kind::Choice) return r.values.empty() ? std::to_string(r.choice) : r.values[size_t(std::clamp(r.choice, 0, int(r.values.size()) - 1))];
+    char b[64];
+    std::snprintf(b, sizeof b, "%.*f", std::max(r.decimals + 2, 2), r.number);
+    std::string s = b;
+    while (s.size() > 1 && s.back() == '0' && s[s.size() - 2] != '.') s.pop_back();
+    return s;
+}
+// Sets the row from an ini text value; false when the text is not a valid value (the row keeps its default).
+inline bool loadText(Row& r, const std::string& text) {
+    if (text.empty()) return false;
+    if (r.kind == Kind::Choice) {
+        for (size_t i = 0; i < r.values.size(); ++i)
+            if (r.values[i] == text) { r.choice = int(i); return true; }
+        return false;
+    }
+    if (r.kind == Kind::Number) {
+        char* end = nullptr;
+        const double v = std::strtod(text.c_str(), &end);
+        if (end == text.c_str() || !std::isfinite(v)) return false;
+        r.number = std::clamp(v, r.min, r.max);
+        return true;
+    }
+    return false;
+}
+
+// ---- input ----
+// One tick's state of the pad (XInput layout; a DualSense is mapped onto it) and of the keyboard.
+struct Pad {
+    uint16_t buttons = 0;    // XINPUT_GAMEPAD_* bits
+    uint8_t lt = 0, rt = 0;
+    int16_t lx = 0, ly = 0;
+    bool playstation = false;
+};
+struct Keys {
+    bool menu = false, up = false, down = false, left = false, right = false, enter = false, back = false, tabLeft = false, tabRight = false;
+    bool any() const { return menu || up || down || left || right || enter || back || tabLeft || tabRight; }
+};
+constexpr uint16_t kUp = 0x0001, kDown = 0x0002, kLeft = 0x0004, kRight = 0x0008, kStart = 0x0010, kBackBtn = 0x0020,
+                   kLStick = 0x0040, kRStick = 0x0080, kLB = 0x0100, kRB = 0x0200, kA = 0x1000, kB = 0x2000, kX = 0x4000, kY = 0x8000;
+
+enum class Sound { None, Move, Change, Tab, Open, Close, Refuse, Confirm };
+enum class Event { None, Opened, Closed, Moved, Changed, TabChanged, Activated, AskConfirm, Refused };
+struct Outcome {
+    Event event = Event::None;
+    Sound sound = Sound::None;
+    std::string rowId;      // the row an Activated / Changed / AskConfirm / Refused is about
+    std::string opener;     // "pad" or "keyboard" for Opened / Closed
+};
+
+class Menu {
+public:
+    std::vector<Tab> tabs;
+    int tab = 0, row = 0;
+    bool open = false;
+    bool playstationNames = false;   // last input came from a DualSense (or the Controller row says PlayStation)
+    std::string confirmRow;          // a confirm Action waiting for its second press
+    std::string note;                // a short message shown in the explanation area (e.g. "Done. 9 settings written")
+
+    // The game must not see input: open, or closed but some button or key still down since closing.
+    bool blocking() const { return open || swallowPad_ || swallowKeys_; }
+    bool padBlocked() const { return open || swallowPad_; }
+    bool keysBlocked() const { return open || swallowKeys_; }
+
+    Row* current() {
+        if (tabs.empty()) return nullptr;
+        auto& rows = tabs[size_t(tab)].rows;
+        return rows.empty() ? nullptr : &rows[size_t(std::clamp(row, 0, int(rows.size()) - 1))];
+    }
+    Row* find(const std::string& id) {
+        for (auto& t : tabs)
+            for (auto& r : t.rows)
+                if (r.id == id) return &r;
+        return nullptr;
+    }
+
+    // One tick. now in ms.
+    Outcome update(const Pad& pad, const Keys& keys, uint64_t now) {
+        Outcome out;
+        const bool padIdle = pad.buttons == 0 && pad.lt < 30 && pad.rt < 30 && std::abs(int(pad.lx)) < 8000 && std::abs(int(pad.ly)) < 8000;
+        if (swallowPad_ && !open && padIdle) swallowPad_ = false;
+        if (swallowKeys_ && !open && !keys.any()) swallowKeys_ = false;
+        if (pad.buttons) playstationNames = pad.playstation || forcePlaystation;
+        // The menu key: on the press only.
+        if (keys.menu && !keyWas_) {
+            keyWas_ = true;
+            return toggle("keyboard");
+        }
+        keyWas_ = keys.menu;
+        // Both sticks clicked and held 0.5 s.
+        const bool held = (pad.buttons & (kLStick | kRStick)) == (kLStick | kRStick);
+        if (!held) {
+            holdSince_ = 0;
+            holdFired_ = false;
+        } else if (!holdSince_) {
+            holdSince_ = now ? now : 1;
+        } else if (!holdFired_ && now - holdSince_ >= 500) {
+            holdFired_ = true;
+            return toggle("pad");
+        }
+        if (!open) return out;
+        enum { iUp, iDown, iLeft, iRight, iA, iB, iTabL, iTabR, iCount };
+        const bool down[iCount] = {
+            (pad.buttons & kUp) || pad.ly > 16000 || keys.up,
+            (pad.buttons & kDown) || pad.ly < -16000 || keys.down,
+            (pad.buttons & kLeft) || pad.lx < -16000 || keys.left,
+            (pad.buttons & kRight) || pad.lx > 16000 || keys.right,
+            (pad.buttons & kA) || keys.enter,
+            (pad.buttons & kB) || keys.back,
+            (pad.buttons & kLB) || pad.lt > 120 || keys.tabLeft,
+            (pad.buttons & kRB) || pad.rt > 120 || keys.tabRight,
+        };
+        for (int i = 0; i < iCount; ++i) {
+            bool press = false;
+            if (down[i] && !was_[i]) {
+                press = true;
+                next_[i] = now + 400;
+            } else if (down[i] && i <= iRight && now >= next_[i]) {
+                press = true;
+                next_[i] = now + 120;
+            }
+            was_[i] = down[i];
+            if (!press) continue;
+            switch (i) {
+            case iUp: return moveRow(-1);
+            case iDown: return moveRow(1);
+            case iLeft: return change(-1, pad.buttons & kX);
+            case iRight: return change(1, pad.buttons & kX);
+            case iA: return activate();
+            case iB: return toggle(keys.back ? "keyboard" : "pad");
+            case iTabL: return moveTab(-1);
+            case iTabR: return moveTab(1);
+            }
+        }
+        return out;
+    }
+
+    bool forcePlaystation = false;
+
+private:
+    Outcome toggle(const char* by) {
+        Outcome out;
+        open = !open;
+        confirmRow.clear();
+        note.clear();
+        for (auto& w : was_) w = true;   // the key or buttons that opened it count as held: no instant action
+        if (!open) {
+            swallowPad_ = true;
+            swallowKeys_ = true;
+        }
+        out.event = open ? Event::Opened : Event::Closed;
+        out.sound = open ? Sound::Open : Sound::Close;
+        out.opener = by;
+        return out;
+    }
+    Outcome moveRow(int d) {
+        Outcome out;
+        if (tabs.empty() || tabs[size_t(tab)].rows.empty()) return out;
+        const int n = int(tabs[size_t(tab)].rows.size());
+        row = (row + d + n) % n;
+        confirmRow.clear();
+        note.clear();
+        out.event = Event::Moved;
+        out.sound = Sound::Move;
+        return out;
+    }
+    Outcome moveTab(int d) {
+        Outcome out;
+        if (tabs.empty()) return out;
+        const int n = int(tabs.size());
+        tab = (tab + d + n) % n;
+        row = 0;
+        confirmRow.clear();
+        note.clear();
+        out.event = Event::TabChanged;
+        out.sound = Sound::Tab;
+        return out;
+    }
+    Outcome refuse(Row& r) {
+        Outcome out;
+        out.event = Event::Refused;
+        out.sound = Sound::Refuse;
+        out.rowId = r.id;
+        return out;
+    }
+    Outcome change(int d, bool big) {
+        Outcome out;
+        Row* r = current();
+        if (!r || r->kind == Kind::Info || r->kind == Kind::Action) return out;
+        if (!r->blocked.empty()) return refuse(*r);
+        note.clear();
+        if (r->kind == Kind::Choice) {
+            const int n = int(r->choices.size());
+            if (n < 2) return refuse(*r);
+            r->choice = (r->choice + d + n) % n;
+        } else {
+            const double step = big ? r->bigStep : r->step;
+            const double v = std::clamp(std::round((r->number + d * step) / r->step) * r->step, r->min, r->max);
+            if (std::fabs(v - r->number) < 1e-9) return refuse(*r);
+            r->number = v;
+        }
+        out.event = Event::Changed;
+        out.sound = Sound::Change;
+        out.rowId = r->id;
+        return out;
+    }
+    Outcome activate() {
+        Outcome out;
+        Row* r = current();
+        if (!r) return out;
+        if (r->kind == Kind::Choice || r->kind == Kind::Number) return change(1, false);
+        if (r->kind != Kind::Action) return out;
+        if (!r->blocked.empty()) return refuse(*r);
+        if (r->confirm && confirmRow != r->id) {
+            confirmRow = r->id;
+            out.event = Event::AskConfirm;
+            out.sound = Sound::Confirm;
+            out.rowId = r->id;
+            return out;
+        }
+        confirmRow.clear();
+        out.event = Event::Activated;
+        out.sound = Sound::Change;
+        out.rowId = r->id;
+        return out;
+    }
+
+    bool keyWas_ = false, holdFired_ = false, swallowPad_ = false, swallowKeys_ = false;
+    uint64_t holdSince_ = 0;
+    bool was_[8] = {};
+    uint64_t next_[8] = {};
+};
+
+// ---- the Enshrouded rows (docs/MENU_DESIGN.md) ----
+inline Row choiceRow(const char* id, const char* label, const char* section, const char* key, std::vector<std::string> choices,
+                     std::vector<std::string> values, int def, const char* tip, bool nextLaunch = false) {
+    Row r;
+    r.id = id; r.label = label; r.kind = Kind::Choice; r.section = section; r.key = key;
+    r.choices = std::move(choices); r.values = std::move(values); r.choice = def; r.tip = tip; r.nextLaunch = nextLaunch;
+    return r;
+}
+inline Row numberRow(const char* id, const char* label, const char* section, const char* key, double min, double max, double step,
+                     double big, double def, double scale, const char* unit, int decimals, const char* tip, bool nextLaunch = false) {
+    Row r;
+    r.id = id; r.label = label; r.kind = Kind::Number; r.section = section; r.key = key;
+    r.min = min; r.max = max; r.step = step; r.bigStep = big; r.number = def; r.scale = scale; r.unit = unit; r.decimals = decimals;
+    r.tip = tip; r.nextLaunch = nextLaunch;
+    return r;
+}
+inline Row actionRow(const char* id, const char* label, const char* tip, bool confirm = false) {
+    Row r;
+    r.id = id; r.label = label; r.kind = Kind::Action; r.tip = tip; r.confirm = confirm;
+    return r;
+}
+inline Row infoRow(const char* id, const char* label, const char* tip) {
+    Row r;
+    r.id = id; r.label = label; r.kind = Kind::Info; r.tip = tip;
+    return r;
+}
+
+inline std::vector<Tab> enshroudedTabs() {
+    std::vector<Tab> t;
+    t.push_back({"General", {
+        actionRow("recenter", "Recenter", "Puts the view, the HUD and this menu back in front of you, where you look now."),
+        numberRow("world_scale", "World scale", "Fork", "WorldScale", 0.25, 2.0, 0.05, 0.25, 1.0, 100, "%", 0,
+                  "How big the world looks around you. 100% is the game's own size. Lower makes the world smaller, like a table-top diorama."),
+        choiceRow("pitch", "Decoupled pitch", "Pad", "PitchLock", {"Off", "On"}, {"0", "1"}, 1,
+                  "On: the camera's up and down tilt does not tilt your view; the world stays level and you look up and down with your head. Off: the view follows the camera's tilt."),
+        choiceRow("controller", "Controller", "Fork", "Controller", {"Auto", "Xbox", "PlayStation"}, {"Auto", "Xbox", "PlayStation"}, 0,
+                  "Which button names this menu shows. Auto: the pad you last pressed (Xbox if unsure)."),
+        choiceRow("auto_recenter", "Automatic recenter", "Fork", "AutoRecenter", {"Off", "On"}, {"0", "1"}, 1,
+                  "On: the view recenters once by itself a few seconds after a world loads.", true),
+    }});
+    t.push_back({"Performance", {
+        numberRow("resolution", "Resolution", "Picture", "RenderScale", 0.5, 1.5, 0.05, 0.25, 1.0, 100, "%", 0,
+                  "Picture size in each eye. 100% is the size your headset asks for. Lower is faster, higher is sharper.", true),
+        numberRow("sharpness", "Sharpening", "Picture", "Sharpness", 0.0, 1.0, 0.05, 0.25, 0.2, 100, "%", 0,
+                  "Sharpening of the picture in the headset.", true),
+        infoRow("upscaler", "Upscaler", "The game's upscaler as it runs now. DLSS runs once per eye."),
+        actionRow("vr_baseline", "Load VR baseline settings",
+                  "Sets the game's graphics back to what the mod sets on first install: V-Sync off, frame limit off, HDR off, DLSS on. Applies at the next start of the game.", true),
+        actionRow("vr_performance", "Load best VR performance",
+                  "Sets most of the game's graphics for the highest frame rate in VR: shadows, distance and detail lower, DLSS Quality per eye. Applies at the next start of the game.", true),
+    }});
+    t.push_back({"HUD", {
+        choiceRow("hud_mode", "HUD", "Fork", "HudMode", {"Fixed", "Follows head", "Hidden"}, {"Fixed", "Head", "Hidden"}, 0,
+                  "Fixed: the HUD stays in place in the room. Follows head: it moves with your view. Hidden: no HUD."),
+        numberRow("hud_size", "Size", "Fork", "HudSize", 0.5, 2.0, 0.05, 0.25, 1.0, 100, "%", 0, "Size of the HUD."),
+        numberRow("hud_x", "Horizontal", "Fork", "HudX", -1.0, 1.0, 0.02, 0.2, 0.0, 1, " m", 2, "Left and right position of the HUD."),
+        numberRow("hud_y", "Vertical", "Fork", "HudY", -1.0, 1.0, 0.02, 0.2, 0.0, 1, " m", 2, "Up and down position of the HUD."),
+        numberRow("hud_distance", "Distance", "Fork", "HudDistance", 0.5, 5.0, 0.1, 0.5, 2.0, 1, " m", 1, "How far away the HUD is."),
+    }});
+    t.push_back({"Mod Menu", {
+        numberRow("menu_size", "Size", "Fork", "MenuSize", 0.5, 2.0, 0.05, 0.25, 1.0, 100, "%", 0, "Size of this menu."),
+        numberRow("menu_x", "Horizontal", "Fork", "MenuX", -1.0, 1.0, 0.02, 0.2, 0.0, 1, " m", 2, "Left and right position of this menu."),
+        numberRow("menu_y", "Vertical", "Fork", "MenuY", -1.0, 1.0, 0.02, 0.2, -0.15, 1, " m", 2, "Up and down position of this menu."),
+        numberRow("menu_distance", "Distance", "Fork", "MenuDistance", 0.5, 4.0, 0.1, 0.5, 1.6, 1, " m", 1, "How far away this menu is."),
+        choiceRow("menu_sound", "Navigation sound", "Fork", "MenuSound", {"Off", "Low", "Medium", "High"}, {"0", "1", "2", "3"}, 2,
+                  "Volume of the menu's clicks."),
+    }});
+    return t;
+}
+
+}  // namespace evr::fork::menu
