@@ -170,11 +170,9 @@ public:
         try {
             if (disabled_ || !started_) return;
             const Row* mode = menu_.find("hud_mode");
-            const Row* size = menu_.find("hud_size");
-            const Row* x = menu_.find("hud_x");
-            const Row* y = menu_.find("hud_y");
             const Row* d = menu_.find("hud_distance");
-            if (!mode || !size || !x || !y || !d) return;
+            if (!mode || !d) return;
+            const HudElem whole = hudElems_[0];
             const bool valid = (head.locationFlags & (XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) ==
                                (XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT);
             if (!valid) return;
@@ -186,27 +184,83 @@ public:
             const XrPosef origin = mode->choice == 1 ? head.pose : hudOrigin_;
             p.localSpace = true;
             p.distance = float(d->number);
-            p.width = mode->choice == 2 ? 0.001f : float(2.0 * size->number);
+            p.width = mode->choice == 2 ? 0.001f : float(2.0 * whole.size);
             // offsets along the origin's right and up
             const auto& q = origin.orientation;
             const float rx = 1 - 2 * (q.y * q.y + q.z * q.z), ry = 2 * (q.x * q.y + q.w * q.z), rz = 2 * (q.x * q.z - q.w * q.y);
             const float ux = 2 * (q.x * q.y - q.w * q.z), uy = 1 - 2 * (q.x * q.x + q.z * q.z), uz = 2 * (q.y * q.z + q.w * q.x);
-            const float ox = float(x->number), oy = float(y->number);
+            const float ox = float(whole.x), oy = float(whole.y);
             p.origin.position = {origin.position.x + rx * ox + ux * oy, origin.position.y + ry * ox + uy * oy, origin.position.z + rz * ox + uz * oy};
             p.origin.orientation = {q.x, q.y, q.z, q.w};
-            const int key = mode->choice * 1000003 + int(size->number * 100) * 1009 + int(x->number * 100) * 101 + int(y->number * 100) * 11 + int(d->number * 10);
+            if (mode->choice != 2) splitHud(p, rx, ry, rz, ux, uy, uz);
+            int key = mode->choice * 1000003 + int(whole.size * 100) * 1009 + int(whole.x * 100) * 101 + int(whole.y * 100) * 11 + int(d->number * 10);
+            for (size_t i = 1; i < hudElems_.size(); ++i)
+                key = key * 31 + int(hudElems_[i].size * 100) * 7 + int(hudElems_[i].x * 100) * 3 + int(hudElems_[i].y * 100);
             if (key != hudLogged_) {
                 hudLogged_ = key;
                 char line[200];
-                snprintf(line, sizeof line, "HUD quad placed: %s, width %.2f m, distance %.1f m, centre %.2f %.2f %.2f",
+                snprintf(line, sizeof line, "HUD quad placed: %s, width %.2f m, distance %.1f m, centre %.2f %.2f %.2f, %u part(s)",
                          mode->choice == 0 ? "Fixed" : mode->choice == 1 ? "Follows head" : "Hidden", p.width, p.distance,
-                         p.origin.position.x, p.origin.position.y, p.origin.position.z);
+                         p.origin.position.x, p.origin.position.y, p.origin.position.z, p.partCount);
                 say(line);
             }
         } catch (...) {
         }
     }
     void recenterHud() { hudRecenter_ = true; }
+
+    // Item 5, per element (2026-11-11): momotori's HUD picture holds the game's HUD in fixed places (include/evr/hud_fade.hpp,
+    // measured on 1920 x 1080): health, mana and buffs 0..560 x 0..210, compass 660..1260 x 0..84, quest and pinned recipes
+    // 1300..1920 x 0..280, action bar with the held item's hints 420..1500 x 880..1080. When an element has its own size or
+    // place, the plate is cut into those four (each moved and sized on its own) and the pieces between them (where they
+    // were): bands at the elements' top and bottom edges, the gaps in each band. 11 quads at most (momotori's limit is 12).
+    struct HudElem { double size = 1, x = 0, y = 0; };
+    void splitHud(evr::UiQuadPlacement& p, float rx, float ry, float rz, float ux, float uy, float uz) {
+        bool own = false;
+        for (size_t i = 1; i < hudElems_.size(); ++i)
+            if (hudElems_[i].size != 1 || hudElems_[i].x != 0 || hudElems_[i].y != 0) own = true;
+        if (!own || p.partCount) return;
+        const float W = float(uiWidth_), H = float(uiHeight_), sx = W / 1920.f, sy = H / 1080.f;
+        struct R { int32_t x0, y0, x1, y1; };
+        const R elems[4] = {{0, 0, 560, 210}, {660, 0, 1260, 84}, {1300, 0, 1920, 280}, {420, 880, 1500, 1080}};
+        R scaled[4];
+        for (int i = 0; i < 4; ++i)
+            scaled[i] = {int32_t(elems[i].x0 * sx), int32_t(elems[i].y0 * sy), int32_t(elems[i].x1 * sx), int32_t(elems[i].y1 * sy)};
+        const float plateW = p.width, plateH = p.width * H / W;
+        const auto& q = p.origin.orientation;
+        // the origin's backward axis (OpenXR: forward is -z)
+        const float bx = 2 * (q.x * q.z + q.w * q.y), by = 2 * (q.y * q.z - q.w * q.x), bz = 1 - 2 * (q.x * q.x + q.y * q.y);
+        // a part of the picture at its place on the plate, moved by (ex, ey) metres and scaled by s around its centre
+        auto add = [&](const R& r, double s, double ex, double ey) {
+            if (r.x1 <= r.x0 || r.y1 <= r.y0 || p.partCount >= p.parts.size()) return;
+            const float lx = ((r.x0 + r.x1) * .5f / W - .5f) * plateW + float(ex);
+            const float ly = (.5f - (r.y0 + r.y1) * .5f / H) * plateH + float(ey);
+            const float lz = p.distance;   // along the backward axis negated: in front
+            auto& part = p.parts[p.partCount++];
+            part.x = r.x0; part.y = r.y0; part.pixelsX = r.x1 - r.x0; part.pixelsY = r.y1 - r.y0;
+            part.localSpace = true;
+            part.pose.orientation = q;
+            part.pose.position = {p.origin.position.x + rx * lx + ux * ly - bx * lz, p.origin.position.y + ry * lx + uy * ly - by * lz,
+                                  p.origin.position.z + rz * lx + uz * ly - bz * lz};
+            part.width = float((r.x1 - r.x0) / W * plateW * s);
+            part.height = float((r.y1 - r.y0) / H * plateH * s);
+        };
+        for (int i = 0; i < 4; ++i) add(scaled[i], hudElems_[size_t(i) + 1].size, hudElems_[size_t(i) + 1].x, hudElems_[size_t(i) + 1].y);
+        // the rest, in bands between the elements' top and bottom edges
+        std::vector<int32_t> ys{0, int32_t(H)};
+        for (const auto& r : scaled) { ys.push_back(r.y0); ys.push_back(r.y1); }
+        std::sort(ys.begin(), ys.end());
+        ys.erase(std::unique(ys.begin(), ys.end()), ys.end());
+        for (size_t k = 0; k + 1 < ys.size(); ++k) {
+            const int32_t y0 = ys[k], y1 = ys[k + 1];
+            std::vector<std::pair<int32_t, int32_t>> covered;
+            for (const auto& r : scaled) if (r.y0 < y1 && y0 < r.y1) covered.push_back({r.x0, r.x1});
+            std::sort(covered.begin(), covered.end());
+            int32_t xAt = 0;
+            for (const auto& c : covered) { add({xAt, y0, c.first, y1}, 1, 0, 0); xAt = std::max(xAt, c.second); }
+            add({xAt, y0, int32_t(W), y1}, 1, 0, 0);
+        }
+    }
 
     void note(const char* text) { say(text); }
 
@@ -217,6 +271,7 @@ public:
     template <class Client>
     void noteUi(Client& xr, uint32_t uiIndex, const evr::UiQuadPlacement& placement) noexcept {
         try {
+            if (xr.uiSwapchain().width && xr.uiSwapchain().height) { uiWidth_ = xr.uiSwapchain().width; uiHeight_ = xr.uiSwapchain().height; }
             if (steadyHudFailed_ || !picture::steady()) { steadyHud_.notReady(); return; }
             const auto& target = xr.uiSwapchain();
             if (uiIndex >= target.images.size()) { steadyHud_.notReady(); return; }
@@ -404,7 +459,30 @@ private:
         for (auto& t : menu_.tabs)
             for (auto& r : t.rows)
                 if (!r.section.empty()) loadText(r, evr::settings::get(ini, r.section, r.key));
+        loadHudElems(ini);
         applyLive();
+    }
+    static const char* hudSuffix(size_t i) { static const char* s[] = {"", "Vitals", "Compass", "Quest", "Bar"}; return s[i < 5 ? i : 0]; }
+    void loadHudElems(const std::string& ini) {
+        for (size_t i = 0; i < hudElems_.size(); ++i) {
+            auto num = [&](const char* what, double def) {
+                const auto v = evr::settings::get(ini, "Fork", std::string("Hud") + hudSuffix(i) + what);
+                try { return v.empty() ? def : std::stod(v); } catch (...) { return def; }
+            };
+            hudElems_[i] = {num("Size", 1.0), num("X", 0.0), num("Y", 0.0)};
+        }
+    }
+    // the Size / Horizontal / Vertical rows edit the element chosen in "Adjust": their keys and values follow it
+    void pointHudRows() {
+        const Row* e = menu_.find("hud_element");
+        const size_t i = e ? size_t(e->choice) : 0;
+        const char* what[3] = {"Size", "X", "Y"};
+        const char* ids[3] = {"hud_size", "hud_x", "hud_y"};
+        for (int k = 0; k < 3; ++k)
+            if (Row* r = menu_.find(ids[k])) {
+                r->key = std::string("Hud") + hudSuffix(i) + what[k];
+                r->number = k == 0 ? hudElems_[i].size : k == 1 ? hudElems_[i].x : hudElems_[i].y;
+            }
     }
     void save(const Row& r) {
         if (iniPath_.empty() || r.section.empty()) return;
@@ -544,6 +622,12 @@ private:
             break;
         case Event::Changed:
             if (Row* r = menu_.find(o.rowId)) {
+                if (r->id == "hud_element") pointHudRows();
+                if (r->id == "hud_size" || r->id == "hud_x" || r->id == "hud_y") {
+                    const Row* e = menu_.find("hud_element");
+                    auto& h = hudElems_[e ? size_t(e->choice) : 0];
+                    (r->id == "hud_size" ? h.size : r->id == "hud_x" ? h.x : h.y) = r->number;
+                }
                 save(*r);
                 applyLive();
                 if (o.rowId.rfind("menu_", 0) == 0) place(xr);
@@ -744,6 +828,8 @@ private:
     std::atomic<bool> hudRecenter_{false};
     HMODULE hooks_ = nullptr;
     int hudLogged_ = -1;
+    std::array<HudElem, 5> hudElems_{};
+    uint32_t uiWidth_ = 1920, uiHeight_ = 1080;
     std::string pictureLogged_;
     std::vector<uint8_t> steadyPixels_;
     uint64_t steadySerial_ = 0, steadyUploaded_ = 0, steadyFrames_ = 0;

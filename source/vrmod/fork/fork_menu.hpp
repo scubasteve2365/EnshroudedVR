@@ -345,6 +345,9 @@ inline std::vector<Tab> enshroudedTabs() {
     t.push_back({"HUD", {
         choiceRow("hud_mode", "HUD", "Fork", "HudMode", {"Fixed", "Follows head", "Hidden"}, {"Fixed", "Head", "Hidden"}, 0,
                   "Fixed: the HUD stays in place in the room. Follows head: it moves with your view. Hidden: no HUD."),
+        choiceRow("hud_element", "Adjust", "", "", {"Whole HUD", "Health and buffs", "Compass", "Quest", "Action bar"}, {"0", "1", "2", "3", "4"}, 0,
+                  "Which part the three rows below move and size: the whole HUD, or one element on its own (its place is "
+                  "added to the whole HUD's). Each element keeps its own values."),
         numberRow("hud_size", "Size", "Fork", "HudSize", 0.5, 2.0, 0.05, 0.25, 1.0, 100, "%", 0, "Size of the HUD."),
         numberRow("hud_x", "Horizontal", "Fork", "HudX", -1.0, 1.0, 0.02, 0.2, 0.0, 1, " m", 2, "Left and right position of the HUD."),
         numberRow("hud_y", "Vertical", "Fork", "HudY", -1.0, 1.0, 0.02, 0.2, 0.0, 1, " m", 2, "Up and down position of the HUD."),
