@@ -368,3 +368,17 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   quads are left out of the frame (log `Panel: momotori's UI quads left out while the mod menu is open`); shots: HUD before,
   menu alone while open, HUD back after closing.
 
+## Alternate eye, step 1 measurements (2026-11-11, RigB clock 00:03)
+
+- Run: `[Picture] AlternateEyes=1`, `EyeWarp=2`, `[Environment] EVR_EYE_WARP_CHECK=30`, `EVR_EYE_WARP_CHECK_CAPTURE=6`, start
+  vault, standing then turning (`fork/alt_measure.py`; `C:/VRLab/evidence/EnshroudedVR/2026-11-11/alt_warp2`).
+- momotori's check runs only on frames that draw both eyes, i.e. the first ~150 frames before alternation starts (5 checks,
+  standing). It makes eye 1 from eye 0 of the same frame (his mode 2's core) and compares it with the drawn eye 1:
+  `mean_abs_diff` 0.66 to 0.73, holes 0.71 %. From the captured pictures (`metrics.txt`, Rift Apart's metrics): pixels off by
+  more than 24 levels 0.09 %, brightest 2 % mean abs error 3.1 to 3.5, all pixels 0.65 to 0.73. Rift Apart for comparison:
+  from-other method 1.03 % standing, its final method 0.43 % and bright 0.8.
+- Speed: alternate eye 50.2 to 51.9 XR frames/s at 144 Hz on the null driver against about 31.7 for native at 100 %
+  (earlier runs), game speed 0.997 to 1.000; the warp's GPU time 1.67 to 1.80 ms, max 2.95 ms (eye_warp lines).
+- Not measurable with his check: mode 1 (own last picture warped) and the real alternation over time (flicker), since the
+  check needs both eyes drawn in the same frame. Mode 3 work adds an own-history check.
+
