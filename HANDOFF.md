@@ -164,20 +164,21 @@ Cost: S = under one RigB block, M = about one block, L = several blocks.
 
 | # | Item | Status | Evidence or reason | Cost |
 |---|---|---|---|---|
-| 1 | Recenter button (and runtime recenter) | To do | momotori has LT reset in TPS only, no menu row | S |
-| 2 | Explanation area | To do | Part of the new in-headset menu | S |
-| 3 | Resolution, 100% = OpenXR size, now and next launch shown | Default done, menu row to do | Default 100% live 2026-11-09: loader `RenderScale=1.0`, eye images 4200x3652 (`native_view_resolution_initialized`). The menu row and its readout come with the menu | S |
-| 4 | HUD mode Fixed / Follows head / Hidden | To do | His HUD quads already support room space and head space | S |
-| 5 | HUD placement, per element | To do | His HUD already splits into up to 12 part quads | M |
-| 6 | Mod menu placement, separate | To do | New menu, own quad | S |
-| 7 | Tabs | To do | New menu | S |
-| 8 | Navigation sound, volume to Off | To do | No audio output in the mod yet: new generated tones | M |
-| 9 | World scale | To do | Third person; none in 0.9.22 | M |
-| 10 | Load VR baseline settings button | To do | Reuse momotori's `local_settings.json` writer (`include/evr/recommended_graphics.hpp`) | M |
-| 11 | Load best VR performance button | To do | Same mechanism | S |
-| C1 | Xbox pad standard | Done for gameplay, menu to do | Used in the 2026-11-07 TPS runs; menu input comes with the menu | S |
+| 1 | Recenter button (and runtime recenter) | Done | 2026-11-10 menu3: General row Recenter, log `recenter requested` (view, HUD and menu). `evidence\EnshroudedVR\2026-11-10\menu1`, `menu3`, `worldscale2` | S |
+| 2 | Explanation area | Done | Every row has its text in the box under the list (menu3 shots `1_playstation_names.png`, `2_confirm_prompt.png`) | S |
+| 3 | Resolution, 100% = OpenXR size, now and next launch shown | Done | Default 100% live 2026-11-09: loader `RenderScale=1.0`, eye images 4200x3652 (`native_view_resolution_initialized`). Menu row (Performance tab) saves `[Picture] RenderScale` marked next start: menu2 log `set resolution = 1.1 (next start)` | S |
+| 4 | HUD mode Fixed / Follows head / Hidden | Built, look not verified | 2026-11-10 worldscale2: each mode logs `HUD quad placed: Fixed / Follows head / Hidden`. The start vault shows no HUD in the Headset Window, so how it looks is not verified here | S |
+| 5 | HUD placement, per element | Partly: whole HUD | Size, Horizontal, Vertical, Distance rows move the whole HUD quad (logged). Per element: to do | M |
+| 6 | Mod menu placement, separate | Done | Own quad, room fixed, Size / Horizontal / Vertical / Distance rows on the Mod Menu tab (menu1) | S |
+| 7 | Tabs | Done | General, Performance, HUD, Mod Menu; LB/RB, Page Up/Down, Q/E (menu1, menu3, worldscale2) | S |
+| 8 | Navigation sound, volume to Off | Built, not heard | Generated tones, Off / Low / Medium / High. RigB has no ears: not verified that they sound right | M |
+| 9 | World scale | Done | 2026-11-10 worldscale2, one capture, view held still: 100% near +17.8 px, 50% near +40.0 px (x2.25), back toward 100% as the menu steps up; vertical 0.01 px all through. Comfort at other scales: Steve | M |
+| 10 | Load VR baseline settings button | Done | Confirm on second press; menu3 log `vr_baseline: Already set. Nothing to change.` | M |
+| 11 | Load best VR performance button | Done | Confirm on second press; menu3 log `game settings written: preset High->Custom shadows High->Low ...`, applies at the next start | S |
+| 12 | Decoupled pitch (momotori's PitchLock, default On) | Built, effect not measured | General row, saves `[Pad] PitchLock`; the hooks get it at start and on change (log `hooks library found, saved values handed over`, worldscale2). The view staying level with it On: not measured yet | S |
+| C1 | Xbox pad standard | Done | Gameplay since 2026-11-07; menu by pad in menu1 and menu3 | S |
 | C2 | DualSense mapped, Controller row | To do | Not verified that the game takes a DualSense; Steve is told if not | M |
-| C3 | Hold both sticks 0.5 s on both pads | To do | Comes with the menu | S |
+| C3 | Hold both sticks 0.5 s on both pads | Done (Xbox) | menu1 and menu3 `menu opened by pad`; DualSense: with C2 | S |
 | R1 | Native stereo | Done | 2026-11-09 on the 144 Hz virtual display at 100%: 955/955 frames both eyes, vertical 0.00 px (max 0.15), near +34 px, far +4 to +7 px. `evidence\EnshroudedVR\2026-11-09\stereo_check.txt` | S |
 | R2 | Picture layer by runtime | To do | HUD, menus and title plate are quads today (plan item 3) | M |
 | R3 | Eye-mismatch effects found and off | In progress, needs another scene | 2026-11-09, six settings one by one in the start vault: eye mismatch 0.97 to 1.03 grey levels (noise floor run 0.99), bloom at its lowest 1.17. Nothing proven to differ, so nothing turned off. The dark vault can't show reflections, water, fog or contact shadows: most settings barely changed the picture there (change 1.13 to 1.44, noise floor 1.11; bloom 3.24). Needs an outdoor spot with water. Motion blur, film grain and chromatic aberration are not in this game (no setting, no name in the exe) | M |

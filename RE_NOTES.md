@@ -208,3 +208,33 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   items" pop-up shows once (B closes it). Start menu shows momotori's "controller VR" box (RT, D-pad, LT, R3, L3).
 
 - 2026-11-07, build 26430625: RigB install matches momotori's build profile by exe sha256. Verified by hash, not launched.
+
+## Mod menu (fork), build 26430625, 2026-11-10
+
+- **The hooks DLL runs from a numbered copy.** `loader/loader.cpp` ~180 copies `EnshroudedVR\bin\evr_hooks.dll` to
+  `EnshroudedVR\run\evr_hooks_<n>.dll` and loads that, so `GetModuleHandleW(L"evr_hooks.dll")` finds nothing. The menu
+  (in `evr_diagnostic.dll`) now walks the loaded modules (`K32EnumProcessModules`) and takes the newest one that
+  exports `evrForkRequestRecenter`; it checks every 2 s and hands over the saved values when a new copy appears
+  (`mod_menu.log`: `hooks library found` at the main menu and again when the world loads). Verified live (menu3:
+  `recenter requested`; before the fix: `recenter menu only`).
+- **World scale.** momotori's `game::stereoCameras` places each eye at
+  `cameraPosition(rootCamera, rotate(orientation, eyeOffsetMetres), anchor.worldUnitsPerMeter)`; the fork sets
+  `worldUnitsPerMeter = 1 / scale`. It must be set after `anchor=sceneryAnchor(anchor);` in
+  `hooks/view_resource_probe.cpp`: in pad third person (`rootCamera::mode==2`) `rootCamera::renderAnchor(...)` replaces
+  the whole anchor, and a value set before that has no effect (verified: worldscale run, near parallax +20.0 px all
+  through a 30 s capture that went to 50%). After the move (worldscale2, one capture, view still, keyboard only):
+  100% near +17.8 px, 50% near +40.0 px, middle +0.1 to +5.0 px, vertical 0.01 px, then stepping back down as the
+  menu returns to 100%. momotori's extras that need scale 1 (`alternateEyes::worldMotion`, the stale-eye pose, the
+  motion-controller visuals) switch themselves off at other scales; the shared culling camera is built from the
+  unscaled head and views, so at small scales the outer edge of each eye could cull early: not seen, not measured.
+- **Comparing separate bug-report captures is not valid.** The pad presses that start a capture move the character, so
+  three captures at 100 / 50 / 100% gave near parallax 8.8 / 16.0 / 16.7 px with nothing to do with scale (menu3).
+  Change the setting inside one capture, by keyboard (`fork/world_scale_test.py`).
+- **HUD tab.** `layer/native_xr.hpp` builds `UiQuadPlacement` and calls `xr.markUiRendered(frame, placement)`; when the HUD
+  has no split parts the fork sets mode (Fixed: level pose from the last recenter; Follows head: head pose each frame;
+  Hidden: 1 mm wide), width 2 m x size, distance, and offsets along the pose's right and up. Logged per change
+  (worldscale2: `HUD quad placed: Fixed / Follows head / Hidden`). The start vault shows no HUD in RigB's Headset
+  Window, so the look is not verified. On the null driver the head pose is the origin (centre 0, 0, 0).
+- **Load buttons** use momotori's `recommend::applyGame` plus `autostart::applyVr` plus the fork's frame limit off on
+  `local_settings.json`; changes apply at the next game start (menu3 log lists each changed key).
+- Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-10\menu1`, `menu2`, `menu3`, `worldscale`, `worldscale2`.
