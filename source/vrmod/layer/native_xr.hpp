@@ -712,6 +712,7 @@ int createLiveNativeXr(VkInstance instance,VkPhysicalDevice physical,VkDevice de
              const auto c=std::getenv("EVR_EYE_WARP_CHECK");const auto every=c?std::strtoul(c,nullptr,10):0;state->warpCheck=state->warpWanted&&every>=1;state->warpCheckEvery=every>=1?every:120;}   // EVR_EYE_WARP_CHECK=n: every n-th frame that draws both eyes
             if(state->warpWanted)try{
                 makeEyeWarp(*state);
+                if(::evr::fork::alt::mode3()||::evr::fork::alt::sameMomentEvery())eyeMotion::keepObjectMotion=true;   // fork (scubasteve2365): mode 3 needs the things' own motion kept
                 // Every eye copied keeps its colour and the game's depth of that frame for the warp: the game's picture (keepEye),
                 // or - a game frame of the refresh thread's time - the picture with what was drawn over it (keepDrawn).
                 auto keepPicture=[st=state.get()](VkCommandBuffer cmd,size_t eye,const TransferImage& src){
@@ -1550,7 +1551,7 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
                 // from the pose it was drawn at, as before 2026-10-23.
                 static const bool follow=[]{const auto f=std::getenv("EVR_EYE_WARP_FOLLOW");return !(f&&!std::strcmp(f,"0"));}();
                 const XrPosef* keptAt=follow?xr.staleEyePose(eye):nullptr;
-                const auto bytes=::evr::fork::alt::mode3()?state.warp->drawMode3(eye,runtime,snapshot.views[eye],capture,!async,keptAt,::evr::fork::alt::motionFor(eye,snapshot.predictedDisplayTime)):state.warp->draw(eye,runtime,snapshot.views[eye],frame,state.warpFromOther,capture,!async,keptAt);   // fork (scubasteve2365): mode 3
+                const auto bytes=::evr::fork::alt::mode3()?state.warp->drawMode3(eye,runtime,snapshot.views[eye],capture,!async,keptAt,::evr::fork::alt::motionForFrames(frame,state.warp->keptFrame(eye))):state.warp->draw(eye,runtime,snapshot.views[eye],frame,state.warpFromOther,capture,!async,keptAt);   // fork (scubasteve2365): mode 3
                 if(keptAt)++state.warpFollowed;
                 xr.markEyeWarped(eye,frame);
                 const auto n=++state.warpFrames;
@@ -1565,7 +1566,7 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
         // The self-check of the third stage: on a frame that drew both eyes, every 120th, eye 1 made from eye 0 against eye 1 as drawn.
         if(state.warp&&!state.warpFailed&&::evr::fork::alt::sameMomentEvery())try{   // fork (scubasteve2365): same-moment check of modes 1, 2, 3, FORK_NOTES.md
             TransferImage real;real.image=xr.targets[1].images[snapshot.imageIndices[1]].image;real.width=xr.targets[1].width;real.height=xr.targets[1].height;real.format=xr.format;real.layout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-            const auto f=::evr::fork::alt::sameMomentCheck(state.warp.get(),real,snapshot,frame,eyes,output);if(!f.empty())state.log->event("fork_mode_check",f);
+            const auto& wm=state.pendingMotion;const auto f=::evr::fork::alt::sameMomentCheck(state.warp.get(),real,snapshot,frame,eyes,output,wm.valid&&wm.frame==frame?&wm.perFrame:nullptr);if(!f.empty())state.log->event("fork_mode_check",f);
         }catch(const std::exception& e){state.log->event("fork_mode_check_failed","\"reason\":"+jsonString(e.what()));}
         if(state.warpCheck&&eyes==3&&state.warp&&!state.warpFailed&&++state.warpCheckFrames%state.warpCheckEvery==0&&state.warp->keptThisFrame(0,frame)&&state.warp->keptThisFrame(1,frame)){
             try{// EVR_EYE_WARP_CHECK_CAPTURE=N: the first N checks from EVR_EYE_WARP_CAPTURE_FROM also write the made and the drawn picture and their difference (x4, holes blue) as native-xr/check-<frame>-{made,drawn,diff}.ppm.

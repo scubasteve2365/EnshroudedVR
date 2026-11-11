@@ -1,3 +1,4 @@
+#include "../fork/fork_alt_env.hpp"   // fork (scubasteve2365): mode 3 switches, FORK_NOTES.md
 #include "../fork/fork_auto_recenter.hpp"   // fork (scubasteve2365): R5, FORK_NOTES.md
 #include "../fork/fork_game_speed.hpp"   // fork (scubasteve2365): game speed log, FORK_NOTES.md
 #include <functional>
@@ -1533,7 +1534,7 @@ void submitLiveFrame(PairResources& pair){
             }
         }
         // The right eye's DLSS feature handle (dlssEval::resetRightEvery, diagnostic).
-        if(dlssEval::resetRightEvery>0)try{const auto ctx=read<uintptr_t>(pair.created[1]+layout::viewUpscaler+0x10);dlssEval::rightFeature=ctx?read<uintptr_t>(ctx+0xe8):0;}catch(...){dlssEval::rightFeature=0;}
+        if(dlssEval::resetRightEvery>0||::evr::fork::alt::nativeObjectMotion())try{const auto ctx=read<uintptr_t>(pair.created[1]+layout::viewUpscaler+0x10);dlssEval::rightFeature=ctx?read<uintptr_t>(ctx+0xe8):0;}catch(...){dlssEval::rightFeature=0;}
         if(pair.pairedFrames==10||pair.pairedFrames==300){
             // Read-only upscaler ownership snapshot (2026-10-05 DLSS investigation): View+9b0 kind
             // (1 FSR3, 2 DLSS, 3 XeSS), +9b8 FSR object, +9c0 DLSS context, +9c8 XeSS context.

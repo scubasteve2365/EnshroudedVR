@@ -58,14 +58,14 @@ inline bool invert(Matrix m,Matrix& out){
     out=r;return true;
 }
 // Returns the evaluation's own motion vector resource pointer when it was swapped for the layer's (0: left as it was).
-inline uintptr_t fixMotion(void* command,uintptr_t p){
+inline uintptr_t fixMotion(void* command,uintptr_t p,int forkEye=-1){   // fork (scubasteve2365): forkEye >= 0, native frames for mode 3's check, FORK_NOTES.md
     const auto out=read<uintptr_t>(p+8),motion=read<uintptr_t>(p+0x20),depth=read<uintptr_t>(p+0x18);
     if(!out||!motion||!depth)return 0;
-    const uint32_t eye=liveFrame.eyeMask==1?0u:1u;
+    const uint32_t eye=forkEye>=0?uint32_t(forkEye):liveFrame.eyeMask==1?0u:1u;
     if(read<uint32_t>(out+0x28)!=eyeWidth(eye)||read<uint32_t>(out+0x2c)!=eyeHeight(eye))return 0;
     const auto& before=alternateEyes::drawn[eye];const auto& now=alternateEyes::current.eyes[eye];
     if(!before.valid||before.session!=liveFrame.sessionGeneration||alternateEyes::currentFrame!=liveFrame.frame||!before.frame||liveFrame.frame<=before.frame)return 0;
-    const uint64_t frames=liveFrame.frame-before.frame;if(frames<2||frames>4)return 0;
+    const uint64_t frames=liveFrame.frame-before.frame;if(frames<(forkEye>=0?1u:2u)||frames>4)return 0;
     const auto projection=rowsOf(game::projection(now.fov,alternateEyes::nearZ,alternateEyes::farZ));
     const Matrix nowClip=multiply(rowsOf(game::cameraRelativeView(now.position,now.orientation,now.position)),projection);
     const Matrix beforeClip=multiply(rowsOf(game::cameraRelativeView(before.position,before.orientation,now.position)),projection);
@@ -82,6 +82,7 @@ inline uintptr_t fixMotion(void* command,uintptr_t p){
     const int result=fix(reinterpret_cast<VkCommandBuffer>(command),eye,read<VkImageView>(motion),read<VkImageView>(depth),read<uint32_t>(motion+0x28),read<uint32_t>(motion+0x2c),
         r.data(),float(frames),ySign,layoutIn,&image,&view);
     if(result||!image||!view){++motionFailures;return 0;}
+    if(forkEye>=0){static uint64_t forkRuns=0;if(++forkRuns<=3)logFile->event("fork_native_motion","\"count\":"+std::to_string(forkRuns)+",\"frame\":"+std::to_string(liveFrame.frame));return 0;}   // fork: the motion kept, DLSS keeps the game's own
     std::memcpy(motionResource.data(),reinterpret_cast<const void*>(motion),motionResource.size());
     std::memcpy(motionResource.data(),&view,sizeof view);std::memcpy(motionResource.data()+8,&image,sizeof image);
     const uint32_t format=VK_FORMAT_R16G16_SFLOAT;std::memcpy(motionResource.data()+0x24,&format,sizeof format);
@@ -166,6 +167,7 @@ __declspec(noinline) int __fastcall evaluate(void* command,void* handle,void* pa
     // evaluation reads the layer's corrected copy.
     uintptr_t savedMotion=0;
     if(motionFix&&from==caller&&(liveFrame.eyeMask==1||liveFrame.eyeMask==2))try{savedMotion=fixMotion(command,reinterpret_cast<uintptr_t>(eval));}catch(...){savedMotion=0;++motionFailures;}
+    if(motionFix&&from==caller&&liveFrame.eyeMask==3&&::evr::fork::alt::nativeObjectMotion()&&handle&&reinterpret_cast<uintptr_t>(handle)==rightFeature.load())try{fixMotion(command,reinterpret_cast<uintptr_t>(eval),1);}catch(...){++motionFailures;}   // fork (scubasteve2365): mode 3's check
     int32_t savedReset=0;bool resetSet=false;
     if(resetRightEvery>0&&from==caller&&handle&&reinterpret_cast<uintptr_t>(handle)==rightFeature.load()&&liveFrame.eyeMask==3)try{
         const auto now=GetTickCount64();

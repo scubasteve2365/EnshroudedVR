@@ -11,6 +11,8 @@
 //   each compared with the real right eye of the same frame. Logged as fork_mode_check; EVR_FORK_SAME_MOMENT_CAPTURE=M
 //   writes the first M checks' pictures (native-xr/same-<frame>-mode<m>.ppm and same-<frame>-real.ppm).
 #include <evr/eye_warp.hpp>
+#include "fork_alt_env.hpp"
+#include <algorithm>
 
 #include <array>
 #include <atomic>
@@ -21,15 +23,7 @@
 
 namespace evr::fork::alt {
 
-inline unsigned envNumber(const char* name, unsigned def) {
-    const char* v = std::getenv(name);
-    return v ? unsigned(std::strtoul(v, nullptr, 10)) : def;
-}
-inline bool mode3() {
-    static const bool on = [] { const char* w = std::getenv("EVR_EYE_WARP"); return w && !std::strcmp(w, "3"); }();
-    return on;
-}
-inline unsigned sameMomentEvery() { static const unsigned n = envNumber("EVR_FORK_SAME_MOMENT", 0); return n; }
+
 inline float motionGain() {
     static const float g = [] { const char* v = std::getenv("EVR_FORK_MODE3_MOTION_GAIN"); const float f = v ? std::strtof(v, nullptr) : 1.f;
                                 return f >= 0.f && f <= 4.f ? f : 1.f; }();
@@ -46,6 +40,7 @@ inline bool skipKeep(uint32_t eye, uint64_t frame, int64_t time) {
     return false;
 }
 // Game ticks to carry the eye's own picture's things on by, for a frame displayed at `now`.
+inline float motionForFrames(uint64_t now, uint64_t kept) { return now > kept ? float(now - kept) * motionGain() : 0.f; }
 inline float motionFor(uint32_t eye, int64_t now) {
     if (eye >= 2 || !keptTime[eye] || now <= keptTime[eye]) return 0.f;
     const float ticks = float(double(now - keptTime[eye]) / 16666667.0);
@@ -55,7 +50,7 @@ inline float motionFor(uint32_t eye, int64_t now) {
 // After the frame's eyes were copied and kept: the check, if this is its frame. Returns the log fields, empty if none.
 template <class Snapshot>
 std::string sameMomentCheck(EyeWarp* warp, const TransferImage& realRight, const Snapshot& snapshot, uint64_t frame, uint32_t eyes,
-                            const std::string& output) {
+                            const std::string& output, const XrPosef* worldMotion) {
     const unsigned n = sameMomentEvery();
     if (!n || !warp || eyes != 3 || frame % n != 0) return {};
     if (!warp->keptThisFrame(0, frame) || warp->keptFrame(1) + 1 != frame) return {};
@@ -64,13 +59,18 @@ std::string sameMomentCheck(EyeWarp* warp, const TransferImage& realRight, const
     std::ostringstream o;
     o.precision(5);
     o << "\"frame\":" << frame << ",\"own_age_ticks\":" << motionFor(1, snapshot.predictedDisplayTime) / motionGain();
-    for (int mode = 1; mode <= 3; ++mode) {
+    // the own picture's place now: this frame's world motion applied to the pose it was drawn with (momotori's carried())
+    XrPosef keptAt = warp->keptView(1).pose;
+    if (worldMotion) keptAt = compose(*worldMotion, keptAt);
+    const float frames = float(frame - warp->keptFrame(1));
+    o << ",\"frames\":" << frames << ",\"world_moved\":" << (worldMotion ? "true" : "false");
+    for (int mode = 1; mode <= 4; ++mode) {
         std::vector<uint8_t> made, real;
-        const float motion = mode == 3 ? motionFor(1, snapshot.predictedDisplayTime) : 0.f;
-        const auto c = warp->checkMode(mode, 1, realRight, snapshot.views[1], motion, mode == 1, capture ? &made : nullptr, capture && mode == 1 ? &real : nullptr);
+        const float motion = mode >= 3 ? frames * motionGain() : 0.f;   // mode 4: mode 3 with the nearer-wins pass
+        const auto c = warp->checkMode(mode, 1, realRight, snapshot.views[1], motion, mode == 1, &keptAt, capture ? &made : nullptr, capture && mode == 1 ? &real : nullptr);
         o << ",\"mode" << mode << "\":{\"mean\":" << c.mean << ",\"off24\":" << c.offShare << ",\"bright\":" << c.bright << ",\"holes\":" << c.holes << '}';
         if (capture) {
-            warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-mode" + std::to_string(mode) + ".ppm", made);
+            if (mode <= 3) warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-mode" + std::to_string(mode) + ".ppm", made);
             if (mode == 1) warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-real.ppm", real);
         }
     }

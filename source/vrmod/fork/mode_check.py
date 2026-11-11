@@ -68,12 +68,12 @@ def main():
         if ok:
             # the log's us clock against the wall clock: the last check is close to the end
             for key in ("mean", "off24", "bright", "holes"):
-                vals = {m: statistics.median(r_[f"mode{m}"][key] for r_ in ok) for m in (1, 2, 3)}
-                print(f"  {key:6s} median  mode1 {vals[1]:.4g}  mode2 {vals[2]:.4g}  mode3 {vals[3]:.4g}", flush=True)
+                vals = {m: statistics.median(r_[f"mode{m}"][key] for r_ in ok) for m in (1, 2, 3, 4)}
+                print(f"  {key:6s} median  mode1 {vals[1]:.4g}  mode2 {vals[2]:.4g}  mode3 {vals[3]:.4g}  mode4 {vals[4]:.4g}", flush=True)
             print("  own picture age (ticks) median", statistics.median(r_["own_age_ticks"] for r_ in ok), flush=True)
             worst = sorted(ok, key=lambda r_: -r_["mode2"]["bright"])[:3]
             for r_ in worst:
-                print("  worst bright frame", r_["frame"], {m: round(r_[f"mode{m}"]["bright"], 2) for m in (1, 2, 3)}, flush=True)
+                print("  worst bright frame", r_["frame"], {m: round(r_[f"mode{m}"]["bright"], 2) for m in (1, 2, 3, 4)}, flush=True)
     finally:
         print(lab("stop"), flush=True)
         open(INI, "w", encoding="utf-8").write(original)
