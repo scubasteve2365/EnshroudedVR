@@ -293,3 +293,10 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - The game's HUD shows in the headset view in Fixed mode (quest tracker, vitals, compass, action bar) and fades when idle;
   it comes back on events (closing the inventory, a new quest).
 - Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-10\r3_outdoors`.
+- 2026-11-10 23:00 launch: **the game starts the player in the pod room at every load**, with quest progress kept (tracker
+  "Reach the Plains", the vault door open, the Flame altar lit). So the outdoor spot cannot be saved by quitting; each
+  outdoor test needs a walk-out in the same launch. A second walk-out by screenshots got lost twice around the altar
+  room (about 20 moves); timed camera turns do not repeat because the turn speed ramps up. Stopped, asked Steve.
+  The route that worked once: pod room, turn to the door with the blue seal, through it, the altar, the doorway straight
+  behind the altar between two braziers, up the steps; the gaps left of the steps are a trap.
+
