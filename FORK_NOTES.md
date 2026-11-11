@@ -81,8 +81,10 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 | `source/vrmod/hooks/pad_settings.hpp` | `prepare()`, before the overlay lookup | `getState` = the layer's `evrForkPadState` when it exists | C2: momotori's start-menu VR panel also hears a PlayStation pad | Built, not verified (start menu not opened by the DS4) |
 | `fork/fork_menu_game_settings.hpp`, `fork/fork_dualsense.hpp` (fork files, in the layer) | at layer load | Hooks on CreateFileW, ReadFile, GetOverlappedResult (the game's Sony pad handles only), a HID reader thread, export `evrForkPadState`, XInputGetCapabilities hook | C2. Off: `EVR_FORK_PLAYSTATION=0`; hand to the game: `EVR_FORK_PLAYSTATION_TO_GAME=1` | Mod controls live with a DS4 2026-11-10 |
 | `source/vrmod/include/evr/openxr_client.hpp` | before `log.event("xr_system"` | `picture::noteRuntime(props.runtimeName, name)` | R2 Auto: the runtime and headset names | Live 2026-11-11 |
-| `source/vrmod/layer/native_xr.hpp` | in `afterCopy`, before the throw's guide | `drawn = layerMenu().steadyDraw(cmd, dst, view, vk, format, drawn)` | R2 Steady: the mod menu drawn into each eye image | Live 2026-11-11 (steady1) |
+| `source/vrmod/layer/native_xr.hpp` | in `afterCopy`, before the throw's guide | `drawn = layerMenu().steadyDraw(cmd, dst, views, eye, vk, format, drawn)` | R2 Steady: his UI and the mod menu drawn into each eye image | Live 2026-11-11 (steady1) |
 | `source/vrmod/CMakeLists.txt` | after `fork_menu_tests` | Test target `fork_picture_tests` | R2 Auto rule | Pass |
+| `source/vrmod/layer/native_xr.hpp` | after the HUD tab line, before `markUiRendered` | `layerMenu().noteUi(xr, uiIndex, placement)` | R2 Steady: copy of his UI image for the eyes | Live 2026-11-11 (steady2) |
+| `source/vrmod/shaders/fork_eye_ui.frag` (fork file) and `CMakeLists.txt` (custom command, `evr_ui_transfer_shaders` list) | | Shader for his UI in the eyes | R2 Steady | Built, live |
 | `source/vrmod/fork/fork_auto_recenter.hpp` (fork file) | | `autoRecenterAllowed` and `worldScale` atomics | Set through the exports above | Built |
 
 ## Planned touch points: offline and update check (made 2026-11-07, see the table above)

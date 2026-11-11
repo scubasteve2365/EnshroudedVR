@@ -834,7 +834,7 @@ int createLiveNativeXr(VkInstance instance,VkPhysicalDevice physical,VkDevice de
                         }
                     }catch(const std::exception& e){aimPanelFailed=true;st->log->event("aim_panel_failed","\"reason\":"+jsonString(e.what()));}
                 }
-                if(eye<2)drawn=::evr::fork::menu::layerMenu().steadyDraw(cmd,dst,st->xr->pendingFrame().views[eye],st->xr->vk,st->xr->format,drawn);   // fork (scubasteve2365): Picture Steady, FORK_NOTES.md
+                if(eye<2)drawn=::evr::fork::menu::layerMenu().steadyDraw(cmd,dst,st->xr->pendingFrame().views,eye,st->xr->vk,st->xr->format,drawn);   // fork (scubasteve2365): Picture Steady, FORK_NOTES.md
                 // The throw's guide: a short white beam from its first point to its last (user 2026-10-18 12:40: "a short laser
                 // rather than a dotted line", 13:20 "white"), about 5 mm thick near the hand, fainter towards its end.
                 std::array<Vec3,16> guide{};
@@ -1480,6 +1480,7 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
                 state.log->event("native_aim_cluster",o.str());
             }
             if(!placement.partCount)::evr::fork::menu::layerMenu().hud(placement,xr.headLocation);   // fork (scubasteve2365): HUD tab of the mod menu, FORK_NOTES.md
+            ::evr::fork::menu::layerMenu().noteUi(xr,uiIndex,placement);   // fork (scubasteve2365): Picture Steady for this UI, FORK_NOTES.md
             xr.markUiRendered(frame,placement);
             std::string fields="\"fixture_capture_tag\":"+std::to_string(fixtureCapture)+",\"frame\":"+std::to_string(frame)+",\"begin_present\":"+std::to_string(state.beginPresent)+
                 ",\"source_present\":"+std::to_string(uiSource.present)+",\"source_version\":"+std::to_string(uiSource.version)+

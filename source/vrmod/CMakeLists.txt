@@ -245,6 +245,10 @@ add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/edge_tint_fragment.h"
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/eye_mark_fragment.h"
  COMMAND "${UI_GLSLANG}" -V --vn eyeMarkFragment -o "${CMAKE_BINARY_DIR}/generated/eye_mark_fragment.h" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/eye_mark.frag"
  DEPENDS shaders/eye_mark.frag)
+# fork (scubasteve2365): Picture Steady, the UI drawn into the eyes (fork/fork_steady_hud.hpp)
+add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/fork_eye_ui_fragment.h"
+ COMMAND "${UI_GLSLANG}" -V --vn forkEyeUiFragment -o "${CMAKE_BINARY_DIR}/generated/fork_eye_ui_fragment.h" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/fork_eye_ui.frag"
+ DEPENDS shaders/fork_eye_ui.frag)
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/eye_panel_fragment.h"
  COMMAND "${UI_GLSLANG}" -V --vn eyePanelFragment -o "${CMAKE_BINARY_DIR}/generated/eye_panel_fragment.h" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/eye_panel.frag"
  DEPENDS shaders/eye_panel.frag)
@@ -278,7 +282,7 @@ add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/eye_motion_fix.h"
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/eye_depth_copy_fragment.h"
  COMMAND "${UI_GLSLANG}" -V --vn eyeDepthCopyFragment -o "${CMAKE_BINARY_DIR}/generated/eye_depth_copy_fragment.h" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/eye_depth_copy.frag"
  DEPENDS shaders/eye_depth_copy.frag)
-add_custom_target(evr_ui_transfer_shaders DEPENDS "${CMAKE_BINARY_DIR}/generated/eye_motion_fix.h" "${CMAKE_BINARY_DIR}/generated/fog_reproject.h" "${CMAKE_BINARY_DIR}/generated/fsr_exposure_copy.h" "${CMAKE_BINARY_DIR}/generated/ssr_reproject.h" "${CMAKE_BINARY_DIR}/generated/gi_reproject_capture.h" "${CMAKE_BINARY_DIR}/generated/gi_reproject_apply.h" "${CMAKE_BINARY_DIR}/generated/eye_depth_copy_fragment.h" "${CMAKE_BINARY_DIR}/generated/eye_warp_vertex.h" "${CMAKE_BINARY_DIR}/generated/eye_warp_fragment.h" "${CMAKE_BINARY_DIR}/generated/vfx_decal_writeback.h" "${CMAKE_BINARY_DIR}/generated/ui_transfer_vertex.h" "${CMAKE_BINARY_DIR}/generated/ui_transfer_fragment.h" "${CMAKE_BINARY_DIR}/generated/edge_tint_fragment.h" "${CMAKE_BINARY_DIR}/generated/eye_mark_fragment.h" "${CMAKE_BINARY_DIR}/generated/eye_panel_fragment.h")
+add_custom_target(evr_ui_transfer_shaders DEPENDS "${CMAKE_BINARY_DIR}/generated/eye_motion_fix.h" "${CMAKE_BINARY_DIR}/generated/fog_reproject.h" "${CMAKE_BINARY_DIR}/generated/fsr_exposure_copy.h" "${CMAKE_BINARY_DIR}/generated/ssr_reproject.h" "${CMAKE_BINARY_DIR}/generated/gi_reproject_capture.h" "${CMAKE_BINARY_DIR}/generated/gi_reproject_apply.h" "${CMAKE_BINARY_DIR}/generated/eye_depth_copy_fragment.h" "${CMAKE_BINARY_DIR}/generated/eye_warp_vertex.h" "${CMAKE_BINARY_DIR}/generated/eye_warp_fragment.h" "${CMAKE_BINARY_DIR}/generated/vfx_decal_writeback.h" "${CMAKE_BINARY_DIR}/generated/ui_transfer_vertex.h" "${CMAKE_BINARY_DIR}/generated/ui_transfer_fragment.h" "${CMAKE_BINARY_DIR}/generated/edge_tint_fragment.h" "${CMAKE_BINARY_DIR}/generated/eye_mark_fragment.h" "${CMAKE_BINARY_DIR}/generated/eye_panel_fragment.h" "${CMAKE_BINARY_DIR}/generated/fork_eye_ui_fragment.h")
 add_library(evr_ui_transfer INTERFACE)
 add_dependencies(evr_ui_transfer evr_ui_transfer_shaders)
 target_link_libraries(evr_ui_transfer INTERFACE evr_core)

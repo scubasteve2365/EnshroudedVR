@@ -15,6 +15,7 @@
 #include "fork_menu_sound.hpp"
 #include "fork_menu_hook.hpp"
 #include "fork_dualsense.hpp"
+#include "fork_steady_hud.hpp"
 #include <evr/vr_settings.hpp>
 #include <evr/vulkan.hpp>
 #include <evr/openxr_client.hpp>
@@ -127,6 +128,16 @@ public:
         try {
             if (disabled_) return;
             if (gameThread) tick(xr);
+            if (picture::steady() && !steadyHudFailed_ && steadyHud_.ready() && steadyHudDraws_ > 0) {
+                // Steady: momotori's UI is in the eye images (steadyDraw); his quads of it are left out
+                uint32_t kept = 0, dropped = 0;
+                for (uint32_t i = 0; i < count; ++i) {
+                    if (layers[i] && layers[i]->type == XR_TYPE_COMPOSITION_LAYER_QUAD) { ++dropped; continue; }
+                    layers[kept++] = layers[i];
+                }
+                count = kept;
+                if (dropped && !steadyHudDropLogged_) { steadyHudDropLogged_ = true; say("Steady: momotori's UI quads left out of the frame (" + std::to_string(dropped) + " this frame)"); }
+            }
             std::lock_guard<std::mutex> lock(mutex_);
             if (!visible_ || !swapchain_ || session_ != xr.session || !uploadedOnce_ || count >= capacity) return;
             if (picture::steady() && !steadyFailed_) return;   // Steady: drawn into each eye's image instead (steadyDraw)
@@ -197,7 +208,38 @@ public:
     // Steady (R2): the menu drawn into one eye's image, right after momotori's eye copy (layer/native_xr.hpp, beside his aim
     // mark and spell panel), with his EyePanel and the eye's own pose and field of view: the plane where the quad would stand,
     // seen through this eye. Returns the new `drawn` (the image is in attachment layout once something was drawn).
-    bool steadyDraw(VkCommandBuffer cmd, const evr::TransferImage& dst, const XrView& view, evr::Vulkan& vk, VkFormat format, bool drawn) noexcept {
+    // His UI (HUD, plates) at the place in his frame where it is still his to read: a copy for the next frames' eyes.
+    template <class Client>
+    void noteUi(Client& xr, uint32_t uiIndex, const evr::UiQuadPlacement& placement) noexcept {
+        try {
+            if (steadyHudFailed_ || !picture::steady()) { steadyHud_.notReady(); return; }
+            const auto& target = xr.uiSwapchain();
+            if (uiIndex >= target.images.size()) { steadyHud_.notReady(); return; }
+            steadyHud_.noteUi(xr.vk, xr.queueLock, target.images[uiIndex].image, target.width, target.height, xr.uiSwapchainFormat(), placement);
+            if (steadyHud_.copies() == 1) say("Steady: momotori's UI copied for the eyes (" + std::to_string(target.width) + " x " + std::to_string(target.height) + ")");
+        } catch (const std::exception& e) {
+            steadyHudFailed_ = true;
+            steadyHud_.notReady();
+            say(std::string("Steady failed for momotori's UI, it stays panels: ") + e.what());
+        } catch (...) {
+            steadyHudFailed_ = true;
+            steadyHud_.notReady();
+        }
+    }
+    bool steadyDraw(VkCommandBuffer cmd, const evr::TransferImage& dst, const std::array<XrView, 2>& views, size_t eye, evr::Vulkan& vk, VkFormat format, bool drawn) noexcept {
+        if (eye > 1) return drawn;
+        const XrView& view = views[eye];
+        if (!steadyHudFailed_ && picture::steady()) {
+            try {
+                const unsigned n = steadyHud_.draw(cmd, dst, views, eye, format, drawn);
+                if (n && (++steadyHudDraws_ <= 2 || steadyHudDraws_ % 3600 == 0))
+                    say("Steady: momotori's UI in an eye image, " + std::to_string(n) + " quad(s) (draws " + std::to_string(steadyHudDraws_) + ")");
+            } catch (const std::exception& e) {
+                steadyHudFailed_ = true;
+                steadyHud_.notReady();
+                say(std::string("Steady failed for momotori's UI, it stays panels: ") + e.what());
+            }
+        }
         try {
             if (steadyFailed_ || disabled_ || !picture::steady()) return drawn;
             std::vector<uint8_t> straight;
@@ -389,7 +431,7 @@ private:
         const std::string line = picture::describe();
         if (now) now->info = !picture::known.load() ? "Runtime not known yet" :
             std::string(picture::steady() ? "Steady" : "Panel") + (picture::setting.load() == picture::Auto ? " (Auto)" : "") +
-            (picture::steady() ? ", mod menu only so far" : "");
+            std::string();
         if (line != pictureLogged_ && picture::known.load()) {
             pictureLogged_ = line;
             say(line);
@@ -700,6 +742,10 @@ private:
     uint64_t steadySerial_ = 0, steadyUploaded_ = 0, steadyFrames_ = 0;
     std::unique_ptr<evr::EyePanel> steadyPanel_;
     bool steadyFailed_ = false;
+    evr::fork::steady::SteadyHud steadyHud_;
+    std::atomic<bool> steadyHudFailed_{false};
+    std::atomic<uint64_t> steadyHudDraws_{0};
+    bool steadyHudDropLogged_ = false;
     uint64_t lastHookCheck_ = 0;
     XrPosef hudOrigin_{{0, 0, 0, 1}, {0, 0, 0}};
     XrSession session_ = XR_NULL_HANDLE;

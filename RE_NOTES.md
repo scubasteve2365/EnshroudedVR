@@ -351,3 +351,15 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - **Not yet in Steady**: momotori's HUD, start-menu plate and title plate. Their pictures are in his UI swapchain (drawn by
   his ui transfer), not on the CPU, so Steady for them needs a copy of his UI image at his draw point. Not verified: how
   Steady looks in a headset (sharpness, edges), and VDXR's real runtime name.
+- **Steady for momotori's UI too** (2026-11-11, RigB clock 23:53, `C:\VRLab\evidence\EnshroudedVR\2026-11-11\steady2`, lab ini
+  `UiAutoHide=0` for the test, put back after): `fork/fork_steady_hud.hpp`. His UI swapchain has COLOR_ATTACHMENT, TRANSFER_SRC
+  and TRANSFER_DST usage, no SAMPLED, so at his UI step (layer/native_xr.hpp, just before `markUiRendered`, after his
+  `uiTransfer->draw` submitted) the still-acquired UI image is copied into a sampled image of ours (barriers on the same queue);
+  the next frame's `afterCopy` draws each quad of the kept placement (the plate, or its parts with their sub-rectangles) on its
+  plane into each eye (shader `shaders/fork_eye_ui.frag`: momotori's eye_panel homography plus a part rectangle, premultiplied
+  blend). Head-locked quads (VIEW space) are placed from the head between the two eye views of the frame being drawn. While this
+  works the end-of-frame hook leaves his quads out. One frame late, as his own refresh re-submits are. Log: `momotori's UI copied
+  for the eyes (1920 x 1080)`, `in an eye image, 1 quad(s)`, `UI quads left out of the frame`. Bug report pairs: HUD (vitals,
+  compass, quest tracker) and the mod menu in both eyes only in Steady; Headset Window shows one HUD, same place as Panel.
+- Seen in Panel mode: the action bar's slots draw over the bottom of the mod menu (Headset Window `steady2\1_panel.png`); in
+  Steady the menu covers them. Not looked into yet.
