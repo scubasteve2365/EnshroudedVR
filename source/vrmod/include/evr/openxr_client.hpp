@@ -18,6 +18,7 @@
 #include <thread>
 #include <condition_variable>
 #include <mutex>
+#include "../../fork/fork_menu_hook.hpp"   // fork (scubasteve2365): mod menu, FORK_NOTES.md
 namespace evr
 {
 inline void xrCheck(XrResult r, const char *operation)
@@ -1521,6 +1522,7 @@ class OpenXrClient : private OpenXrDispatch
                         }
                     }
                 }
+                {const auto forkMenu=evr::fork::menu::appendHook.load();if(forkMenu)forkMenu({session,local,headLocation,&vk,&queueLock,xrCreateSwapchain,xrEnumerateSwapchainImages,xrAcquireSwapchainImage,xrWaitSwapchainImage,xrReleaseSwapchainImage},layers.data(),end.layerCount,uint32_t(layers.size()),false);}   // fork (scubasteve2365): mod menu quad, FORK_NOTES.md
                 xrCheck(xrEndFrame(session, &end), "xrEndFrame (refresh)");
                 refresh.predicted = fs.predictedDisplayTime;refresh.period = fs.predictedDisplayPeriod;
                 refresh.count = n;
@@ -1683,6 +1685,7 @@ class OpenXrClient : private OpenXrDispatch
                 releaseUi();
                 layers[end.layerCount++]=reinterpret_cast<const XrCompositionLayerBaseHeader*>(&quad);
             }
+            {const auto forkMenu=evr::fork::menu::appendHook.load();if(forkMenu)forkMenu({session,local,headLocation,&vk,&queueLock,xrCreateSwapchain,xrEnumerateSwapchainImages,xrAcquireSwapchainImage,xrWaitSwapchainImage,xrReleaseSwapchainImage},layers.data(),end.layerCount,uint32_t(layers.size()),true);}   // fork (scubasteve2365): mod menu quad, FORK_NOTES.md
             pending.endAttempted = true;staleOverride = {};
             xrCheck(timed("xrEndFrame", [&] { return xrEndFrame(session, &end); }), "xrEndFrame");
             if(pending.uiAttempted)log.event("ui_quad_submitted","\"frame\":"+std::to_string(snapshot.frame)+",\"layers\":"+std::to_string(end.layerCount)+

@@ -8,6 +8,7 @@
 #include "device_metadata.hpp"
 #include "xr_preflight.hpp"
 #include <evr/openxr_client.hpp>
+#include "../fork/fork_menu_game_settings.hpp"   // fork (scubasteve2365): mod menu, FORK_NOTES.md
 #include <atomic>
 #include <map>
 #include <algorithm>

@@ -1,0 +1,474 @@
+#pragma once
+// Fork (scubasteve2365): the mod menu in the Vulkan layer (evr_diagnostic.dll). Owns its own OpenXR quad and swapchain,
+// fixed in the room where it opens, appended to every frame the OpenXR client ends (include/evr/openxr_client.hpp: the
+// game thread's frame and the refresh thread's). Reads the pad (XInput, underneath its own hooks) and the keyboard, and
+// while it is open, and until every button and key is up after it closes, the game gets an idle pad and no keys:
+//   - XInputGetState and XInputGetStateEx (ordinal 100) in xinput1_4.dll hooked with MinHook (the game calls them through
+//     its own table; momotori's fixture swaps that table and still ends in these functions),
+//   - user32!GetRawInputData hooked with MinHook: keyboard records come back as the release of no key. The executable's
+//     import slot is left alone (layer/screen_xr.hpp checks that it still points at the system function).
+// The picture is drawn on the CPU (fork_menu_draw.hpp) and copied into the swapchain only when it changed, on the game
+// thread with the client's queue lock. Plain log: EnshroudedVR\logs\mod_menu.log. Settings: EVR_SETTINGS_INI, saved at
+// every change. [Environment] EVR_FORK_MENU=0 turns the whole menu off.
+#include "fork_menu.hpp"
+#include "fork_menu_draw.hpp"
+#include "fork_menu_sound.hpp"
+#include "fork_menu_hook.hpp"
+#include <evr/vr_settings.hpp>
+#include <evr/vulkan.hpp>
+#include <openxr/openxr.h>
+#include <openxr/openxr_platform.h>
+#include <MinHook.h>
+#include <windows.h>
+#include <xinput.h>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <memory>
+#include <mutex>
+#include <share.h>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace evr::fork::menu {
+
+
+
+// ---- input hooks ----
+using XInputStateFn = DWORD(WINAPI*)(DWORD, XINPUT_STATE*);
+using RawFn = UINT(WINAPI*)(HRAWINPUT, UINT, LPVOID, PUINT, UINT);
+inline XInputStateFn origState = nullptr, origStateEx = nullptr;
+inline RawFn origRaw = nullptr;
+inline std::atomic<bool> blockPad{false}, blockKeys{false};
+inline std::atomic<uint64_t> padBlocked{0}, keysBlocked{0};
+
+inline DWORD WINAPI hookState(DWORD user, XINPUT_STATE* s) {
+    const DWORD r = origState(user, s);
+    if (r == ERROR_SUCCESS && s && blockPad.load()) { s->Gamepad = {}; ++padBlocked; }
+    return r;
+}
+inline DWORD WINAPI hookStateEx(DWORD user, XINPUT_STATE* s) {
+    const DWORD r = origStateEx(user, s);
+    if (r == ERROR_SUCCESS && s && blockPad.load()) { s->Gamepad = {}; ++padBlocked; }
+    return r;
+}
+inline UINT WINAPI hookRaw(HRAWINPUT handle, UINT command, LPVOID data, PUINT size, UINT header) {
+    const UINT r = origRaw(handle, command, data, size, header);
+    if (data && command == RID_INPUT && r != UINT(-1) && r >= sizeof(RAWINPUTHEADER) && blockKeys.load()) {
+        auto* in = static_cast<RAWINPUT*>(data);
+        if (in->header.dwType == RIM_TYPEKEYBOARD) {
+            in->data.keyboard.VKey = 0xFF;       // no key
+            in->data.keyboard.MakeCode = 0;
+            in->data.keyboard.Flags = RI_KEY_BREAK;
+            in->data.keyboard.Message = WM_KEYUP;
+            ++keysBlocked;
+        }
+    }
+    return r;
+}
+
+class LayerMenu {
+public:
+    // Called by the OpenXR client for every frame it ends. gameThread: may read input, update and upload.
+    void append(const XrAccess& xr, const XrCompositionLayerBaseHeader** layers, uint32_t& count, uint32_t capacity, bool gameThread) noexcept {
+        try {
+            if (disabled_) return;
+            if (gameThread) tick(xr);
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (!visible_ || !swapchain_ || session_ != xr.session || !uploadedOnce_ || count >= capacity) return;
+            quad_ = XrCompositionLayerQuad{XR_TYPE_COMPOSITION_LAYER_QUAD};
+            quad_.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+            quad_.space = xr.local;
+            quad_.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+            quad_.subImage.swapchain = swapchain_;
+            quad_.subImage.imageRect.extent = {kWidth, kHeight};
+            quad_.pose = pose_;
+            quad_.size = {width_, width_ * float(kHeight) / float(kWidth)};
+            layers[count++] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&quad_);
+            ++submitted_;
+        } catch (const std::exception& e) {
+            fail(e.what());
+        } catch (...) {
+            fail("unknown");
+        }
+    }
+
+private:
+    void fail(const char* why) noexcept {
+        try {
+            say(std::string("menu failed and is off for this start: ") + why);
+        } catch (...) {
+        }
+        disabled_ = true;
+        visible_ = false;
+        blockPad = false;
+        blockKeys = false;
+    }
+
+    void say(const std::string& text) {
+        if (!file_) {
+            wchar_t exe[MAX_PATH * 2]{};
+            const DWORD n = GetModuleFileNameW(nullptr, exe, DWORD(std::size(exe)));
+            if (n && n < std::size(exe)) {
+                std::wstring p(exe);
+                p = p.substr(0, p.find_last_of(L"\\/")) + L"\\EnshroudedVR\\logs\\mod_menu.log";
+                file_ = _wfsopen(p.c_str(), L"w", _SH_DENYNO);
+            }
+        }
+        if (!file_) return;
+        SYSTEMTIME t;
+        GetLocalTime(&t);
+        std::fprintf(file_, "%02d:%02d:%02d  %s\n", t.wHour, t.wMinute, t.wSecond, text.c_str());
+        std::fflush(file_);
+    }
+
+    void first() {
+        started_ = true;
+        char v[8]{};
+        if (GetEnvironmentVariableA("EVR_FORK_MENU", v, sizeof v) == 1 && v[0] == '0') {
+            disabled_ = true;
+            return;
+        }
+        menu_.tabs = enshroudedTabs();
+        wchar_t ini[MAX_PATH * 2]{};
+        const DWORD n = GetEnvironmentVariableW(L"EVR_SETTINGS_INI", ini, DWORD(std::size(ini)));
+        if (n && n < std::size(ini)) iniPath_ = ini;
+        loadSettings();
+        installHooks();
+        say("menu ready: hold both sticks 0.5 s or press Insert; settings " + std::string(iniPath_.empty() ? "not saved (no EVR_SETTINGS_INI)" : "in EnshroudedVR.ini"));
+    }
+
+    void installHooks() {
+        const auto status = MH_Initialize();
+        if (status != MH_OK && status != MH_ERROR_ALREADY_INITIALIZED) throw std::runtime_error("MinHook init");
+        HMODULE x = LoadLibraryW(L"xinput1_4.dll");
+        if (x) {
+            auto get = GetProcAddress(x, "XInputGetState");
+            auto ex = GetProcAddress(x, MAKEINTRESOURCEA(100));
+            if (get && MH_CreateHook(reinterpret_cast<void*>(get), reinterpret_cast<void*>(&hookState), reinterpret_cast<void**>(&origState)) == MH_OK)
+                MH_EnableHook(reinterpret_cast<void*>(get));
+            if (ex && MH_CreateHook(reinterpret_cast<void*>(ex), reinterpret_cast<void*>(&hookStateEx), reinterpret_cast<void**>(&origStateEx)) == MH_OK)
+                MH_EnableHook(reinterpret_cast<void*>(ex));
+            if (!origState && get) origState = reinterpret_cast<XInputStateFn>(get);   // read the pad even without the hook
+        }
+        HMODULE user = GetModuleHandleW(L"user32.dll");
+        auto raw = user ? GetProcAddress(user, "GetRawInputData") : nullptr;
+        if (raw && MH_CreateHook(reinterpret_cast<void*>(raw), reinterpret_cast<void*>(&hookRaw), reinterpret_cast<void**>(&origRaw)) == MH_OK)
+            MH_EnableHook(reinterpret_cast<void*>(raw));
+        say(std::string("input hooks: XInputGetState ") + (origState ? "yes" : "no") + ", XInputGetStateEx " + (origStateEx ? "yes" : "no") +
+            ", GetRawInputData " + (origRaw ? "yes" : "no"));
+    }
+
+    // ---- settings ----
+    std::string readIni() {
+        if (iniPath_.empty()) return {};
+        std::ifstream f(iniPath_, std::ios::binary);
+        std::stringstream s;
+        s << f.rdbuf();
+        return s.str();
+    }
+    void loadSettings() {
+        const auto ini = readIni();
+        for (auto& t : menu_.tabs)
+            for (auto& r : t.rows)
+                if (!r.section.empty()) loadText(r, evr::settings::get(ini, r.section, r.key));
+        applyLive();
+    }
+    void save(const Row& r) {
+        if (iniPath_.empty() || r.section.empty()) return;
+        auto ini = readIni();
+        ini = evr::settings::set(ini, r.section, r.key, saveText(r));
+        const auto temp = iniPath_ + L".menu-new";
+        {
+            std::ofstream f(temp, std::ios::binary | std::ios::trunc);
+            f.write(ini.data(), std::streamsize(ini.size()));
+        }
+        if (!MoveFileExW(temp.c_str(), iniPath_.c_str(), MOVEFILE_REPLACE_EXISTING)) say("could not save " + r.id);
+    }
+    int volume() { const Row* r = menu_.find("menu_sound"); return r ? r->choice : 2; }
+    void applyLive() {
+        if (const Row* c = menu_.find("controller")) menu_.forcePlaystation = c->choice == 2;
+        if (const Row* s = menu_.find("menu_size")) width_ = float(1.3 * s->number);
+        if (const Row* p = menu_.find("pitch")) {
+            using Fn = void(*)(int);
+            HMODULE hooks = GetModuleHandleW(L"evr_hooks.dll");
+            if (!hooks) hooks = GetModuleHandleW(L"evr_view_resource_probe.dll");
+            if (const auto set = hooks ? reinterpret_cast<Fn>(GetProcAddress(hooks, "evrForkSetPitchLock")) : nullptr) set(p->choice);
+        }
+    }
+
+    // ---- input ----
+    Pad readPad() {
+        Pad p;
+        if (!origState) return p;
+        for (DWORD user = 0; user < 4; ++user) {
+            XINPUT_STATE s{};
+            if (origState(user, &s) != ERROR_SUCCESS) continue;
+            p.buttons |= s.Gamepad.wButtons;
+            p.lt = std::max(p.lt, s.Gamepad.bLeftTrigger);
+            p.rt = std::max(p.rt, s.Gamepad.bRightTrigger);
+            if (std::abs(int(s.Gamepad.sThumbLY)) > std::abs(int(p.ly))) p.ly = s.Gamepad.sThumbLY;
+            if (std::abs(int(s.Gamepad.sThumbLX)) > std::abs(int(p.lx))) p.lx = s.Gamepad.sThumbLX;
+        }
+        return p;
+    }
+    static bool gameInFront() {
+        const HWND f = GetForegroundWindow();
+        DWORD pid = 0;
+        if (f) GetWindowThreadProcessId(f, &pid);
+        return pid == GetCurrentProcessId();
+    }
+    Keys readKeys() {
+        Keys k;
+        if (!gameInFront()) return k;
+        auto d = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
+        k.menu = d(VK_INSERT);
+        k.up = d(VK_UP); k.down = d(VK_DOWN); k.left = d(VK_LEFT); k.right = d(VK_RIGHT);
+        k.enter = d(VK_RETURN); k.back = d(VK_ESCAPE) || d(VK_BACK);
+        k.tabLeft = d(VK_PRIOR) || d('Q'); k.tabRight = d(VK_NEXT) || d('E');
+        return k;
+    }
+
+    // ---- per game frame ----
+    void tick(const XrAccess& xr) {
+        if (!started_) first();
+        if (disabled_) return;
+        const Pad pad = readPad();
+        const Keys keys = readKeys();
+        const uint64_t now = GetTickCount64();
+        const Outcome o = menu_.update(pad, keys, now);
+        blockPad = menu_.padBlocked();
+        blockKeys = menu_.keysBlocked();
+        if (o.sound != Sound::None) play(o.sound, volume());
+        bool redraw = o.event != Event::None;
+        switch (o.event) {
+        case Event::Opened:
+            place(xr);
+            say("menu opened by " + o.opener);
+            break;
+        case Event::Closed:
+            say("menu closed by " + o.opener + "; its quad was in " + std::to_string(submitted_) + " frames so far, " +
+                std::to_string(uploads_) + " pictures uploaded; game input held back: pad reads " + std::to_string(padBlocked.load()) +
+                ", key records " + std::to_string(keysBlocked.load()));
+            break;
+        case Event::Changed:
+            if (Row* r = menu_.find(o.rowId)) {
+                save(*r);
+                applyLive();
+                if (o.rowId.rfind("menu_", 0) == 0) place(xr);
+                say("set " + r->id + " = " + saveText(*r) + (r->nextLaunch ? " (next start)" : ""));
+            }
+            break;
+        case Event::Activated:
+            act(o.rowId, xr);
+            break;
+        case Event::AskConfirm:
+            say("asks to confirm " + o.rowId);
+            break;
+        case Event::Refused:
+            say("refused " + o.rowId);
+            break;
+        default:
+            break;
+        }
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            visible_ = menu_.open;
+        }
+        if (menu_.open && (redraw || !uploadedOnce_ || session_ != xr.session)) upload(xr);
+    }
+
+    void act(const std::string& id, const XrAccess& xr) {
+        if (id == "recenter") {
+            using Fn = void(*)();
+            HMODULE hooks = GetModuleHandleW(L"evr_hooks.dll");
+            if (!hooks) hooks = GetModuleHandleW(L"evr_view_resource_probe.dll");
+            const auto request = hooks ? reinterpret_cast<Fn>(GetProcAddress(hooks, "evrForkRequestRecenter")) : nullptr;
+            if (request) request();
+            place(xr);
+            menu_.note = request ? "Recentered." : "Recentered the menu (the view recenters in a world only).";
+            say(std::string("recenter ") + (request ? "requested" : "menu only"));
+        } else if (id == "vr_baseline" || id == "vr_performance") {
+            menu_.note = applyGameSettings(id == "vr_performance");
+            say(id + ": " + menu_.note);
+        }
+    }
+    std::string applyGameSettings(bool performance);   // fork_menu_game_settings.hpp
+
+    // Where the menu opens: ahead of the head's heading (level, yaw only), distance, height and side from Mod Menu.
+    void place(const XrAccess& xr) {
+        if ((xr.head.locationFlags & (XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) !=
+            (XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) return;
+        const auto& q = xr.head.pose.orientation;
+        // forward = q * (0,0,-1); keep the yaw only
+        float fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y));
+        const float len = std::sqrt(fx * fx + fz * fz);
+        if (len < 1e-4f) return;
+        fx /= len; fz /= len;
+        const Row* d = menu_.find("menu_distance");
+        const Row* h = menu_.find("menu_y");
+        const Row* s = menu_.find("menu_x");
+        const float dist = d ? float(d->number) : 1.6f, up = h ? float(h->number) : -0.15f, side = s ? float(s->number) : 0;
+        const float rx = -fz, rz = fx;   // right of the heading
+        std::lock_guard<std::mutex> lock(mutex_);
+        pose_.position = {xr.head.pose.position.x + fx * dist + rx * side, xr.head.pose.position.y + up, xr.head.pose.position.z + fz * dist + rz * side};
+        const float yaw = std::atan2(-fx, -fz);   // facing back to the head
+        pose_.orientation = {0, std::sin(yaw / 2), 0, std::cos(yaw / 2)};
+    }
+
+    // ---- the picture into the swapchain ----
+    void upload(const XrAccess& xr) {
+        if (!xr.vk || !xr.queueLock || !xr.session || !xr.createSwapchain) return;
+        if (!painter_) painter_ = std::make_unique<Painter>();
+        const auto pixels = painter_->draw(menu_, "fork 0.9.22", "Insert");
+        if (session_ != xr.session || !swapchain_) create(xr);
+        auto& v = *xr.vk;
+        std::memcpy(mapped_, pixels.data(), pixels.size());
+        uint32_t index = 0;
+        XrSwapchainImageAcquireInfo ai{XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
+        if (XR_FAILED(xr.acquireImage(swapchain_, &ai, &index))) throw std::runtime_error("menu acquire");
+        XrSwapchainImageWaitInfo wi{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
+        wi.timeout = 100000000;
+        if (XR_FAILED(xr.waitImage(swapchain_, &wi))) throw std::runtime_error("menu wait");
+        {
+            std::lock_guard<std::recursive_mutex> q(*xr.queueLock);
+            vkCheck(v.vkWaitForFences(v.device, 1, &fence_, VK_TRUE, 2000000000ull), "menu previous copy");
+            v.vkResetFences(v.device, 1, &fence_);
+            v.vkResetCommandBuffer(cmd_, 0);
+            VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+            bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+            vkCheck(v.vkBeginCommandBuffer(cmd_, &bi), "menu begin");
+            const VkImage image = images_[index].image;
+            auto barrier = [&](VkImageLayout from, VkImageLayout to, VkAccessFlags src, VkAccessFlags dst) {
+                VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+                b.oldLayout = from; b.newLayout = to; b.srcAccessMask = src; b.dstAccessMask = dst;
+                b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                b.image = image; b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+                v.vkCmdPipelineBarrier(cmd_, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
+            };
+            barrier(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, VK_ACCESS_TRANSFER_WRITE_BIT);
+            VkBufferImageCopy region{};
+            region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+            region.imageExtent = {kWidth, kHeight, 1};
+            copyBufferToImage_(cmd_, staging_, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+            barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_ACCESS_TRANSFER_WRITE_BIT,
+                    VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
+            vkCheck(v.vkEndCommandBuffer(cmd_), "menu end");
+            VkSubmitInfo s{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+            s.commandBufferCount = 1;
+            s.pCommandBuffers = &cmd_;
+            vkCheck(v.vkQueueSubmit(v.queue, 1, &s, fence_), "menu submit");
+            vkCheck(v.vkWaitForFences(v.device, 1, &fence_, VK_TRUE, 2000000000ull), "menu copy");
+        }
+        XrSwapchainImageReleaseInfo ri{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
+        if (XR_FAILED(xr.releaseImage(swapchain_, &ri))) throw std::runtime_error("menu release");
+        std::lock_guard<std::mutex> lock(mutex_);
+        uploadedOnce_ = true;
+        ++uploads_;
+        if (uploads_ == 1) {
+            say("menu picture uploaded (1024 x 800, its own quad in the room)");
+            char v[8]{};
+            if (GetEnvironmentVariableA("EVR_FORK_MENU_DUMP", v, sizeof v) == 1 && v[0] == '1') dump(pixels);   // lab only
+        }
+    }
+
+    // Lab only: the picture as uploaded, EnshroudedVR\logs\mod_menu.bmp (RigB's Headset Window does not show quads).
+    void dump(const std::vector<uint8_t>& rgba) {
+        wchar_t exe[MAX_PATH * 2]{};
+        const DWORD n = GetModuleFileNameW(nullptr, exe, DWORD(std::size(exe)));
+        if (!n || n >= std::size(exe)) return;
+        std::wstring p(exe);
+        p = p.substr(0, p.find_last_of(L"\\/")) + L"\\EnshroudedVR\\logs\\mod_menu.bmp";
+        std::ofstream f(p, std::ios::binary);
+        uint8_t h[54]{'B', 'M'};
+        const uint32_t size = 54 + uint32_t(rgba.size()), off = 54, info = 40, w = kWidth, planes = 1 | (32 << 16), img = uint32_t(rgba.size());
+        const int32_t hh = -kHeight;
+        std::memcpy(h + 2, &size, 4); std::memcpy(h + 10, &off, 4); std::memcpy(h + 14, &info, 4); std::memcpy(h + 18, &w, 4);
+        std::memcpy(h + 22, &hh, 4); std::memcpy(h + 26, &planes, 4); std::memcpy(h + 34, &img, 4);
+        f.write(reinterpret_cast<const char*>(h), 54);
+        std::vector<uint8_t> bgra(rgba.size());
+        for (size_t i = 0; i < rgba.size(); i += 4) { bgra[i] = rgba[i + 2]; bgra[i + 1] = rgba[i + 1]; bgra[i + 2] = rgba[i]; bgra[i + 3] = 255; }
+        f.write(reinterpret_cast<const char*>(bgra.data()), std::streamsize(bgra.size()));
+        say("menu picture written to logs\\mod_menu.bmp (EVR_FORK_MENU_DUMP=1)");
+    }
+
+    void create(const XrAccess& xr) {
+        auto& v = *xr.vk;
+        if (!copyBufferToImage_) {
+            copyBufferToImage_ = reinterpret_cast<PFN_vkCmdCopyBufferToImage>(v.vkGetDeviceProcAddr(v.device, "vkCmdCopyBufferToImage"));
+            if (!copyBufferToImage_) throw std::runtime_error("vkCmdCopyBufferToImage");
+            VkCommandPoolCreateInfo pi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+            pi.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+            pi.queueFamilyIndex = v.family;
+            vkCheck(v.vkCreateCommandPool(v.device, &pi, nullptr, &pool_), "menu pool");
+            VkCommandBufferAllocateInfo ci{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+            ci.commandPool = pool_; ci.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; ci.commandBufferCount = 1;
+            vkCheck(v.vkAllocateCommandBuffers(v.device, &ci, &cmd_), "menu command buffer");
+            VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+            fi.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+            vkCheck(v.vkCreateFence(v.device, &fi, nullptr, &fence_), "menu fence");
+            VkBufferCreateInfo b{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+            b.size = VkDeviceSize(kWidth) * kHeight * 4;
+            b.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+            vkCheck(v.vkCreateBuffer(v.device, &b, nullptr, &staging_), "menu staging");
+            VkMemoryRequirements req{};
+            v.vkGetBufferMemoryRequirements(v.device, staging_, &req);
+            VkMemoryAllocateInfo mi{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+            mi.allocationSize = req.size;
+            mi.memoryTypeIndex = v.memoryType(req.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+            vkCheck(v.vkAllocateMemory(v.device, &mi, nullptr, &memory_), "menu staging memory");
+            vkCheck(v.vkBindBufferMemory(v.device, staging_, memory_, 0), "menu staging bind");
+            vkCheck(v.vkMapMemory(v.device, memory_, 0, VK_WHOLE_SIZE, 0, &mapped_), "menu staging map");
+        }
+        XrSwapchainCreateInfo sc{XR_TYPE_SWAPCHAIN_CREATE_INFO};
+        sc.usageFlags = XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT;
+        sc.format = VK_FORMAT_R8G8B8A8_SRGB;
+        sc.width = kWidth; sc.height = kHeight;
+        sc.sampleCount = sc.faceCount = sc.arraySize = sc.mipCount = 1;
+        XrSwapchain next = XR_NULL_HANDLE;
+        if (XR_FAILED(xr.createSwapchain(xr.session, &sc, &next))) throw std::runtime_error("menu swapchain");
+        uint32_t n = 0;
+        xr.enumerateImages(next, 0, &n, nullptr);
+        std::vector<XrSwapchainImageVulkanKHR> images(n, {XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR});
+        xr.enumerateImages(next, n, &n, reinterpret_cast<XrSwapchainImageBaseHeader*>(images.data()));
+        std::lock_guard<std::mutex> lock(mutex_);
+        swapchain_ = next;   // a swapchain of an ended session went with it
+        images_ = std::move(images);
+        session_ = xr.session;
+        uploadedOnce_ = false;
+        say("menu swapchain made: " + std::to_string(n) + " images");
+    }
+
+    std::mutex mutex_;
+    Menu menu_;
+    std::unique_ptr<Painter> painter_;
+    std::wstring iniPath_;
+    FILE* file_ = nullptr;
+    bool started_ = false, disabled_ = false, visible_ = false, uploadedOnce_ = false;
+    XrSession session_ = XR_NULL_HANDLE;
+    XrSwapchain swapchain_ = XR_NULL_HANDLE;
+    std::vector<XrSwapchainImageVulkanKHR> images_;
+    XrPosef pose_{{0, 0, 0, 1}, {0, 0, -1.6f}};
+    float width_ = 1.3f;
+    XrCompositionLayerQuad quad_{XR_TYPE_COMPOSITION_LAYER_QUAD};
+    VkCommandPool pool_ = VK_NULL_HANDLE;
+    VkCommandBuffer cmd_ = VK_NULL_HANDLE;
+    VkFence fence_ = VK_NULL_HANDLE;
+    VkBuffer staging_ = VK_NULL_HANDLE;
+    VkDeviceMemory memory_ = VK_NULL_HANDLE;
+    void* mapped_ = nullptr;
+    PFN_vkCmdCopyBufferToImage copyBufferToImage_ = nullptr;
+    uint64_t uploads_ = 0, submitted_ = 0;
+};
+
+inline LayerMenu& layerMenu() {
+    static LayerMenu m;
+    return m;
+}
+inline void layerAppend(const XrAccess& xr, const XrCompositionLayerBaseHeader** layers, uint32_t& count, uint32_t capacity, bool gameThread) {
+    layerMenu().append(xr, layers, count, capacity, gameThread);
+}
+
+}  // namespace evr::fork::menu

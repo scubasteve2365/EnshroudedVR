@@ -5037,3 +5037,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_AwaitWorld(void* directory){
 
 #include "model_instance_probe.hpp"
 #include "hand_pose_probe.hpp"
+// fork (scubasteve2365): the mod menu (layer) asks for a recenter and sets the pitch lock here, FORK_NOTES.md
+extern "C" __declspec(dllexport) void evrForkRequestRecenter() noexcept {++controllerUiFixture::recenterRequests;}
+extern "C" __declspec(dllexport) void evrForkSetPitchLock(int on) noexcept {game::padPitchLock=on!=0;}

@@ -11,13 +11,9 @@
 //     it (restoreFrameLimit). auto_start.hpp's field() and flag() read quoted values and true/false only, not numbers.
 #include <evr/auto_start.hpp>
 #include <windows.h>
-#include <knownfolders.h>
-#include <shlobj.h>
 #include <cctype>
 #include <string>
 #include <vector>
-#pragma comment(lib, "shell32.lib")
-#pragma comment(lib, "ole32.lib")
 
 namespace evr::fork {
 
@@ -151,11 +147,29 @@ inline void keepGameVsync(std::string& out, autostart::RenderRecord& record) {
 
 // The game has never written its settings on this PC: write its own defaults. Returns true and a line for the log if it
 // did something (written, or failed).
-inline bool seedGameSettingsIfMissing(std::string& note) {
+// The Saved Games folder (FOLDERID_SavedGames {4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4}) through shell32 at run time:
+// shlobj.h would bring rpcndr.h's `small` macro into momotori's files that include this.
+inline std::wstring savedGamesFolder() {
+    static const GUID savedGames{0x4c5c32ff, 0xbb9d, 0x43b0, {0xb5, 0xb4, 0x2d, 0x72, 0xe5, 0x4e, 0xaa, 0xa4}};
+    using KnownFolder = HRESULT(WINAPI*)(const GUID&, DWORD, HANDLE, PWSTR*);
+    using TaskFree = void(WINAPI*)(void*);
+    const auto shell = LoadLibraryW(L"shell32.dll");
+    const auto ole = LoadLibraryW(L"ole32.dll");
+    const auto get = shell ? reinterpret_cast<KnownFolder>(GetProcAddress(shell, "SHGetKnownFolderPath")) : nullptr;
+    const auto release = ole ? reinterpret_cast<TaskFree>(GetProcAddress(ole, "CoTaskMemFree")) : nullptr;
     PWSTR saved = nullptr;
     std::wstring folder;
-    if (SHGetKnownFolderPath(FOLDERID_SavedGames, 0, nullptr, &saved) == S_OK && saved) folder = saved;
-    CoTaskMemFree(saved);
+    if (get && get(savedGames, 0, nullptr, &saved) == S_OK && saved) folder = saved;
+    if (saved && release) release(saved);
+    return folder;
+}
+inline std::wstring gameSettingsPath() {
+    const auto folder = savedGamesFolder();
+    return folder.empty() ? folder : folder + L"\\keen games\\Enshrouded\\local_settings.json";
+}
+
+inline bool seedGameSettingsIfMissing(std::string& note) {
+    std::wstring folder = savedGamesFolder();
     if (folder.empty()) return false;
     folder += L"\\keen games";
     CreateDirectoryW(folder.c_str(), nullptr);
