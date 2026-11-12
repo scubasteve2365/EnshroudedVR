@@ -263,6 +263,13 @@ the game's own default is `true`).
    line 631, same pattern). Build it together with the per-element HUD panels, not before. Virtual Desktop runtime name:
    not logged in this project yet; log it from the first Quest 3 run (the mod already logs `runtime` name at start).
 
+## Test build 0.1.1 on RigA (2026-11-12)
+
+- Handed off 2026-11-12 06:35 RigB time, receipt `deployed`, watcher 5, `G:\SteamLibrary\steamapps\common\Enshrouded`, 70 files.
+- Commit aea2a29 (code as of c06c3d1). `evr_hooks.dll` c6450a6e5d3143cca1a8291ac01f0fd32aab27964608b617c11b786cce55edb5, `evr_diagnostic.dll` 68734841648325cbda3a3190815b14a51715462f20d4a2a37dc2e670073fb191.
+- Player defaults: VR=1, PadThird, Sync=0, EyeWarp=0 (native), UiAutoHide=1; his old EnshroudedVR.ini is in the watcher's backups. Mode 3 lab only. startup.log in for the black screen.
+- Steve's answers still open: alternate eye mode, the RigA desktop during the black screen, menu sounds, UiAutoHide row.
+
 ## What Steve should test next in a headset
 
 **Build 1, on RigA since 2026-11-07 10:41 (RigA time), receipt `deployed`, watcher 5, game folder
