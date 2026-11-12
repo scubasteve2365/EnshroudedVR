@@ -198,10 +198,48 @@ Cost: S = under one RigB block, M = about one block, L = several blocks.
 | R5 | Automatic recenter at start | Done | 2026-11-09: `auto_recenter` frame 8243, focused_seconds 5.0, `view_reset` reason auto. Once per start | S |
 | R6 | Game speed holds at every headset rate, measured in VR | Done (RigB fake headset) | 2026-11-10: 72, 90, 120 Hz x native, AlternateEyes, EyeWarp 1 and 2 x game defaults (VSync on) and mod settings: 24 of 24 at 1.0000 game s per real s (60.0 ticks/s, fixed 60 Hz tick). Game speed log live: every 5 s in `EnshroudedVR\logs\game_speed.log` and the jsonl, paused / partly paused without a warning, VSync change in the game's menu logged. Real headset not done; time scale not found; VSync not turned back off mid-session | S |
 | A | Alternate eye, Rift Apart depth based | Built; mode 3 measured, no win over momotori's mode 2 | Same-moment check, 4 runs (RE_NOTES 'Mode 3, third block'): mode 2 best on mean and pixels off in every run; bright pixels change lead within the spread. Stereo row offers mode 2 (momotori's depth rebuild with own-history colour). Mode 3 lab-only (`EyeWarp=3`). For Steve: whether mode 2 counts, or a look at both in a headset | L |
+| R7 | OpenXR start failures handled (new in the standard after this table was made) | Partly | Runtime path logged at start; 0.1.2 logs implicit OpenXR and Vulkan layers. Missing: manifest and layer DLL checks, extensions, VR DID NOT START message, -32 retry (todo S2 to S5) | M |
 | B1 | Tests on the virtual display above 60 Hz | Done | Virtual Display Driver 1920x1080 at 144 Hz, primary, null driver 144 Hz. 31.8 fps, median 30.5 ms at 100% (GPU limited). Re-used for later tests | S |
 | B2 | Launch through lab.py, respect the claim | Done | All 2026-11-07 launches took the claim | none |
 
 Status 2026-11-11 (after 01:45 RigB): Done with evidence: 1, 2, 3, 4 (RigB part), 5, 6, 7, 9, 10, 11, 12, C1, C3, K, R1, R3, R4, R5, R6, B1, B2; R2 done on RigB. Open: 8 (tones not heard: Steve), C2 (game side of PlayStation pads: Steve's DualSense test), A (Steve: momotori's best mode or mode 3 first), and the headset looks of 4 (Follows head) and R2 (Steady). N/A: none.
+
+## Standards v2.1 actions (2026-11-12)
+
+Every action that follows from `C:\VRLab\reference\standards\` v2.1 for this mod, beyond the lessons table below. Cost: S = under one RigB block, M = about one, L = several. "Code" items are listed, not built, until Steve says go. The RigA black screen stays first.
+
+| # | Action | Source (file, heading) | Status | Waits on | Cost |
+|---|---|---|---|---|---|
+| S1 | Baseline row R7 "OpenXR start failures handled" added to the table (new since the table's v1.5 rows) | STANDARDS.md "Build 1 baseline", Rendering and runtime | Done (row added, status Partly) | | |
+| S2 | Log at VR start: runtime manifest loadable (exists, names a DLL, 64-bit), each implicit layer with DLL path and bitness, instance extensions, blend modes. 0.1.2 already logs the layer list and on/off | STANDARDS.md "Build 1 baseline"; TECHNIQUES.md "OpenXR start failures" | Code needed | Steve's go | S |
+| S3 | "VR DID NOT START" with the error and a plain step. The menu lives in the headset, so it must also show on the monitor (a flat message on the game window) | STANDARDS.md "Build 1 baseline"; LESSONS_LEARNED.md "VR fails and the player sees nothing" | Code needed | Steve's go | M |
+| S4 | On -32, retry once with every implicit layer's off switch set; name the layers if it still fails | TECHNIQUES.md "OpenXR start failures" item 4 | Code needed | Steve's go | S |
+| S5 | RigB start-failure tests: `XR_RUNTIME_JSON` at a missing manifest; result in the baseline table. Layer tests need a temporary HKCU layer: only with Steve's OK | TESTING.md "The lab loop", Testing OpenXR start failures | Lab step after S2 to S4 | S2 to S4; Steve's OK for the registry part | S |
+| S6 | Menu rows the standard lists that are missing: Reset to defaults, Close | STANDARDS.md "Mod menu standard", Behaviour | Code needed | Steve's go | S |
+| S7 | Snapshot tools in the menu: both eyes at once, and a series (close, 3 s, 5 shots 1 s apart), saved as .jpg so `riga_snaps` can fetch them | STANDARDS.md "Mod menu standard", Behaviour; TECHNIQUES.md "Stability, reverse engineering and logging" | Code needed | Steve's go | M |
+| S8 | Opening the menu while facing well away recenters it and the HUD | STANDARDS.md "Mod menu standard", Layout and look | Code needed | Steve's go | S |
+| S9 | Developer tab (hidden by default) for test switches; per-element HUD Lock; HUD elements collapsed on a fresh install | STANDARDS.md "Mod menu standard", Layout and look, Behaviour | Code needed, ask Steve if wanted | Steve | S |
+| S10 | Menu draws on top of the world and HUD in a real SteamVR headset (null driver does not sort by depth) | STANDARDS.md "Mod menu standard", Layout and look | Test list item | Steve's headset | none |
+| S11 | Runtime recenter (SteamVR, Virtual Desktop) moves the HUD and menu too. momotori handles the event for the view (`openxr_client.hpp` REFERENCE_SPACE_CHANGE_PENDING); HUD and menu not verified, the fake head cannot recenter | STANDARDS.md "Mod menu standard", Behaviour | Test list item | Steve's headset | none |
+| S12 | Written menu spec and "how to add a row" recipe, for the freeze rule | STANDARDS.md "Freeze rule" | Done (`docs/MENU_DESIGN.md`) | Steve's sign-off freezes it | |
+| S13 | Player README in the release layout: download, support link, what you need (now with free space on C:), install, settings, game settings, performance tips (SteamVR throttling first), good to know, building, credits, fan mod line | RELEASE.md "Repo and README" | Done (`fork/install/README.txt`) | Steve reviews before release | |
+| S14 | Pictures of every menu tab in the README | STANDARDS.md "Mod menu standard"; RELEASE.md | Lab step (menu snapshots on RigB) | Menu sign-off | S |
+| S15 | GitHub README.md for the fork (momotori's is still the repo README) | RELEASE.md "Repo and README" | Docs, at release | Steve says ship | S |
+| S16 | Installer: remove downloaded-file marks, warn when no OpenXR runtime is set and when Smart App Control is on (refusing while the game runs is done) | RELEASE.md "Repo and README", Installer bat; RULES.md "Approvals" | Code needed (script) | Steve's go | S |
+| S17 | Package a THIRD-PARTY-NOTICES.txt (source has `THIRD_PARTY_NOTICES.md`; package has only the licence files) | RELEASE.md "Repo and README", Licences | Code needed (stage script) | Steve's go | S |
+| S18 | Clean-install and awkward-path install tests, release zip, history scan for private data | RELEASE.md "Before release" | Lab steps at release | Steve says ship | M |
+| S19 | Whole-session status lines every 5 s (PERF, CPU, MEM, XRSTAT), not only the first 5 minutes in startup.log; a launch history index for `riga_history`; a log collection bat | TECHNIQUES.md "Stability, reverse engineering and logging"; TESTING.md "Hand-offs to RigA and fpsVR" | Code needed | Steve's go (MEM part may come with the black screen fix) | S |
+| S20 | Log Windows HDR and the game's swapchain format at VR start; catch an HDR switch during VR | LESSONS_LEARNED.md "Game's HDR setting on" | Code needed | Steve's go | S |
+| S21 | Before any performance comparison: RigB null driver at Steve's eye size and his game settings from his log (`TESTING.md` recipe) | TESTING.md "Making RigB measure like Steve's headset" | Lab step | His first working RigA run (eye size in his log) | S |
+| S22 | VDXR's runtime name logged from a Quest 3 run (Auto picks Steady on it) | MOD_HISTORY.md "Open items carried forward"; TECHNIQUES.md "Flat panels" | Test list item | Steve's Quest 3 run | none |
+| S23 | Real DualSense on USB and Bluetooth, Steam Input off | STANDARDS.md "Build 1 baseline", Controllers | Test list item | Steve | none |
+| S24 | Navigation tones heard and judged | STANDARDS.md "Build 1 baseline" item 8 | Test list item | Steve | none |
+| S25 | Alternate eye: mode 2 or mode 3 for players | STANDARDS.md "Alternate eye as the second rendering mode" | Decision | Steve | |
+| S26 | Lean test: fake 20 cm head offset, world and HUD hold | LESSONS_LEARNED.md "Head moved away from the recenter point" | Lab step | RigB free | S |
+| S27 | Evidence cleanup at the end of each work block, logged in CLEANUP_LOG.md | RULES.md "Cleaning up evidence" | Done 2026-11-12 (1317 MB); ongoing | | |
+| S28 | Keyboard key: Insert, checked against the game's default bindings (Preset A) | STANDARDS.md "Build 1 baseline", Controllers | Done (row K); key choice still to confirm with Steve | Steve | |
+
+Headset test list for Steve (once the black screen is fixed): S10, S11, S22, S23, S24, plus the 0.1.1 list (menu tabs, Picture Auto / Steady / Panel on both headsets, HUD Fixed and Follows head, Stereo Alternate eye).
 
 ## Lessons learned check (`LESSONS_LEARNED.md` v1.5, 2026-11-12)
 
