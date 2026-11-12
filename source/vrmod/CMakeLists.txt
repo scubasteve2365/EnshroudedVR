@@ -201,6 +201,7 @@ if(EVR_DIAGNOSTIC_OUTPUT_DIR)
   set_target_properties(evr_diagnostic evr_camera_observer evr_render_observer evr_projection_probe evr_render_resource_probe evr_view_resource_probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${EVR_DIAGNOSTIC_OUTPUT_DIR}")
 endif()
 target_link_libraries(evr_diagnostic PRIVATE evr_core minhook)
+target_link_options(evr_diagnostic PRIVATE /MAP)   # fork (scubasteve2365): function names for fork/hang_stacks.py
 add_executable(evr_native_cpu_arena_tests tests/native_cpu_arena_tests.cpp)
 target_link_libraries(evr_native_cpu_arena_tests PRIVATE evr_core minhook)
 add_test(NAME native_cpu_arena COMMAND evr_native_cpu_arena_tests)
