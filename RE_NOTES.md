@@ -471,3 +471,20 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   (7 %): needs a depth margin in the other eye's pass (shaders/eye_warp.vert, momotori's) or a push constant for it.
 - Not done yet: crops of the braziers and the character (captures only on standing checks so far), mode 3 in real
   alternation (drawMode3 still uses recordEye without nearer-wins).
+
+## RigA black screen, 2026-11-11 evening (investigation only, nothing launched)
+
+- `lab.py EnshroudedVR riga_logs` (evidence `2026-11-11/riga_20261111_220257_EnshroudedVR_logs_loader.log`): RigA runs
+  **build 1** (staged 20261107-100722, offline 0.9.22, before any 2a work: no settings seed, menu, VSync hold or speed log).
+  Three starts, 21:13, 21:14 and 21:17 RigA time (UTC-5), each: settings read (VR=1, Sync=0, RenderScale 0.8, PadThird),
+  SteamVR's runtime (`steamxr_win64.json`), `OpenXR is prepared for the eyes` after 5 s, `waiting for a world`, then
+  nothing. No world found, no crash dump.
+- `riga_fpsvr`: Rift Apart's SteamVR session ended at 21:11:53; **no fpsVR session at all for Enshrouded** (app 1203620) at
+  21:13 to 21:20. fpsVR records any app that submits frames to SteamVR, so Enshrouded never got a running session.
+- Same picture as RigB's launch 1 hang (2026-11-07): about 10 game frames, then the main thread waited forever in SteamVR's
+  vrclient_x64.dll called from evr_diagnostic.dll, no compositor connection; the SteamVR dashboard was up then. On RigA the
+  first start came 80 s after Rift Apart closed (SteamVR typically shows its dashboard or home after an app exits).
+  RigB's game build is still 26430625 (exe sha256 5d9ef2f140b8...), so not a game update.
+- Most likely: the OpenXR session start blocks while the SteamVR dashboard is open (momotori's code, in build 1 and every
+  later build). Not proven on RigA.
+
