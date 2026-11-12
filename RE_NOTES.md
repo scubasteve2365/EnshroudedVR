@@ -241,7 +241,7 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 
 ## RigA hang on 0.1.1 (2026-11-12)
 
-- Steve's 0.1.1 start on RigA, 10:55 RigA time (`C:\VRLab\evidence\EnshroudedVR\2026-11-1220261112_111216_EnshroudedVR_logs_startup.log`
+- Steve's 0.1.1 start on RigA, 10:55 RigA time (`C:\VRLab\evidence\EnshroudedVR\2026-11-12iga_20261112_111216_EnshroudedVR_logs_startup.log`
   and `_loader.log`): loader fine (game build accepted, render settings, OpenXR prepared, waiting for a world), then the
   game's presents stop at 31 and stay there for the 55 s until he closed it. No `xrCreateSession ...` line, no OpenXR call
   running for 2 s, no dialog on the desktop. On RigB the same build creates the session at present 30 to 31 and runs on.
