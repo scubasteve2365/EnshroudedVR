@@ -6,18 +6,23 @@
 // and an OpenXR call that has been running for 2 s or more (its name and how long). Each session state change at once.
 #include <windows.h>
 #include <share.h>
+#include <tlhelp32.h>
 
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <string>
 #include <thread>
+#include <algorithm>
+#include <vector>
 
 namespace evr::fork::startup {
 
 inline std::atomic<int> sessionState{0};
 inline std::atomic<uint64_t> xrFrames{0}, presents{0};
+inline std::atomic<DWORD> presentThread{0};   // the thread of the game's last present
 inline std::atomic<const char*> callName{nullptr};
 inline std::atomic<int64_t> callSince{0};
 inline std::FILE* file = nullptr;
@@ -47,6 +52,98 @@ inline void noteState(int s) {
 inline void note(const char* what) { line(what); }
 inline void callBegin(const char* what) { callSince = nowMs(); callName = what; }
 inline void callEnd() { callName = nullptr; }
+// EVR_FORK_TEST_STALL=N (lab test of the hang stacks): the game's Nth present waits 25 s.
+inline void onPresent() {
+    const uint64_t n = ++presents;
+    presentThread = GetCurrentThreadId();
+    static const uint64_t stallAt = [] { const char* v = std::getenv("EVR_FORK_TEST_STALL"); return v ? std::strtoull(v, nullptr, 10) : 0ull; }();
+    if (stallAt && n == stallAt) Sleep(25000);
+}
+
+// ---- Hang stacks (2026-11-12, RigA: 0.1.1 stopped at the game's 31st present with no OpenXR call running and no dialog).
+// When the game's presents stand still, each thread is suspended in turn (one at a time, resumed at once), its stack is
+// walked with the x64 unwind data into a fixed array, and only after the resume the addresses are named as module+offset.
+// The game is already hung when this runs; it runs at most twice per start.
+inline int walkStack(HANDLE thread, DWORD64* out, int max) {
+    CONTEXT c{};
+    c.ContextFlags = CONTEXT_FULL;
+    if (!GetThreadContext(thread, &c)) return 0;
+    int n = 0;
+    __try {
+        while (n < max && c.Rip) {
+            out[n++] = c.Rip;
+            DWORD64 base = 0;
+            const PRUNTIME_FUNCTION f = RtlLookupFunctionEntry(c.Rip, &base, nullptr);
+            if (!f) {                       // a leaf: the return address is on top of the stack
+                c.Rip = *reinterpret_cast<const DWORD64*>(c.Rsp);
+                c.Rsp += 8;
+                continue;
+            }
+            void* handler = nullptr;
+            DWORD64 frame = 0;
+            RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, c.Rip, f, &c, &handler, &frame, nullptr);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return n;
+}
+inline std::string nameAddress(DWORD64 a) {
+    HMODULE m{};
+    char path[MAX_PATH]{};
+    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCSTR>(a), &m) ||
+        !GetModuleFileNameA(m, path, sizeof path)) {
+        char raw[32];
+        std::snprintf(raw, sizeof raw, "0x%llx", static_cast<unsigned long long>(a));
+        return raw;
+    }
+    std::string name(path);
+    name = name.substr(name.find_last_of("\\/") + 1);
+    char off[32];
+    std::snprintf(off, sizeof off, "+0x%llx", static_cast<unsigned long long>(a - reinterpret_cast<DWORD64>(m)));
+    return name + off;
+}
+inline std::string threadName(HANDLE thread) {
+    using Get = HRESULT(WINAPI*)(HANDLE, PWSTR*);
+    static const auto get = reinterpret_cast<Get>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetThreadDescription"));
+    PWSTR w = nullptr;
+    if (!get || FAILED(get(thread, &w)) || !w) return {};
+    char s[128]{};
+    WideCharToMultiByte(CP_UTF8, 0, w, -1, s, sizeof s - 1, nullptr, nullptr);
+    LocalFree(w);
+    return s;
+}
+inline void dumpStacks(const char* why) {
+    line(std::string("HANG STACKS (") + why + "), the game's present thread first; module+offset, innermost first");
+    std::vector<DWORD> ids;
+    const HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snap == INVALID_HANDLE_VALUE) { line("  no thread list"); return; }
+    THREADENTRY32 te{sizeof te};
+    for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te))
+        if (te.th32OwnerProcessID == GetCurrentProcessId() && te.th32ThreadID != GetCurrentThreadId()) ids.push_back(te.th32ThreadID);
+    CloseHandle(snap);
+    const DWORD present = presentThread.load();
+    std::stable_partition(ids.begin(), ids.end(), [&](DWORD id) { return id == present; });
+    for (const DWORD id : ids) {
+        const HANDLE t = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_LIMITED_INFORMATION, FALSE, id);
+        if (!t) continue;
+        DWORD64 frames[48]{};
+        const int max = id == present ? 48 : 20;
+        int n = 0;
+        if (SuspendThread(t) != DWORD(-1)) {
+            n = walkStack(t, frames, max);
+            ResumeThread(t);
+        }
+        std::string text = "  thread " + std::to_string(id);
+        const std::string name = threadName(t);
+        if (!name.empty()) text += " \"" + name + "\"";
+        if (id == present) text += " (present thread)";
+        text += ":";
+        for (int i = 0; i < n; ++i) text += " " + nameAddress(frames[i]);
+        line(text);
+        CloseHandle(t);
+    }
+    line("HANG STACKS end");
+}
 
 // The game's own windows on the desktop that are dialogs (class #32770: a message box and the like), with their text: a
 // start held by a box on the desktop shows nothing in the headset.
@@ -90,6 +187,9 @@ inline void begin() {
     line("VR start (fork startup log): the first 5 minutes, every 5 s");
     std::thread([] {
         const int64_t start = nowMs();
+        uint64_t lastPresents = 0;
+        int64_t lastChange = start, dumpedAt = 0;
+        int dumps = 0;
         while (nowMs() - start < 300000) {
             std::this_thread::sleep_for(std::chrono::seconds(5));
             std::string text = "t+" + std::to_string((nowMs() - start) / 1000) + " s: session " + stateName(sessionState.load()) + ", frames ended " +
@@ -101,6 +201,16 @@ inline void begin() {
                 if (ms >= 2000) text += std::string(", in OpenXR call ") + c + " for " + std::to_string(ms) + " ms";
             }
             line(text);
+            // Hang stacks: presents stood still 15 s after they began, or none at all 60 s in; twice at most, 30 s apart.
+            const uint64_t p = presents.load();
+            if (p != lastPresents) { lastPresents = p; lastChange = nowMs(); }
+            const int64_t still = nowMs() - lastChange;
+            if (std::getenv("EVR_FORK_HANG_STACKS") && std::string(std::getenv("EVR_FORK_HANG_STACKS")) == "0") continue;
+            if (dumps < 2 && (!dumps || nowMs() - dumpedAt >= 30000) && ((p && still >= 15000) || (!p && still >= 60000))) {
+                ++dumps;
+                dumpedAt = nowMs();
+                dumpStacks(p ? "the game's presents stopped 15 s ago" : "no present in 60 s");
+            }
         }
         line("startup log ends (5 minutes)");
     }).detach();

@@ -664,6 +664,10 @@
       {
         "root": "game",
         "path": "EnshroudedVR\\logs\\startup.old.log"
+      },
+      {
+        "root": "game",
+        "path": "EnshroudedVR\\logs\\previous_start.log"
       }
     ]
   }

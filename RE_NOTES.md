@@ -239,6 +239,24 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   `local_settings.json`; changes apply at the next game start (menu3 log lists each changed key).
 - Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-10\menu1`, `menu2`, `menu3`, `worldscale`, `worldscale2`.
 
+## RigA hang on 0.1.1 (2026-11-12)
+
+- Steve's 0.1.1 start on RigA, 10:55 RigA time (`C:\VRLab\evidence\EnshroudedVR6-11-12iga_20261112_111216_EnshroudedVR_logs_startup.log`
+  and `_loader.log`): loader fine (game build accepted, render settings, OpenXR prepared, waiting for a world), then the
+  game's presents stop at 31 and stay there for the 55 s until he closed it. No `xrCreateSession ...` line, no OpenXR call
+  running for 2 s, no dialog on the desktop. On RigB the same build creates the session at present 30 to 31 and runs on.
+  So on RigA the game's render thread blocks in the mod's session setup at present 31 (`layer/screen_xr.hpp`, presents 30:
+  `runtimeGpu`, `createLiveNativeXr`: validateGpu, OpenXrClient init, xrGetSystem / graphics requirements) before
+  xrCreateSession, in a call the startup log does not time. Build 1 (no fork code) stopped the same way on RigA, so the
+  cause is in momotori's start path or RigA's setup, not the fork's menu. Cause **not found yet**.
+- 0.1.2 adds, to see it on RigA's next start: `logs\previous_start.log` (the previous start's loader log, OpenXR log and the
+  end of vulkan.jsonl, copied as text at the next start), the PC's implicit OpenXR and Vulkan layers in loader.log, and hang
+  stacks in startup.log (every thread, module+offset, when presents stand still 15 s; off with `EVR_FORK_HANG_STACKS=0`).
+  Proven on RigB with `[Environment] EVR_FORK_TEST_STALL=900` (present 900 sleeps 25 s): the dump named the present thread
+  in `evr_diagnostic.dll` under `SteamOverlayVulkanLayer64.dll` and `enshrouded.exe`, and the game ran on after
+  (`C:\VRLab\evidence\EnshroudedVR6-11-12\hang_stacks_test\startup.log`). RigB's implicit Vulkan layers: RenderDoc, Steam
+  overlay, Steam Fossilize; no implicit OpenXR layers.
+
 ## VSync and frame cap held off during VR, build 26430625, 2026-11-10
 
 - **The game's VSync is its desktop swapchain's present mode.** With VSync off the game asks `vkCreateSwapchainKHR` for

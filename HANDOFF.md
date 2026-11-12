@@ -263,6 +263,13 @@ the game's own default is `true`).
    line 631, same pattern). Build it together with the per-element HUD panels, not before. Virtual Desktop runtime name:
    not logged in this project yet; log it from the first Quest 3 run (the mod already logs `runtime` name at start).
 
+## Test build 0.1.2 on RigA (2026-11-12): hang diagnostics
+
+- 0.1.1 hung on RigA (presents stop at 31 before xrCreateSession; RE_NOTES "RigA hang on 0.1.1"). 0.1.2 = 0.1.1 plus
+  previous_start.log, the layer list and hang stacks. Handed off 11:20 RigB time, receipt `deployed`, 70 files.
+- Next: after Steve's next start, `lab.py EnshroudedVR riga_logs` (now includes previous_start.log), read the hang stacks
+  (map evr_diagnostic.dll offsets with its /MAP file) and the layer list, then fix.
+
 ## Test build 0.1.1 on RigA (2026-11-12)
 
 - Handed off 2026-11-12 06:35 RigB time, receipt `deployed`, watcher 5, `G:\SteamLibrary\steamapps\common\Enshrouded`, 70 files.

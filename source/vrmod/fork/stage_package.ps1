@@ -99,7 +99,8 @@ $files = @(Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object {
 $manifest = [ordered]@{ name = 'Enshrouded VR MOD'; version = $Version; fork_version = $forkVersion; packed = $stamp; repository = 'scubasteve2365/EnshroudedVR'; game_exe_sha256 = $build.exe_sha256; files = $files }
 [IO.File]::WriteAllText("$evr\PACKAGE_MANIFEST.json", ($manifest | ConvertTo-Json -Depth 5), $utf8)
 foreach ($f in (Get-ChildItem -LiteralPath $stage -Recurse -File)) {
-    if ($f.Extension -in '.txt', '.json', '.ini' -and ([IO.File]::ReadAllText($f.FullName) -match 'momotori01/ENSHROUDED')) { throw "momotori's repository named in $($f.FullName)" }
+    # The READMEs credit momotori's repository by name; no other file may name it (the update check must never reach it).
+    if ($f.Extension -in '.txt', '.json', '.ini' -and $f.Name -notlike 'README*' -and ([IO.File]::ReadAllText($f.FullName) -match 'momotori01/ENSHROUDED')) { throw "momotori's repository named in $($f.FullName)" }
 }
 "STAGE $stage : $($files.Count + 1) files"
 $files | ForEach-Object { "$($_.sha256)  $($_.path)" }

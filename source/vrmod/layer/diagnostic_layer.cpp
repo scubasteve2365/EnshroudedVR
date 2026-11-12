@@ -804,7 +804,7 @@ VKAPI_ATTR void VKAPI_CALL evrDestroySwapchainKHR(VkDevice device, VkSwapchainKH
 VKAPI_ATTR VkResult VKAPI_CALL evrQueuePresentKHR(VkQueue q, const VkPresentInfoKHR *p)
 {
     exitProgress::Scope exitTrace("present",reinterpret_cast<uint64_t>(q));
-    ++::evr::fork::startup::presents;   // fork (scubasteve2365): startup.log
+    ::evr::fork::startup::onPresent();   // fork (scubasteve2365): startup.log (count and thread)
     diagnostic::cpuArena::retireHook();
     auto fn = deviceFn<PFN_vkQueuePresentKHR>(q, "vkQueuePresentKHR");
     VkPresentInfoKHR replacement = *p;
