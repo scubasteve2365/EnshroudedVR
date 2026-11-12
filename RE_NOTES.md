@@ -259,6 +259,33 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 
 - 2026-11-12, low C drive on RigA (Steve): 0.1.3 logs memory and disk at each start and at a hang dump: `memory: RAM free, commit, commit limit, pagefile about, disk free C: and the game drive`. RigB, 32 GB RAM, pagefile on C 8.5 GB at start: at VR start commit 18.9 of 40.3 GB; in a world in VR (RigB clock 11:57) commit 42.4 of 43.3 GB, and Windows had grown the pagefile to 11.5 GB (C free 302.5 to 297.0 GB). So Enshrouded in VR needs the pagefile to grow on a 32 GB PC; on a full C drive it cannot, and the commit limit is reached. Fits RigA's hang; not verified on RigA (RigA's RAM and free space not known yet). Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-12\memory\startup_rigb.log` (start line), numbers above read with the same code. fpsVR on RigA: no Enshrouded session on 2026-11-12, only Rift Apart, Ori and Cuphead, which ran fine.
 
+## 0.1.4: standards items built and tested on RigB (2026-11-12)
+
+Steve's OK (through the coordinator, 2026-11-12) for the 11 code items of HANDOFF.md "Standards v2.1 actions". Evidence in
+`C:\VRLab\evidence\EnshroudedVR\2026-11-12\rows014` and `...\start014`.
+- One launch, keyboard only (`fork/rows014_test.py`), 10 of 10 checks pass: world scale 1.1 then Reset to defaults puts it
+  back to 1.0 (ini); the Close row closes the menu; HUD Adjust Health + Lock On saves `HudVitalsLock=1` and Size is
+  refused (`refused hud_size`), Lock Off saves 0; Developer tab (lab ini `[Fork] Developer=1`): Snapshot writes one JPEG,
+  Snapshot series five, 4200 x 1826 each (both eyes at half size side by side; looked at `snap-20261112-141429-1.jpg`:
+  both eyes, correct parallax, no menu); status.log carries on after 5 minutes with fps, CPU and memory every 5 s.
+- The menu picture (`menu_general.bmp`, EVR_FORK_MENU_DUMP=1): General shows VR Running, Reset to defaults, Close, and the
+  Developer tab in the tab bar. The 6 tabs fill the bar; the RB hint is cut at the right edge (cosmetic, open).
+- Logs at start: `OpenXR runtime: ...steamxr_win64.json, library bin\vrclient_x64.dll (64-bit, matches the game), name
+  SteamVR`; `OpenXR add-ons (implicit API layers): none`; Vulkan layers RenderDoc, Steam overlay, Fossilize; `launch
+  history: start ... kept in EnshroudedVR\vrlab_logs`; startup.log `OpenXR instance extensions (42)`, `blend modes:
+  opaque`, `Windows HDR: \\.\DISPLAY9 HDR off (8 bits)` (from the loader DXGI gave nothing, so it is logged from the
+  layer), `game screen: format 37 (8-bit)`.
+- Missing runtime (`[Environment] XR_RUNTIME_JSON` at a missing file): `VR DID NOT START: preflight xrCreateInstance
+  XrResult=-51` with the plain step, the message box on the desktop over the title screen
+  (`start014\vr_did_not_start_desktop.png`), the game on flat at 400 fps. Before 0.1.4 this start was silent.
+- -32 retry: proven off-line only (scratch test: -32 once, retried with add-ons off, succeeds; -32 twice gives the error
+  with both causes; -51 not retried). The live test with a temporary HKCU OpenXR layer (`C:\VRLab\re\EnshroudedVR\layertest\refuse64.dll`,
+  a 64-bit DLL that refuses to load) was blocked by this session's permission check before anything was written; HKCU\Software\Khronos
+  checked absent before and after. Not verified live.
+- Facing-away recenter of the HUD: RigB's fake head cannot turn, not verified. Installer warnings (runtime, Smart App
+  Control) and download-mark removal: not run yet (needs the installer test on a dummy folder).
+- Memory again on RigB in a world: commit 42.4 of 43.3 GB at t+300 s, pagefile 11.5 GB (status.log).
+
 ## VSync and frame cap held off during VR, build 26430625, 2026-11-10
 
 - **The game's VSync is its desktop swapchain's present mode.** With VSync off the game asks `vkCreateSwapchainKHR` for

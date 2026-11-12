@@ -49,8 +49,7 @@ int main(int argc, char** argv) {
         m.update(idle, none, t += 16);
         Keys up; up.up = true;
         m.update(idle, up, t += 16); m.update(idle, none, t += 16);
-        m.update(idle, up, t += 16); m.update(idle, none, t += 16);
-        ck(m.row == 1 && m.current()->id == "world_scale");
+        ck(m.row == 2 && m.current()->id == "world_scale");   // row 0 is the VR status (0.1.4)
         // Right changes the number by one step, saved text follows.
         Keys rt; rt.right = true;
         auto o = m.update(idle, rt, t += 16);
@@ -63,7 +62,7 @@ int main(int argc, char** argv) {
         m.update(idle, rt, t += 16); m.update(idle, none, t += 16);
         ck(saveText(*m.current()) == "0" && valueText(*m.current()) == "Off");
         // Load: values from the ini, bad text keeps the default.
-        Row r = m.tabs[0].rows[1];
+        Row r = m.tabs[0].rows[2];
         ck(loadText(r, "0.5") && r.number == 0.5 && loadText(r, "9") && r.number == 2.0 && !loadText(r, "x") && r.number == 2.0);
         // Tabs with Page Down / Page Up, row resets.
         Keys pd; pd.tabRight = true;

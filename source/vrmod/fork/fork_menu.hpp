@@ -192,6 +192,9 @@ public:
 
     bool forcePlaystation = false, forceXbox = false;   // the Controller row: PlayStation, Xbox (both false: Auto)
 
+    // Closes the menu as B would (the Close row).
+    Outcome closeNow(const char* by) { return open ? toggle(by) : Outcome{}; }
+
 private:
     Outcome toggle(const char* by) {
         Outcome out;
@@ -316,6 +319,7 @@ inline Row infoRow(const char* id, const char* label, const char* tip) {
 inline std::vector<Tab> enshroudedTabs() {
     std::vector<Tab> t;
     t.push_back({"General", {
+        infoRow("vr_status", "VR", "Whether VR is running. If it did not start, the reason and what to do."),
         actionRow("recenter", "Recenter", "Puts the view, the HUD and this menu back in front of you, where you look now."),
         numberRow("world_scale", "World scale", "Fork", "WorldScale", 0.25, 2.0, 0.05, 0.25, 1.0, 100, "%", 0,
                   "How big the world looks around you. 100% is the game's own size. Lower makes the world smaller, like a table-top diorama."),
@@ -325,6 +329,10 @@ inline std::vector<Tab> enshroudedTabs() {
                   "Which button names this menu shows. Auto: the pad you last pressed (Xbox if unsure)."),
         choiceRow("auto_recenter", "Automatic recenter", "Fork", "AutoRecenter", {"Off", "On"}, {"0", "1"}, 1,
                   "On: the view recenters once by itself a few seconds after a world loads.", true),
+        actionRow("reset_defaults", "Reset to defaults",
+                  "Puts every setting of this menu back to its default: world scale, pitch, HUD and menu places, sounds and the rest. "
+                  "The game's own graphics settings are not changed (use Load VR baseline settings for those).", true),
+        actionRow("close", "Close", "Closes this menu (as B or Esc do)."),
     }});
     t.push_back({"Performance", {
         numberRow("resolution", "Resolution", "Picture", "RenderScale", 0.5, 1.5, 0.05, 0.25, 1.0, 100, "%", 0,
@@ -348,6 +356,8 @@ inline std::vector<Tab> enshroudedTabs() {
         choiceRow("hud_element", "Adjust", "", "", {"Whole HUD", "Health and buffs", "Compass", "Quest", "Action bar"}, {"0", "1", "2", "3", "4"}, 0,
                   "Which part the three rows below move and size: the whole HUD, or one element on its own (its place is "
                   "added to the whole HUD's). Each element keeps its own values."),
+        choiceRow("hud_lock", "Lock", "", "", {"Off", "On"}, {"0", "1"}, 0,
+                  "On: the size and place of the part chosen in Adjust cannot be changed by accident. Off to change them again."),
         numberRow("hud_size", "Size", "Fork", "HudSize", 0.5, 2.0, 0.05, 0.25, 1.0, 100, "%", 0, "Size of the HUD."),
         numberRow("hud_x", "Horizontal", "Fork", "HudX", -1.0, 1.0, 0.02, 0.2, 0.0, 1, " m", 2, "Left and right position of the HUD."),
         numberRow("hud_y", "Vertical", "Fork", "HudY", -1.0, 1.0, 0.02, 0.2, 0.0, 1, " m", 2, "Up and down position of the HUD."),
@@ -369,6 +379,19 @@ inline std::vector<Tab> enshroudedTabs() {
         infoRow("picture_now", "Picture now", "What Auto picked, for which runtime and headset."),
     }});
     return t;
+}
+
+// Developer tab ([Fork] Developer=1 in EnshroudedVR.ini; hidden by default, STANDARDS.md "Mod menu standard").
+inline Tab developerTab() {
+    return {"Developer", {
+        actionRow("snapshot", "Snapshot", "Closes the menu and saves both eyes as one picture in EnshroudedVR\\snaps about a second later."),
+        actionRow("snapshot_series", "Snapshot series",
+                  "Closes the menu and saves 5 pictures of both eyes, 1 s apart, from 3 s after closing, in EnshroudedVR\\snaps."),
+        choiceRow("alt_method", "Alternate eye method", "Fork", "AltEyeMethod", {"Depth rebuild (2)", "Own eye first (3)"}, {"2", "3"}, 0,
+                  "Which rebuild Stereo: Alternate eye uses. 2: momotori's (the default). 3: the fork's own-eye-first test. Next start.", true),
+        choiceRow("hud_autohide", "HUD auto-hide", "Picture", "UiAutoHide", {"Off", "On"}, {"0", "1"}, 1,
+                  "On: momotori's HUD fades out 5 s after its last change and comes back when something changes. Next start.", true),
+    }};
 }
 
 }  // namespace evr::fork::menu

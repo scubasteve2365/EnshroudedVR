@@ -291,6 +291,14 @@
     {
       "from": "stage\\EnshroudedVR\\licenses\\EnshroudedVR-fork-MIT.txt",
       "to": "EnshroudedVR\\licenses\\EnshroudedVR-fork-MIT.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\Collect logs.bat",
+      "to": "EnshroudedVR\\Collect logs.bat"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\THIRD-PARTY-NOTICES.txt",
+      "to": "EnshroudedVR\\THIRD-PARTY-NOTICES.txt"
     }
   ],
   "riga": {
@@ -646,6 +654,16 @@
         "from": "stage\\EnshroudedVR\\licenses\\EnshroudedVR-fork-MIT.txt",
         "name": "EnshroudedVR_licenses_EnshroudedVR-fork-MIT.txt",
         "to": "EnshroudedVR\\licenses\\EnshroudedVR-fork-MIT.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\Collect logs.bat",
+        "name": "EnshroudedVR_Collect logs.bat",
+        "to": "EnshroudedVR\\Collect logs.bat"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\THIRD-PARTY-NOTICES.txt",
+        "name": "EnshroudedVR_THIRD-PARTY-NOTICES.txt",
+        "to": "EnshroudedVR\\THIRD-PARTY-NOTICES.txt"
       }
     ],
     "logs": [
@@ -669,6 +687,7 @@
         "root": "game",
         "path": "EnshroudedVR\\logs\\previous_start.log"
       }
-    ]
+    ],
+    "snaps": "EnshroudedVR\\snaps"
   }
 }

@@ -112,6 +112,8 @@ try {
         }
     }
     $source = Join-Path $filesDir $modFolder
+    # Files from a downloaded zip carry a "came from the internet" mark; take it off before they are copied.
+    Get-ChildItem -LiteralPath $filesDir -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
     if (-not (Test-Path -LiteralPath $source)) {
         Write-Host "The $modFolder folder is missing from the files folder. Unzip the whole download again."
         exit 4
@@ -163,6 +165,25 @@ try {
         } else {
             Write-Host "You can install it later from: $vcUrl"
         }
+    }
+    # Warnings: no OpenXR runtime set, Smart App Control on (RELEASE.md "Installer bat").
+    $runtime = $null
+    try { $runtime = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Khronos\OpenXR\1' -Name ActiveRuntime -ErrorAction Stop).ActiveRuntime } catch { }
+    Write-Host ''
+    if (-not $runtime) {
+        Write-Host 'Warning: no OpenXR runtime is set on this PC, so VR cannot start.'
+        Write-Host 'Start SteamVR and choose Settings > OpenXR > Set SteamVR as OpenXR Runtime (or set Virtual Desktop in its streamer app).'
+    } elseif (-not (Test-Path -LiteralPath $runtime)) {
+        Write-Host "Warning: the OpenXR runtime this PC names is missing: $runtime"
+        Write-Host 'Set your headset software as the OpenXR runtime again (SteamVR: Settings > OpenXR).'
+    } else {
+        Write-Host "OpenXR runtime: $runtime"
+    }
+    $sac = $null
+    try { $sac = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -Name VerifiedAndReputablePolicyState -ErrorAction Stop).VerifiedAndReputablePolicyState } catch { }
+    if ($sac -eq 1 -or $sac -eq 2) {
+        Write-Host 'Warning: Windows Smart App Control is on. It can block the mod''s files because they are not signed.'
+        Write-Host 'If the game starts without VR, check Windows Security > App & browser control > Smart App Control.'
     }
     Write-Host ''
     Write-Host 'Done. Start your headset and its runtime (SteamVR or Virtual Desktop), then start Enshrouded from Steam.'

@@ -216,24 +216,53 @@ inline void begin() {
     if (!file) return;
     line("VR start (fork startup log): the first 5 minutes, every 5 s");
     line(memoryText());
-    std::thread([] {
+    std::thread([dir] {
         const int64_t start = nowMs();
-        uint64_t lastPresents = 0;
-        int64_t lastChange = start, dumpedAt = 0;
+        uint64_t lastPresents = 0, lastXr = 0, rateP = 0, rateX = 0;
+        int64_t lastChange = start, dumpedAt = 0, lastTick = start;
         int dumps = 0;
-        while (nowMs() - start < 300000) {
+        bool status = false;
+        std::string lastBoxes;
+        FILETIME c0{}, e0{}, k0{}, u0{};
+        GetProcessTimes(GetCurrentProcess(), &c0, &e0, &k0, &u0);
+        auto cpuOf = [](const FILETIME& k, const FILETIME& u) { return (ULARGE_INTEGER{{k.dwLowDateTime, k.dwHighDateTime}}.QuadPart + ULARGE_INTEGER{{u.dwLowDateTime, u.dwHighDateTime}}.QuadPart) / 10000.0; };
+        double cpuWas = cpuOf(k0, u0);
+        SYSTEM_INFO si{};
+        GetSystemInfo(&si);
+        for (;;) {
             std::this_thread::sleep_for(std::chrono::seconds(5));
-            std::string text = "t+" + std::to_string((nowMs() - start) / 1000) + " s: session " + stateName(sessionState.load()) + ", frames ended " +
-                               std::to_string(xrFrames.load()) + ", game presents " + std::to_string(presents.load());
+            // After 5 minutes the same lines go on every 5 s for the whole session in status.log (TECHNIQUES.md "Stability,
+            // reverse engineering and logging": cheap status lines with memory, for support).
+            if (!status && nowMs() - start >= 300000) {
+                line("startup log ends (5 minutes); status lines go on every 5 s in status.log");
+                std::FILE* s = _wfsopen((dir + L"status.log").c_str(), L"w", _SH_DENYNO);
+                if (s) file = s;   // the old file stays open: another thread may be writing a line
+                status = true;
+            }
+            const int64_t now = nowMs();
+            const double secs = std::max<int64_t>(1, now - lastTick) / 1000.0;
+            const uint64_t pNow = presents.load(), xNow = xrFrames.load();
+            FILETIME c{}, e{}, k{}, u{};
+            GetProcessTimes(GetCurrentProcess(), &c, &e, &k, &u);
+            const double cpuNow = cpuOf(k, u);
+            const double cpu = (cpuNow - cpuWas) / (secs * 1000.0 * std::max<DWORD>(1, si.dwNumberOfProcessors)) * 100.0;
+            cpuWas = cpuNow;
+            rateP = uint64_t((pNow - rateP) / secs); rateX = uint64_t((xNow - rateX) / secs);
+            char rates[160];
+            std::snprintf(rates, sizeof rates, ", game %llu fps, headset frames %llu fps, CPU %.0f%%", (unsigned long long)rateP, (unsigned long long)rateX, cpu);
+            rateP = pNow; rateX = xNow; lastTick = now;
+            std::string text = "t+" + std::to_string((now - start) / 1000) + " s: session " + stateName(sessionState.load()) + ", frames ended " +
+                               std::to_string(xNow) + ", game presents " + std::to_string(pNow) + rates;
             const std::string boxes = dialogs();
-            if (!boxes.empty()) text += ", on the desktop:" + boxes;
-            if (const char* c = callName.load()) {
+            if (boxes != lastBoxes) { text += boxes.empty() ? ", the desktop dialog is gone" : ", on the desktop:" + boxes; lastBoxes = boxes; }   // only when it changes
+            if (const char* cn = callName.load()) {
                 const int64_t ms = nowMs() - callSince.load();
-                if (ms >= 2000) text += std::string(", in OpenXR call ") + c + " for " + std::to_string(ms) + " ms";
+                if (ms >= 2000) text += std::string(", in OpenXR call ") + cn + " for " + std::to_string(ms) + " ms";
             }
             line(text);
+            if (status || (now - start) / 1000 % 30 < 5) line("  " + memoryText());
             // Hang stacks: presents stood still 15 s after they began, or none at all 60 s in; twice at most, 30 s apart.
-            const uint64_t p = presents.load();
+            const uint64_t p = pNow;
             if (p != lastPresents) { lastPresents = p; lastChange = nowMs(); }
             const int64_t still = nowMs() - lastChange;
             if (std::getenv("EVR_FORK_HANG_STACKS") && std::string(std::getenv("EVR_FORK_HANG_STACKS")) == "0") continue;
@@ -243,7 +272,6 @@ inline void begin() {
                 dumpStacks(p ? "the game's presents stopped 15 s ago" : "no present in 60 s");
             }
         }
-        line("startup log ends (5 minutes)");
     }).detach();
 }
 

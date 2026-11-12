@@ -14,6 +14,7 @@ if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $out 'files') | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install\Install Enshrouded VR.bat') -Destination $out
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install\README.txt') -Destination $out
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install\THIRD-PARTY-NOTICES.txt') -Destination $out   # RELEASE.md: top folder
 foreach ($item in Get-ChildItem -LiteralPath $stage) { Copy-Item -LiteralPath $item.FullName -Destination (Join-Path $out 'files') -Recurse }
 Write-Host "release folder: $out"
 if ($Zip) {

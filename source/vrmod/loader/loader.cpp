@@ -20,6 +20,7 @@
 #include <evr/game_build.hpp>
 #include "../fork/fork_game_settings.hpp"   // fork (scubasteve2365)
 #include "../fork/fork_startup_log.hpp"   // fork (scubasteve2365): dialog watch at a VR start, FORK_NOTES.md
+#include "../fork/fork_vr_failed.hpp"   // fork (scubasteve2365): VR DID NOT START, FORK_NOTES.md
 #include "../fork/fork_env_report.hpp"   // fork (scubasteve2365): layers and the previous start, FORK_NOTES.md
 #include <thread>
 #include <algorithm>
@@ -378,12 +379,12 @@ void begin(){
         else if(!runtime)whyNot="the Microsoft Visual C++ x64 runtime is missing (install https://aka.ms/vs/17/release/vc_redist.x64.exe)";
         else if(!g.runtimeGiven&&active.empty())whyNot="no OpenXR runtime is set on this PC (set SteamVR as the OpenXR runtime in its settings)";
         else say("OpenXR runtime: "+(g.runtimeGiven?std::string("given by XR_RUNTIME_JSON"):narrow(active)));
-        if(!whyNot.empty()){g.vr=false;say("VR is not started: "+whyNot);}
+        if(!whyNot.empty()){g.vr=false;say("VR is not started: "+whyNot);::evr::fork::vrfailed::report(whyNot);}   // fork: VR DID NOT START
     }
     g.flat=!g.vr&&g.values.online&&hooks&&runtime;
     if(!g.vr)restoreRenderSettings();
     if(!g.vr&&!g.flat){status(!whyNot.empty()?"Off: VR could not be started - "+whyNot:g.values.online?"Off: the hook library or the Visual C++ runtime is missing":"Off: VR is off and [Online] Sync=0");return;}
-    {const auto put=[](const std::string& s){say(s);};::evr::fork::envreport::previousStart(g.logs,put);::evr::fork::envreport::layers(put);put(::evr::fork::startup::memoryText());}   // fork (scubasteve2365): RigA hang, FORK_NOTES.md
+    {const auto put=[](const std::string& s){say(s);};::evr::fork::envreport::previousStart(g.logs,put);::evr::fork::envreport::keepHistory(g.logs,put);::evr::fork::envreport::layers(put);put(::evr::fork::startup::memoryText());}   // fork (scubasteve2365): RigA hang, FORK_NOTES.md
     g.session=g.logs+L"\\"+wide(stamp(true));CreateDirectoryW(g.session.c_str(),nullptr);g.paths.log=g.session;
     say("this start's folder: logs\\"+narrow(g.session.substr(g.logs.size()+1)));
     g_note=whyNot;

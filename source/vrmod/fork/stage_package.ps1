@@ -74,6 +74,8 @@ Copy-Item -LiteralPath $defaults -Destination $evr
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install\README.txt') -Destination "$evr\README.txt"   # the fork's, for players
 Copy-Item -LiteralPath (Join-Path $mod 'package\README.txt') -Destination "$evr\README-momotori.txt"   # momotori's, with credit
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE') -Destination "$evr\licenses\EnshroudedVR-fork-MIT.txt"   # the fork's additions
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install\THIRD-PARTY-NOTICES.txt') -Destination $evr   # RELEASE.md "Licences"
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install\Collect logs.bat') -Destination $evr   # logs into one zip for a report
 Copy-Item -LiteralPath (Join-Path $refs 'OpenXR-SDK\LICENSE') -Destination "$evr\licenses\OpenXR-SDK-LICENSE.txt"
 Copy-Item -LiteralPath (Join-Path $refs 'minhook\LICENSE.txt') -Destination "$evr\licenses\MinHook-LICENSE.txt"
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -100,7 +102,7 @@ $manifest = [ordered]@{ name = 'Enshrouded VR MOD'; version = $Version; fork_ver
 [IO.File]::WriteAllText("$evr\PACKAGE_MANIFEST.json", ($manifest | ConvertTo-Json -Depth 5), $utf8)
 foreach ($f in (Get-ChildItem -LiteralPath $stage -Recurse -File)) {
     # The READMEs credit momotori's repository by name; no other file may name it (the update check must never reach it).
-    if ($f.Extension -in '.txt', '.json', '.ini' -and $f.Name -notlike 'README*' -and ([IO.File]::ReadAllText($f.FullName) -match 'momotori01/ENSHROUDED')) { throw "momotori's repository named in $($f.FullName)" }
+    if ($f.Extension -in '.txt', '.json', '.ini' -and $f.Name -notlike 'README*' -and $f.Name -notlike 'THIRD-PARTY*' -and ([IO.File]::ReadAllText($f.FullName) -match 'momotori01/ENSHROUDED')) { throw "momotori's repository named in $($f.FullName)" }
 }
 "STAGE $stage : $($files.Count + 1) files"
 $files | ForEach-Object { "$($_.sha256)  $($_.path)" }

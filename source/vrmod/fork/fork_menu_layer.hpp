@@ -17,6 +17,8 @@
 #include "fork_dualsense.hpp"
 #include "fork_steady_hud.hpp"
 #include "fork_version.hpp"
+#include "fork_snapshot.hpp"
+#include "fork_vr_failed.hpp"
 #include <evr/vr_settings.hpp>
 #include <evr/vulkan.hpp>
 #include <evr/openxr_client.hpp>
@@ -215,7 +217,7 @@ public:
     // 1300..1920 x 0..280, action bar with the held item's hints 420..1500 x 880..1080. When an element has its own size or
     // place, the plate is cut into those four (each moved and sized on its own) and the pieces between them (where they
     // were): bands at the elements' top and bottom edges, the gaps in each band. 11 quads at most (momotori's limit is 12).
-    struct HudElem { double size = 1, x = 0, y = 0; };
+    struct HudElem { double size = 1, x = 0, y = 0; bool lock = false; };
     void splitHud(evr::UiQuadPlacement& p, float rx, float ry, float rz, float ux, float uy, float uz) {
         bool own = false;
         for (size_t i = 1; i < hudElems_.size(); ++i)
@@ -418,6 +420,7 @@ private:
         wchar_t ini[MAX_PATH * 2]{};
         const DWORD n = GetEnvironmentVariableW(L"EVR_SETTINGS_INI", ini, DWORD(std::size(ini)));
         if (n && n < std::size(ini)) iniPath_ = ini;
+        if (evr::settings::get(readIni(), "Fork", "Developer") == "1") menu_.tabs.push_back(developerTab());   // hidden by default
         loadSettings();
         installHooks();
         say("menu ready: hold both sticks 0.5 s or press Insert; settings " + std::string(iniPath_.empty() ? "not saved (no EVR_SETTINGS_INI)" : "in EnshroudedVR.ini"));
@@ -470,7 +473,7 @@ private:
                 const auto v = evr::settings::get(ini, "Fork", std::string("Hud") + hudSuffix(i) + what);
                 try { return v.empty() ? def : std::stod(v); } catch (...) { return def; }
             };
-            hudElems_[i] = {num("Size", 1.0), num("X", 0.0), num("Y", 0.0)};
+            hudElems_[i] = {num("Size", 1.0), num("X", 0.0), num("Y", 0.0), num("Lock", 0.0) != 0};
         }
     }
     // the Size / Horizontal / Vertical rows edit the element chosen in "Adjust": their keys and values follow it
@@ -483,14 +486,21 @@ private:
             if (Row* r = menu_.find(ids[k])) {
                 r->key = std::string("Hud") + hudSuffix(i) + what[k];
                 r->number = k == 0 ? hudElems_[i].size : k == 1 ? hudElems_[i].x : hudElems_[i].y;
+                r->blocked = hudElems_[i].lock ? "Locked. Set Lock to Off to change it." : "";
             }
+        if (Row* l = menu_.find("hud_lock")) l->choice = hudElems_[i].lock ? 1 : 0;
     }
     void save(const Row& r) {
         if (iniPath_.empty() || r.section.empty()) return;
         auto ini = readIni();
         ini = evr::settings::set(ini, r.section, r.key, saveText(r));
         // Stereo: momotori's AlternateEyes alone would be the plain alternate eye; ours is his depth rebuild with history (EyeWarp 2)
-        if (r.id == "stereo") ini = evr::settings::set(ini, "Picture", "EyeWarp", r.choice == 1 ? "2" : "0");
+        if (r.id == "stereo" || r.id == "alt_method") {
+            const Row* s = menu_.find("stereo");
+            const Row* m = menu_.find("alt_method");   // Developer tab: 2 (default) or 3
+            const std::string method = m ? saveText(*m) : (evr::settings::get(ini, "Fork", "AltEyeMethod") == "3" ? "3" : "2");
+            ini = evr::settings::set(ini, "Picture", "EyeWarp", s && s->choice == 1 ? method : "0");
+        }
         const auto temp = iniPath_ + L".menu-new";
         {
             std::ofstream f(temp, std::ios::binary | std::ios::trunc);
@@ -596,6 +606,11 @@ private:
         if (now - lastHookCheck_ >= 2000) {
             lastHookCheck_ = now;
             refreshPicture();
+            if (Row* v = menu_.find("vr_status")) {
+                const std::string failed = vrfailed::current();
+                v->info = !failed.empty() ? "DID NOT START" : startup::sessionState.load() == 5 ? "Running" : "Starting";
+                v->tip = failed.empty() ? "Whether VR is running." : "VR DID NOT START: " + failed + ". What to do: " + vrfailed::stepFor(failed);
+            }
             const HMODULE h = hooksModule();
             if (h && h != hooks_) {
                 hooks_ = h;
@@ -613,6 +628,7 @@ private:
         case Event::Opened:
             place(xr);
             say("menu opened by " + o.opener);
+            facingAway(xr);
             break;
         case Event::Closed:
             say("menu closed by " + o.opener + "; its quad was in " + std::to_string(submitted_) + " frames so far, " +
@@ -624,6 +640,13 @@ private:
         case Event::Changed:
             if (Row* r = menu_.find(o.rowId)) {
                 if (r->id == "hud_element") pointHudRows();
+                if (r->id == "hud_lock") {
+                    const Row* e = menu_.find("hud_element");
+                    const size_t i = e ? size_t(e->choice) : 0;
+                    hudElems_[i].lock = r->choice == 1;
+                    saveKey("Fork", std::string("Hud") + hudSuffix(i) + "Lock", r->choice == 1 ? "1" : "0");
+                    pointHudRows();
+                }
                 if (r->id == "hud_size" || r->id == "hud_x" || r->id == "hud_y") {
                     const Row* e = menu_.find("hud_element");
                     auto& h = hudElems_[e ? size_t(e->choice) : 0];
@@ -664,12 +687,70 @@ private:
             place(xr);
             menu_.note = request ? "Recentered." : "Recentered the menu (the view recenters in a world only).";
             say(std::string("recenter ") + (request ? "requested" : "menu only"));
+        } else if (id == "close") {
+            const Outcome c = menu_.closeNow("menu row");
+            if (c.sound != Sound::None) play(c.sound, volume());
+            say("menu closed by its Close row");
+        } else if (id == "reset_defaults") {
+            resetDefaults(xr);
+        } else if (id == "snapshot" || id == "snapshot_series") {
+            menu_.closeNow("snapshot");
+            say(id + ": the menu closed, pictures follow");
+            snapshot::start(id == "snapshot_series", [this](const std::string& s) { say(s); });
         } else if (id == "vr_baseline" || id == "vr_performance") {
             menu_.note = applyGameSettings(id == "vr_performance");
             say(id + ": " + menu_.note);
         }
     }
     std::string applyGameSettings(bool performance);   // fork_menu_game_settings.hpp
+
+    // One ini key outside a row (the HUD parts' Lock and places).
+    void saveKey(const std::string& section, const std::string& key, const std::string& value) {
+        if (iniPath_.empty()) return;
+        auto ini = evr::settings::set(readIni(), section, key, value);
+        const auto temp = iniPath_ + L".menu-new";
+        { std::ofstream f(temp, std::ios::binary | std::ios::trunc); f.write(ini.data(), std::streamsize(ini.size())); }
+        if (!MoveFileExW(temp.c_str(), iniPath_.c_str(), MOVEFILE_REPLACE_EXISTING)) say("could not save " + key);
+    }
+    // Reset to defaults: every saved row of this menu and every HUD part back to its default; the game's settings stay.
+    void resetDefaults(const XrAccess& xr) {
+        auto fresh = enshroudedTabs();
+        fresh.push_back(developerTab());
+        int n = 0;
+        for (auto& t : menu_.tabs)
+            for (auto& r : t.rows) {
+                if (r.section.empty() || r.kind == Kind::Action || r.kind == Kind::Info) continue;
+                for (const auto& ft : fresh)
+                    for (const auto& fr : ft.rows)
+                        if (fr.id == r.id) { r.choice = fr.choice; r.number = fr.number; save(r); ++n; }
+            }
+        for (size_t i = 0; i < hudElems_.size(); ++i) {
+            hudElems_[i] = HudElem{};
+            for (const char* what : {"Size", "X", "Y"}) saveKey("Fork", std::string("Hud") + hudSuffix(i) + what, std::string(what) == "Size" ? "1" : "0");
+            saveKey("Fork", std::string("Hud") + hudSuffix(i) + "Lock", "0");
+        }
+        if (Row* e = menu_.find("hud_element")) e->choice = 0;
+        pointHudRows();
+        applyLive();
+        place(xr);
+        recenterHud();
+        menu_.note = "Done. " + std::to_string(n) + " settings and the HUD parts back to their defaults.";
+        say("reset to defaults: " + std::to_string(n) + " rows and " + std::to_string(hudElems_.size()) + " HUD parts");
+    }
+    // Opening the menu while facing well away from the fixed HUD (over 60 degrees) recenters the HUD too
+    // (STANDARDS.md "Mod menu standard", Layout and look). The menu itself always opens in front of the head.
+    void facingAway(const XrAccess& xr) {
+        const Row* mode = menu_.find("hud_mode");
+        if (!mode || mode->choice != 0 || !hudPlaced_) return;
+        if ((xr.head.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT) == 0) return;
+        auto yawOf = [](const XrQuaternionf& q) { return std::atan2(-2 * (q.x * q.z + q.w * q.y), -(1 - 2 * (q.x * q.x + q.y * q.y))); };
+        float d = yawOf(xr.head.pose.orientation) - yawOf(hudOrigin_.orientation);
+        while (d > 3.14159265f) d -= 6.2831853f;
+        while (d < -3.14159265f) d += 6.2831853f;
+        if (std::fabs(d) <= 1.0472f) return;
+        recenterHud();
+        say("menu opened facing " + std::to_string(int(std::fabs(d) * 57.2958f)) + " degrees away from the HUD: HUD recentered");
+    }
 
     // Where the menu opens: ahead of the head's heading (level, yaw only), distance, height and side from Mod Menu.
     void place(const XrAccess& xr) {

@@ -1,0 +1,30 @@
+Enshrouded VR (scubasteve2365 fork): third-party notices
+========================================================
+
+This package contains or is built from the following. Licence texts are in EnshroudedVR\licenses.
+
+Enshrouded VR MOD by momotori (momotori01)
+  github.com/momotori01/ENSHROUDED-VR-MOD
+  The base of this mod: the loader (dinput8.dll), the hooks (evr_hooks.dll), the Vulkan layer (evr_diagnostic.dll), the
+  two replacement shaders and the session profile in EnshroudedVR\data. Released under the Unlicense (public domain);
+  credited here although the Unlicense does not ask for it. His README: EnshroudedVR\README-momotori.txt.
+
+Fork additions by scubasteve2365
+  github.com/scubasteve2365/EnshroudedVR
+  The mod menu, HUD and menu placement, picture modes, logging and the installer. MIT licence:
+  EnshroudedVR\licenses\EnshroudedVR-fork-MIT.txt.
+
+Khronos OpenXR SDK (openxr_loader.dll, OpenXR headers)
+  github.com/KhronosGroup/OpenXR-SDK
+  Apache License 2.0: EnshroudedVR\licenses\OpenXR-SDK-LICENSE.txt.
+
+MinHook (function hooking, built into the DLLs)
+  github.com/TsudaKageyu/minhook
+  BSD 2-Clause licence: EnshroudedVR\licenses\MinHook-LICENSE.txt.
+
+Vulkan headers (used to build the DLLs only)
+  github.com/KhronosGroup/Vulkan-Headers
+  Apache License 2.0 or MIT.
+
+Not included: no file of Enshrouded itself (its program, assets, shaders or saves) is in this package. Enshrouded is a
+game by Keen Games; this is a fan mod, not made or approved by Keen Games.

@@ -10,6 +10,7 @@
 #include <evr/openxr_client.hpp>
 #include "../fork/fork_menu_game_settings.hpp"   // fork (scubasteve2365): mod menu, FORK_NOTES.md
 #include "../fork/fork_alt_eye.hpp"   // fork (scubasteve2365): alternate eye mode 3, FORK_NOTES.md
+#include "../fork/fork_xr_start.hpp"   // fork (scubasteve2365): -32 retry, VR DID NOT START, FORK_NOTES.md
 #include "../fork/fork_present_mode.hpp"   // fork (scubasteve2365): VSync held off, FORK_NOTES.md
 #include <atomic>
 #include <map>
@@ -300,7 +301,7 @@ VKAPI_ATTR VkResult VKAPI_CALL evrCreateInstance(const VkInstanceCreateInfo *inf
     {
         if (preflightCandidate(*info, fixture))
         {
-            preflight = std::make_shared<diagnostic::XrPreflight>();
+            preflight = ::evr::fork::xrstart::makeWithRetry([] { return std::make_shared<diagnostic::XrPreflight>(); });   // fork: -32 retry
             preflight->validateApi(info->pApplicationInfo ? info->pApplicationInfo->apiVersion : 0);
             // Pre-instance layer entry points may use the loader's four-argument
             // chain ABI, despite being returned by a downstream GIPA (RenderDoc
@@ -320,7 +321,7 @@ VKAPI_ATTR VkResult VKAPI_CALL evrCreateInstance(const VkInstanceCreateInfo *inf
         }
     }
     catch (const std::exception &e)
-    { preflight.reset(); info = original; note("preflight_fallback", "\"phase\":\"instance_plan\",\"reason\":" + jsonString(e.what())); }
+    { preflight.reset(); info = original; note("preflight_fallback", "\"phase\":\"instance_plan\",\"reason\":" + jsonString(e.what())); ::evr::fork::vrfailed::report(e.what()); }   // fork: VR DID NOT START
     auto r = create(info, allocator, result);
     if (r != VK_SUCCESS && info != original)
     {

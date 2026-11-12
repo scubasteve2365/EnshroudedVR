@@ -435,7 +435,7 @@ inline void present(VkQueue queue,const VkPresentInfoKHR* p,VkPresentInfoKHR& re
             if(!preflight){state.failed=true;note("screen_xr_failed","\"where\":\"session\",\"reason\":\"OpenXR was not prepared for this instance\"");return;}
             const auto gpu=preflight->runtimeGpu(dd.instance);
             const int made=createLiveNativeXr(dd.instance,gpu,dd.device,dd.fixtureBinding->queueFamily,eyeScale(),diagnostic::maximumNativeDiagnosticFrames);
-            if(made||!liveNativeXr){state.failed=true;note("screen_xr_failed","\"where\":\"session\",\"result\":"+std::to_string(made));return;}
+            if(made||!liveNativeXr){state.failed=true;note("screen_xr_failed","\"where\":\"session\",\"result\":"+std::to_string(made));::evr::fork::vrfailed::report("the headset session could not be made (result "+std::to_string(made)+")");return;}   // fork: VR DID NOT START
             liveNativeXr->log->event("screen_xr_session","\"eye_scale\":"+std::to_string(eyeScale())+",\"present\":"+std::to_string(presents.load())+",\"thread\":"+std::to_string(GetCurrentThreadId()));
         }
         auto& live=*liveNativeXr;
@@ -455,6 +455,7 @@ inline void present(VkQueue queue,const VkPresentInfoKHR* p,VkPresentInfoKHR& re
     }catch(const std::exception& e){
         if(++state.failures<=5)note("screen_xr_failed","\"where\":\"present\",\"reason\":"+jsonString(e.what()));
         if(state.failures>=5||!liveNativeXr)state.failed=true;   // no session could be made: not tried on every present
+        if(!liveNativeXr)::evr::fork::vrfailed::report(std::string("the headset session could not be made: ")+e.what());   // fork: VR DID NOT START
         try{if(liveNativeXr&&liveNativeXr->xr&&liveNativeXr->xr->hasPendingFrame())liveNativeXr->xr->abortFrame("screen_frame_failure");}catch(...){}
     }
 }

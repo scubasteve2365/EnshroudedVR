@@ -5,6 +5,7 @@
 #include <evr/openxr_dispatch.hpp>
 #include <evr/process_exit.hpp>
 #include <openxr/openxr_platform.h>
+#include "../fork/fork_xr_start.hpp"   // fork (scubasteve2365): extensions and blend modes in startup.log, FORK_NOTES.md
 #include <filesystem>
 
 namespace evr::diagnostic
@@ -126,6 +127,7 @@ public:
             systemInfo.formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY;
             check(function<PFN_xrGetSystem>("xrGetSystem")(instance, &systemInfo, &system), "preflight xrGetSystem");
             check(function<PFN_xrGetInstanceProperties>("xrGetInstanceProperties")(instance, &properties), "preflight properties");
+            ::evr::fork::xrstart::logInfo(loader, gipa, instance, system);   // fork (scubasteve2365): FORK_NOTES.md
             check(function<PFN_xrGetVulkanGraphicsRequirementsKHR>("xrGetVulkanGraphicsRequirementsKHR")(instance, system, &requirements), "preflight Vulkan requirements");
             instanceExtensions = queryNames(function<PFN_xrGetVulkanInstanceExtensionsKHR>("xrGetVulkanInstanceExtensionsKHR"));
             deviceExtensions = queryNames(function<PFN_xrGetVulkanDeviceExtensionsKHR>("xrGetVulkanDeviceExtensionsKHR"));

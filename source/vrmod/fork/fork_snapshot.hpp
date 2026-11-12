@@ -1,0 +1,163 @@
+#pragma once
+// Fork (scubasteve2365): snapshot tools in the mod menu's Developer tab (STANDARDS.md "Mod menu standard", Behaviour;
+// TECHNIQUES.md "Stability, reverse engineering and logging"). Built on momotori's eye history (include/evr/eye_history.hpp):
+// it keeps both eyes at half size every 0.5 s for the last 10 s, and evrSaveEyeHistory() writes them as
+// native-xr/frame-<n>-eye-<e>.ppm in the start's log folder. Here, after the menu has closed:
+//   - Snapshot: one pair, about 1.5 s after closing.
+//   - Snapshot series: 5 pairs 1 s apart, from 3 s after closing (saved 8 s after closing, pairs 7, 6, 5, 4 and 3 s in).
+// Each pair becomes one JPEG, left eye | right eye, in EnshroudedVR\snaps\ and is listed in snaps\index.txt (what
+// `lab.py <Game> riga_snaps EnshroudedVR\snaps` reads). The .ppm files of the save are deleted afterwards (about 11 MB each).
+#include <windows.h>
+#include <wincodec.h>
+#pragma comment(lib, "windowscodecs.lib")
+#pragma comment(lib, "ole32.lib")
+#ifdef small
+#undef small   // rpcndr.h (through wincodec.h) defines small as char; the menu fonts use the name
+#endif
+
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <fstream>
+#include <functional>
+#include <map>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace evr::fork::snapshot {
+
+inline std::atomic<bool> busy{false};
+
+inline std::wstring modFolder() {
+    wchar_t exe[MAX_PATH * 2]{};
+    GetModuleFileNameW(nullptr, exe, DWORD(std::size(exe)));
+    std::wstring d(exe);
+    return d.substr(0, d.find_last_of(L"\\/")) + L"\\EnshroudedVR";
+}
+inline std::wstring newestStartFolder() {
+    const std::wstring logs = modFolder() + L"\\logs";
+    std::vector<std::wstring> f;
+    WIN32_FIND_DATAW d{};
+    const HANDLE h = FindFirstFileW((logs + L"\\20*").c_str(), &d);
+    if (h == INVALID_HANDLE_VALUE) return {};
+    do if (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) f.push_back(d.cFileName); while (FindNextFileW(h, &d));
+    FindClose(h);
+    if (f.empty()) return {};
+    std::sort(f.begin(), f.end());
+    return logs + L"\\" + f.back() + L"\\native-xr";
+}
+inline bool readPpm(const std::wstring& path, uint32_t& w, uint32_t& h, std::vector<uint8_t>& rgb) {
+    std::ifstream in(path, std::ios::binary);
+    std::string magic;
+    int max = 0;
+    if (!(in >> magic >> w >> h >> max) || magic != "P6" || max != 255 || !w || !h || w > 16384 || h > 16384) return false;
+    in.get();
+    rgb.resize(size_t(w) * h * 3);
+    return bool(in.read(reinterpret_cast<char*>(rgb.data()), std::streamsize(rgb.size())));
+}
+// Left | right side by side, as a JPEG (WIC, quality 0.9).
+inline bool writePair(const std::wstring& path, uint32_t w, uint32_t h, const std::vector<uint8_t>& l, const std::vector<uint8_t>& r) {
+    const uint32_t W = w * 2;
+    std::vector<uint8_t> bgr(size_t(W) * h * 3);
+    for (uint32_t y = 0; y < h; ++y)
+        for (uint32_t x = 0; x < W; ++x) {
+            const auto& src = x < w ? l : r;
+            const size_t s = (size_t(y) * w + (x % w)) * 3, d = (size_t(y) * W + x) * 3;
+            bgr[d] = src[s + 2]; bgr[d + 1] = src[s + 1]; bgr[d + 2] = src[s];
+        }
+    IWICImagingFactory* factory = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)))) return false;
+    bool ok = false;
+    IWICStream* stream = nullptr;
+    IWICBitmapEncoder* encoder = nullptr;
+    IWICBitmapFrameEncode* frame = nullptr;
+    IPropertyBag2* bag = nullptr;
+    if (SUCCEEDED(factory->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
+        SUCCEEDED(factory->CreateEncoder(GUID_ContainerFormatJpeg, nullptr, &encoder)) && SUCCEEDED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) &&
+        SUCCEEDED(encoder->CreateNewFrame(&frame, &bag))) {
+        PROPBAG2 option{};
+        option.pstrName = const_cast<LPOLESTR>(L"ImageQuality");
+        VARIANT value{};
+        value.vt = VT_R4;
+        value.fltVal = 0.9f;
+        bag->Write(1, &option, &value);
+        WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;
+        ok = SUCCEEDED(frame->Initialize(bag)) && SUCCEEDED(frame->SetSize(W, h)) && SUCCEEDED(frame->SetPixelFormat(&format)) &&
+             format == GUID_WICPixelFormat24bppBGR && SUCCEEDED(frame->WritePixels(h, W * 3, UINT(bgr.size()), bgr.data())) &&
+             SUCCEEDED(frame->Commit()) && SUCCEEDED(encoder->Commit());
+    }
+    if (bag) bag->Release();
+    if (frame) frame->Release();
+    if (encoder) encoder->Release();
+    if (stream) stream->Release();
+    factory->Release();
+    return ok;
+}
+
+// series: false = one pair, true = 5 pairs 1 s apart.
+inline void start(bool series, std::function<void(const std::string&)> say) {
+    if (busy.exchange(true)) { say("snapshot: one is still being saved"); return; }
+    std::thread([series, say] {
+        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        std::string result;
+        try {
+            std::this_thread::sleep_for(std::chrono::milliseconds(series ? 8000 : 1500));
+            HMODULE self = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&start), &self);
+            using Ask = int (*)();
+            using Saved = uint64_t (*)();
+            const auto ask = self ? reinterpret_cast<Ask>(GetProcAddress(self, "evrSaveEyeHistory")) : nullptr;
+            const auto saved = self ? reinterpret_cast<Saved>(GetProcAddress(self, "evrEyeHistorySaved")) : nullptr;
+            if (!ask || !saved) throw std::runtime_error("the eye history is not in this build");
+            const uint64_t before = saved();
+            ask();
+            for (int i = 0; i < 300 && saved() == before; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            if (saved() == before) throw std::runtime_error("the eye history was not saved in 30 s (no VR world running?)");
+            const std::wstring dir = newestStartFolder();
+            std::map<uint64_t, int> frames;   // frame -> eyes found
+            WIN32_FIND_DATAW d{};
+            const HANDLE h = FindFirstFileW((dir + L"\\frame-*-eye-*.ppm").c_str(), &d);
+            if (h != INVALID_HANDLE_VALUE) {
+                do { uint64_t n = 0; int e = 0; if (swscanf_s(d.cFileName, L"frame-%llu-eye-%d.ppm", &n, &e) == 2) frames[n] |= 1 << e; } while (FindNextFileW(h, &d));
+                FindClose(h);
+            }
+            std::vector<uint64_t> pairs;
+            for (auto it = frames.rbegin(); it != frames.rend(); ++it) if (it->second == 3) pairs.push_back(it->first);   // newest first
+            std::vector<uint64_t> chosen;
+            if (!series) { if (!pairs.empty()) chosen.push_back(pairs[0]); }
+            else for (size_t k = 10; k >= 2 && k <= 10; k -= 2) if (k < pairs.size()) chosen.push_back(pairs[k]);   // 3, 4, 5, 6, 7 s after closing
+            if (chosen.empty()) throw std::runtime_error("no picture of both eyes in the history");
+            const std::wstring snaps = modFolder() + L"\\snaps";
+            CreateDirectoryW(snaps.c_str(), nullptr);
+            SYSTEMTIME t{};
+            GetLocalTime(&t);
+            wchar_t stamp[32];
+            swprintf_s(stamp, L"%04d%02d%02d-%02d%02d%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+            std::string names;
+            int k = 0;
+            for (const uint64_t n : chosen) {
+                uint32_t w0 = 0, h0 = 0, w1 = 0, h1 = 0;
+                std::vector<uint8_t> l, r;
+                const std::wstring base = dir + L"\\frame-" + std::to_wstring(n) + L"-eye-";
+                if (!readPpm(base + L"0.ppm", w0, h0, l) || !readPpm(base + L"1.ppm", w1, h1, r) || w0 != w1 || h0 != h1) continue;
+                const std::wstring name = std::wstring(L"snap-") + stamp + L"-" + std::to_wstring(++k) + L".jpg";
+                if (!writePair(snaps + L"\\" + name, w0, h0, l, r)) continue;
+                std::string narrow(name.begin(), name.end());
+                std::ofstream(snaps + L"\\index.txt", std::ios::app) << narrow << "\n";
+                names += (names.empty() ? "" : ", ") + narrow;
+            }
+            for (const auto& [n, eyes] : frames)
+                for (int e = 0; e < 2; ++e) DeleteFileW((dir + L"\\frame-" + std::to_wstring(n) + L"-eye-" + std::to_wstring(e) + L".ppm").c_str());
+            if (names.empty()) throw std::runtime_error("the pictures could not be written");
+            result = std::string("snapshot") + (series ? " series" : "") + " saved in EnshroudedVR\\snaps: " + names;
+        } catch (const std::exception& e) {
+            result = std::string("snapshot failed: ") + e.what();
+        }
+        say(result);
+        CoUninitialize();
+        busy = false;
+    }).detach();
+}
+
+}  // namespace evr::fork::snapshot
