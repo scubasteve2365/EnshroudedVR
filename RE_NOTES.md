@@ -241,7 +241,7 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 
 ## RigA hang on 0.1.1 (2026-11-12)
 
-- Steve's 0.1.1 start on RigA, 10:55 RigA time (`C:\VRLab\evidence\EnshroudedVRÂ‚6-11-12iga_20261112_111216_EnshroudedVR_logs_startup.log`
+- Steve's 0.1.1 start on RigA, 10:55 RigA time (`C:\VRLab\evidence\EnshroudedVR‚6-11-12iga_20261112_111216_EnshroudedVR_logs_startup.log`
   and `_loader.log`): loader fine (game build accepted, render settings, OpenXR prepared, waiting for a world), then the
   game's presents stop at 31 and stay there for the 55 s until he closed it. No `xrCreateSession ...` line, no OpenXR call
   running for 2 s, no dialog on the desktop. On RigB the same build creates the session at present 30 to 31 and runs on.
@@ -254,7 +254,7 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   stacks in startup.log (every thread, module+offset, when presents stand still 15 s; off with `EVR_FORK_HANG_STACKS=0`).
   Proven on RigB with `[Environment] EVR_FORK_TEST_STALL=900` (present 900 sleeps 25 s): the dump named the present thread
   in `evr_diagnostic.dll` under `SteamOverlayVulkanLayer64.dll` and `enshrouded.exe`, and the game ran on after
-  (`C:\VRLab\evidence\EnshroudedVRÂ‚6-11-12\hang_stacks_test\startup.log`). RigB's implicit Vulkan layers: RenderDoc, Steam
+  (`C:\VRLab\evidence\EnshroudedVR‚6-11-12\hang_stacks_test\startup.log`). RigB's implicit Vulkan layers: RenderDoc, Steam
   overlay, Steam Fossilize; no implicit OpenXR layers.
 
 ## VSync and frame cap held off during VR, build 26430625, 2026-11-10
