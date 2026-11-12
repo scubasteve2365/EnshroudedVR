@@ -488,3 +488,20 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - Most likely: the OpenXR session start blocks while the SteamVR dashboard is open (momotori's code, in build 1 and every
   later build). Not proven on RigA.
 
+## RigA black screen: repro on RigB, no hang (2026-11-12, RigB clock 00:03 to 00:15, `C:/VRLab/evidence/EnshroudedVR/2026-11-12/black`)
+
+- Steve: the SteamVR dashboard was not open at the start (he opened it afterwards); he often starts games from it.
+- `fork/black_screen_repro.py`, five starts, all reached VR (to_game "VR running") in 77 to 78 s, session focused:
+  current build (a) 60 s after another OpenXR app (momotori's `evr_xr_probe`, 900 frames) closed, (b) under the dashboard
+  (`vrcmd --showdashboard`), (c) plain; build 1 (rebuilt from commit 7673db4, the code staged 2026-11-07 10:07 that RigA
+  runs; binaries not byte-identical) (a) and (b). `hang_stacks.py` was ready for a hang; none came.
+- So the cause is specific to RigA (real headset and driver, RTX 5090, the order with Rift Apart, or something on the
+  desktop). RigA's watcher sends no .jsonl, so the session states were out of reach. Added so the next RigA start tells:
+  - `EnshroudedVR\logs\startup.log` (layer, `fork/fork_startup_log.hpp`): session state changes at once, then every 5 s
+    for 5 minutes the state, frames ended, the game's own presents, and an OpenXR call running 2 s or more (from
+    momotori's `timed()`); `xrCreateSession` before and after. Checked on RigB: idle to focused within a second of
+    `xrCreateSession`, frames climbing.
+  - The loader log notes any dialog box the game shows on the desktop (class #32770) with its text, every 5 s for 5
+    minutes, when it appears or goes (a box held on the desktop would show nothing in the headset and give no SteamVR
+    session). `fork_dialog_tests`: its own message box found with title and text.
+  - `lab.json` riga logs: `startup.log`, `startup.old.log`.

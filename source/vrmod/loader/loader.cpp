@@ -19,6 +19,8 @@
 #include <evr/recommended_graphics.hpp>
 #include <evr/game_build.hpp>
 #include "../fork/fork_game_settings.hpp"   // fork (scubasteve2365)
+#include "../fork/fork_startup_log.hpp"   // fork (scubasteve2365): dialog watch at a VR start, FORK_NOTES.md
+#include <thread>
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -408,6 +410,9 @@ void begin(){
         // 2026-10-14 12:39: "preflight requires explicit absolute runtime/loader paths" - the Mock tests had always
         // named their runtime.
         if(!g.runtimeGiven&&!g.activeRuntime.empty()){setEnvironment(L"XR_RUNTIME_JSON",g.activeRuntime);say("XR_RUNTIME_JSON set to the PC's active OpenXR runtime");}
+        // fork (scubasteve2365): a box the game shows on the desktop holds a start with nothing in the headset (RigA,
+        // 2026-11-11): every 5 s for 5 minutes, its dialogs and their text into this log (fork/fork_startup_log.hpp)
+        std::thread([]{std::string last;for(int i=0;i<60;++i){Sleep(5000);const auto d=::evr::fork::startup::dialogs();if(d!=last){say(d.empty()?"desktop: no dialog of the game now":"desktop: the game shows"+d);last=d;}}}).detach();
         say(std::string("environment of a VR start set (shadow receiver shader ")+(shaders.shadowReceiver.empty()?"no":"yes")+", GI probe shader "+(shaders.giProbe.empty()?"no":"yes")+", C runtime copy "+(g_put?"yes":"no")+")");
     }
     // [Environment] of the settings file, on top (tests, looking into a problem).

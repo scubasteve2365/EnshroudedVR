@@ -155,6 +155,10 @@ Nothing to add on RigA. Watcher version 5 finds the game folder from the Steam a
 7. The earlier Enshrouded lab folder (session 1, cutscene camera anchor) is not on RigB: nothing under
    `C:\VRLab\games` or `C:\VRLab\evidence`, and no lab repo commit mentions Enshrouded. Where are those notes, if anywhere?
 
+## RigA black screen (2026-11-11 evening)
+
+RigA runs build 1. Three starts stopped after "waiting for a world" with no SteamVR session (fpsVR). Not reproduced on RigB in five starts (after another VR app, under the dashboard, plain; build 1 and current). The current build writes `startup.log` and logs desktop dialogs in the loader log, both fetched by `riga_logs`, so the next RigA start shows where it stops. RE_NOTES "RigA black screen".
+
 ## Baseline table (reference section 2a, updated 2026-11-11)
 
 Source: `C:\VRLab\reference\VR_Modding_Preferences_and_Lessons.md` on RigB (v1.5, VRLab commit 1545642). **Every item

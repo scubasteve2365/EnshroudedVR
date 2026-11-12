@@ -638,6 +638,14 @@
       {
         "root": "game",
         "path": "EnshroudedVR\\logs\\game_speed.log"
+      },
+      {
+        "root": "game",
+        "path": "EnshroudedVR\\logs\\startup.log"
+      },
+      {
+        "root": "game",
+        "path": "EnshroudedVR\\logs\\startup.old.log"
       }
     ]
   }

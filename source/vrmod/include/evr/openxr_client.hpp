@@ -141,7 +141,9 @@ class OpenXrClient : private OpenXrDispatch
     template <class Call> XrResult timed(const char *what, Call &&call)
     {
         const auto start = std::chrono::steady_clock::now();
+        ::evr::fork::startup::callBegin(what);   // fork (scubasteve2365): startup.log names a call that does not return
         const XrResult r = call();
+        ::evr::fork::startup::callEnd();
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         if (ms >= 150 && slowCalls.fetch_add(1) < 300)
         {
@@ -831,7 +833,9 @@ class OpenXrClient : private OpenXrDispatch
         XrSessionCreateInfo sci{XR_TYPE_SESSION_CREATE_INFO};
         sci.next = &binding;
         sci.systemId = system;
+        ::evr::fork::startup::note("xrCreateSession ...");   // fork (scubasteve2365): startup.log
         xrCheck(xrCreateSession(instance, &sci, &session), "xrCreateSession");
+        ::evr::fork::startup::note("xrCreateSession returned");
         XrReferenceSpaceCreateInfo space{XR_TYPE_REFERENCE_SPACE_CREATE_INFO};
         space.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
         space.poseInReferenceSpace = identityPose();
@@ -994,6 +998,7 @@ class OpenXrClient : private OpenXrDispatch
                 {
                     state = s.state;
                     log.event("session_state", "\"state\":" + std::to_string(state));
+                    ::evr::fork::startup::noteState(int(state));   // fork (scubasteve2365): startup.log, FORK_NOTES.md
                     if (state == XR_SESSION_STATE_READY && !running)
                     {
                         XrSessionBeginInfo b{XR_TYPE_SESSION_BEGIN_INFO};
@@ -1251,7 +1256,7 @@ class OpenXrClient : private OpenXrDispatch
             }
         lastShownTime = fs.predictedDisplayTime;
         lastBegunTime = std::max<XrTime>(lastBegunTime, fs.predictedDisplayTime);
-        frames++;
+        frames++;++::evr::fork::startup::xrFrames;   // fork: startup.log
         pending = {};staleOverride = {};
         pending.active = true;
         pending.snapshot.frame = frames;
@@ -1352,7 +1357,7 @@ class OpenXrClient : private OpenXrDispatch
         // back, the hands' sample refused it and the session ended - the headset showed the flat plate)
         time = std::max<XrTime>(time, lastBegunTime + 1000000);
         lastBegunTime = time;
-        frames++;
+        frames++;++::evr::fork::startup::xrFrames;   // fork: startup.log
         ++refresh.gameFrames;
         pending = {};staleOverride = {};
         pending.active = true;pending.async = true;

@@ -62,6 +62,7 @@ inline DWORD WINAPI dsStart(void*) {
     ds::install();
     return 0;
 }
+inline const bool startupLogStarted = (evr::fork::startup::begin(), true);   // fork: startup.log from the layer's load
 inline const bool dsStarted = (CloseHandle(CreateThread(nullptr, 0, dsStart, nullptr, 0, nullptr)), true);
 }  // namespace evr::fork::menu
 

@@ -89,6 +89,10 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 | `source/vrmod/layer/native_xr.hpp` | EVR_EYE_WARP parse; keep lambda; the warp's draw call; before momotori's warp check | `3` accepted; `alt::skipKeep`; `drawMode3` when mode 3; `alt::sameMomentCheck` | Mode 3, same-moment check | Check live 2026-11-11 |
 | `source/vrmod/layer/diagnostic_layer.cpp` | top includes | `#include fork/fork_alt_eye.hpp` | Mode 3 | Built |
 | `source/vrmod/include/evr/vr_settings.hpp`, `include/evr/auto_start.hpp`, `tests/vr_settings_tests.cpp` | EyeWarp range; EVR_EYE_WARP map; test | 0..3, `3` passed on, 3 kept / 4 refused | Mode 3 | Tests pass |
+| `source/vrmod/include/evr/openxr_client.hpp` | session_state; `timed()`; both `frames++`; around `xrCreateSession` | `startup::noteState`, `callBegin`/`callEnd`, `++xrFrames`, notes | startup.log (RigA black screen) | Live 2026-11-12 |
+| `source/vrmod/layer/diagnostic_layer.cpp` | `evrQueuePresentKHR` | `++startup::presents` | startup.log: the game's own presents | Live 2026-11-12 |
+| `source/vrmod/loader/loader.cpp` | includes; before "environment of a VR start set" | `fork_startup_log.hpp`; a thread logging the game's desktop dialogs for 5 minutes | RigA black screen | Built, dialog finder tested |
+| `source/vrmod/CMakeLists.txt` | evr_diagnostic; tests | `/MAP` (hang_stacks names); `fork_dialog_tests` | Diagnostics | Built |
 | `source/vrmod/fork/fork_auto_recenter.hpp` (fork file) | | `autoRecenterAllowed` and `worldScale` atomics | Set through the exports above | Built |
 
 ## Planned touch points: offline and update check (made 2026-11-07, see the table above)
