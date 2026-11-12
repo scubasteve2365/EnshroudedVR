@@ -7,6 +7,8 @@
 #include <windows.h>
 #include <share.h>
 #include <tlhelp32.h>
+#include <psapi.h>
+#pragma comment(lib, "psapi.lib")
 
 #include <atomic>
 #include <chrono>
@@ -112,7 +114,35 @@ inline std::string threadName(HANDLE thread) {
     LocalFree(w);
     return s;
 }
+// Memory and disk at this moment, one line (2026-11-12, Steve: RigA's C drive was low on space; a pagefile that cannot
+// grow could hold the start). Log only. RAM free and total, commit charge and limit (RAM plus pagefile), the pagefile's
+// size as the limit minus RAM, and free space on C: and on the game's drive.
+inline std::string memoryText() {
+    char out[512];
+    MEMORYSTATUSEX m{};
+    m.dwLength = sizeof m;
+    PERFORMANCE_INFORMATION p{};
+    p.cb = sizeof p;
+    const double gb = 1024.0 * 1024.0 * 1024.0;
+    const bool haveM = GlobalMemoryStatusEx(&m) != 0, haveP = GetPerformanceInfo(&p, sizeof p) != 0;
+    const double page = double(p.PageSize);
+    const double commit = haveP ? double(p.CommitTotal) * page / gb : 0, limit = haveP ? double(p.CommitLimit) * page / gb : 0;
+    const double ramTotal = haveM ? double(m.ullTotalPhys) / gb : 0, ramFree = haveM ? double(m.ullAvailPhys) / gb : 0;
+    auto freeOn = [&](const wchar_t* root) {
+        ULARGE_INTEGER freeBytes{}, total{}, totalFree{};
+        return GetDiskFreeSpaceExW(root, &freeBytes, &total, &totalFree) ? double(freeBytes.QuadPart) / gb : -1.0;
+    };
+    wchar_t exe[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    wchar_t gameRoot[4] = {exe[0] ? exe[0] : L'C', L':', L'\\', 0};
+    std::snprintf(out, sizeof out,
+                  "memory: RAM free %.1f of %.1f GB, commit %.1f of %.1f GB (pagefile about %.1f GB), disk free C: %.1f GB, %lc: %.1f GB",
+                  ramFree, ramTotal, commit, limit, limit - ramTotal, freeOn(L"C:\\"), gameRoot[0], freeOn(gameRoot));
+    return out;
+}
+
 inline void dumpStacks(const char* why) {
+    line(memoryText());
     line(std::string("HANG STACKS (") + why + "), the game's present thread first; module+offset, innermost first");
     std::vector<DWORD> ids;
     const HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
@@ -185,6 +215,7 @@ inline void begin() {
     file = _wfsopen((dir + L"startup.log").c_str(), L"w", _SH_DENYNO);
     if (!file) return;
     line("VR start (fork startup log): the first 5 minutes, every 5 s");
+    line(memoryText());
     std::thread([] {
         const int64_t start = nowMs();
         uint64_t lastPresents = 0;
