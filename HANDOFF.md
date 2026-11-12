@@ -159,6 +159,13 @@ Nothing to add on RigA. Watcher version 5 finds the game folder from the Steam a
 
 RigA runs build 1. Three starts stopped after "waiting for a world" with no SteamVR session (fpsVR). Not reproduced on RigB in five starts (after another VR app, under the dashboard, plain; build 1 and current). The current build writes `startup.log` and logs desktop dialogs in the loader log, both fetched by `riga_logs`, so the next RigA start shows where it stops. RE_NOTES "RigA black screen".
 
+## Player package (2026-11-12)
+
+- Version: **0.1.1** (`source/vrmod/fork/fork_version.hpp`, shown in the menu as v0.1.1 and in version.txt as "Enshrouded VR 0.1.1, based on momotori 0.9.22"). Test builds count up 0.1.2, 0.1.3 until the first public release.
+- `source/vrmod/fork/stage_package.ps1` (without -LabIni) then `source/vrmod/fork/package_release.ps1` lay out `release\EnshroudedVR-<version>\`: `Install Enshrouded VR.bat`, `README.txt`, `files\`. `-Zip` makes the zip: only when Steve says ship.
+- Installer (`fork/install/Install Enshrouded VR.bat`, from the Rift Apart installer): finds the game through Steam's libraries (app 1203620), keeps a foreign dinput8.dll as .before-vr, checks every file's sha256, keeps the player's EnshroudedVR.ini on update, offers Microsoft's VC++ runtime if missing; uninstall puts the old dinput8.dll back and leaves the ini and logs. Tested 2026-11-12 on a dummy game folder (install, reinstall keeping a changed ini, uninstall) and its Steam search on RigB's real install.
+- Player README (`fork/install/README.txt`): credits momotori (Unlicense), fork MIT, install, menu, PlayStation pads via Steam Input, uninstall, logs. Players' defaults: VR=1, PadThird, Sync=0.
+
 ## Baseline table (reference section 2a, updated 2026-11-11)
 
 Source: `C:\VRLab\reference\VR_Modding_Preferences_and_Lessons.md` on RigB (v1.5, VRLab commit 1545642). **Every item

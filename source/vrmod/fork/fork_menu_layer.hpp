@@ -16,6 +16,7 @@
 #include "fork_menu_hook.hpp"
 #include "fork_dualsense.hpp"
 #include "fork_steady_hud.hpp"
+#include "fork_version.hpp"
 #include <evr/vr_settings.hpp>
 #include <evr/vulkan.hpp>
 #include <evr/openxr_client.hpp>
@@ -695,7 +696,7 @@ private:
     void upload(const XrAccess& xr) {
         if (!xr.vk || !xr.queueLock || !xr.session || !xr.createSwapchain) return;
         if (!painter_) painter_ = std::make_unique<Painter>();
-        const auto pixels = painter_->draw(menu_, "fork 0.9.22", "Insert");
+        const auto pixels = painter_->draw(menu_, std::string("v") + evr::fork::kVersion, "Insert");
         {
             std::lock_guard<std::mutex> lock(mutex_);
             steadyPixels_ = pixels;

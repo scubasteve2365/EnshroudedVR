@@ -93,6 +93,8 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 | `source/vrmod/layer/diagnostic_layer.cpp` | `evrQueuePresentKHR` | `++startup::presents` | startup.log: the game's own presents | Live 2026-11-12 |
 | `source/vrmod/loader/loader.cpp` | includes; before "environment of a VR start set" | `fork_startup_log.hpp`; a thread logging the game's desktop dialogs for 5 minutes | RigA black screen | Built, dialog finder tested |
 | `source/vrmod/CMakeLists.txt` | evr_diagnostic; tests | `/MAP` (hang_stacks names); `fork_dialog_tests` | Diagnostics | Built |
+| `source/vrmod/config/EnshroudedVR.defaults.ini` | 5, 6 | `VR=1`, `Style=PadThird` (were 0 and Motion) | Players start in seated third person VR with a pad, the fork's goal | ctest 149/158 (the 9 known) 2026-11-12 |
+| `source/vrmod/fork/stage_package.ps1` (fork file) | README, licences, version | The fork's player README as README.txt, momotori's as README-momotori.txt, `licenses/EnshroudedVR-fork-MIT.txt`, version.txt and manifest carry the fork version (`fork/fork_version.hpp`) | Package | Staged 2026-11-12 |
 | `source/vrmod/fork/fork_auto_recenter.hpp` (fork file) | | `autoRecenterAllowed` and `worldScale` atomics | Set through the exports above | Built |
 
 ## Planned touch points: offline and update check (made 2026-11-07, see the table above)

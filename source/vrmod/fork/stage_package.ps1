@@ -71,12 +71,17 @@ foreach ($line in (Get-Content -LiteralPath "$evr\data\shaders.txt")) {
 $defaults = Join-Path $mod 'config\EnshroudedVR.defaults.ini'
 if (!(Select-String -LiteralPath $defaults -Pattern '^Sync=0\b' -Quiet)) { throw 'EnshroudedVR.defaults.ini must have Sync=0 in this fork' }
 Copy-Item -LiteralPath $defaults -Destination $evr
-Copy-Item -LiteralPath (Join-Path $mod 'package\README.txt') -Destination $evr
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install\README.txt') -Destination "$evr\README.txt"   # the fork's, for players
+Copy-Item -LiteralPath (Join-Path $mod 'package\README.txt') -Destination "$evr\README-momotori.txt"   # momotori's, with credit
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE') -Destination "$evr\licenses\EnshroudedVR-fork-MIT.txt"   # the fork's additions
 Copy-Item -LiteralPath (Join-Path $refs 'OpenXR-SDK\LICENSE') -Destination "$evr\licenses\OpenXR-SDK-LICENSE.txt"
 Copy-Item -LiteralPath (Join-Path $refs 'minhook\LICENSE.txt') -Destination "$evr\licenses\MinHook-LICENSE.txt"
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $build = Get-Content -LiteralPath (Join-Path $mod 'config\profiles\build26430625.json') -Raw | ConvertFrom-Json
-[IO.File]::WriteAllText("$evr\version.txt", "$Version (fork scubasteve2365/EnshroudedVR, staged $stamp; for the game build of enshrouded.exe $($build.exe_sha256.Substring(0,12)))`r`n", $utf8)
+# The fork's own version (fork/fork_version.hpp), shown in the menu too.
+$forkVersion = [regex]::Match([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'fork_version.hpp')), 'kVersion = "([^"]+)"').Groups[1].Value
+if (-not $forkVersion) { throw 'fork version not found in fork_version.hpp' }
+[IO.File]::WriteAllText("$evr\version.txt", "Enshrouded VR $forkVersion, based on momotori $Version (fork scubasteve2365/EnshroudedVR, staged $stamp; for the game build of enshrouded.exe $($build.exe_sha256.Substring(0,12)))`r`n", $utf8)
 
 if ($LabIni) {
     # The lab's settings: controller VR in third person, co-op sync off. Built from the defaults, three values changed.
@@ -91,7 +96,7 @@ if ($LabIni) {
 if (Test-Path -LiteralPath "$evr\Update-EnshroudedVR.ps1") { throw 'the updater must not be in the package' }
 $files = @(Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object {
     [ordered]@{ path = $_.FullName.Substring($stage.Length + 1).Replace('\', '/'); bytes = $_.Length; sha256 = (Sha $_.FullName) } })
-$manifest = [ordered]@{ name = 'Enshrouded VR MOD'; version = $Version; packed = $stamp; repository = 'scubasteve2365/EnshroudedVR'; game_exe_sha256 = $build.exe_sha256; files = $files }
+$manifest = [ordered]@{ name = 'Enshrouded VR MOD'; version = $Version; fork_version = $forkVersion; packed = $stamp; repository = 'scubasteve2365/EnshroudedVR'; game_exe_sha256 = $build.exe_sha256; files = $files }
 [IO.File]::WriteAllText("$evr\PACKAGE_MANIFEST.json", ($manifest | ConvertTo-Json -Depth 5), $utf8)
 foreach ($f in (Get-ChildItem -LiteralPath $stage -Recurse -File)) {
     if ($f.Extension -in '.txt', '.json', '.ini' -and ([IO.File]::ReadAllText($f.FullName) -match 'momotori01/ENSHROUDED')) { throw "momotori's repository named in $($f.FullName)" }

@@ -283,6 +283,14 @@
     {
       "from": "stage\\EnshroudedVR\\data\\profile\\world-weapon-mount.txt",
       "to": "EnshroudedVR\\data\\profile\\world-weapon-mount.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\README-momotori.txt",
+      "to": "EnshroudedVR\\README-momotori.txt"
+    },
+    {
+      "from": "stage\\EnshroudedVR\\licenses\\EnshroudedVR-fork-MIT.txt",
+      "to": "EnshroudedVR\\licenses\\EnshroudedVR-fork-MIT.txt"
     }
   ],
   "riga": {
@@ -628,6 +636,16 @@
         "from": "stage\\EnshroudedVR\\data\\profile\\world-weapon-mount.txt",
         "name": "EnshroudedVR_data_profile_world-weapon-mount.txt",
         "to": "EnshroudedVR\\data\\profile\\world-weapon-mount.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\README-momotori.txt",
+        "name": "EnshroudedVR_README-momotori.txt",
+        "to": "EnshroudedVR\\README-momotori.txt"
+      },
+      {
+        "from": "stage\\EnshroudedVR\\licenses\\EnshroudedVR-fork-MIT.txt",
+        "name": "EnshroudedVR_licenses_EnshroudedVR-fork-MIT.txt",
+        "to": "EnshroudedVR\\licenses\\EnshroudedVR-fork-MIT.txt"
       }
     ],
     "logs": [
