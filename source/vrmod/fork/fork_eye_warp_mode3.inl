@@ -31,7 +31,14 @@
         e[40] = 0; e[41] = -1;
         drawPass(c, eye, ownPush, 0, region);
         if (withOther) {
+            // "clearly nearer" (Rift Apart: 7 %): the other eye's depth is written scaled up by the margin (the viewport's depth
+            // range), so at about the same depth the own picture stays and only a clearly nearer surface replaces it
+            static const float margin = [] { const char* m = std::getenv("EVR_FORK_NEARER_MARGIN"); const float f = m ? std::strtof(m, nullptr) : 1.07f;
+                                             return f >= 1.f && f <= 2.f ? f : 1.07f; }();
+            VkViewport farther{0, 0, float(width), float(height), 0, margin};
+            v.vkCmdSetViewport(c, 0, 1, &farther);
             drawPass(c, other, otherPush, 0, region); ++drawsFromOther;
+            v.vkCmdSetViewport(c, 0, 1, &viewport);
             v.vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_GRAPHICS, fillPipeline);
             drawPass(c, other, fillPush, 3, region); ++fills;
         }

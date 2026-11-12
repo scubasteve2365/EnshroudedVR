@@ -55,7 +55,12 @@ std::string sameMomentCheck(EyeWarp* warp, const TransferImage& realRight, const
     if (!n || !warp || eyes != 3 || frame % n != 0) return {};
     if (!warp->keptThisFrame(0, frame) || warp->keptFrame(1) + 1 != frame) return {};
     static const unsigned captures = envNumber("EVR_FORK_SAME_MOMENT_CAPTURE", 0);
-    const bool capture = checks < captures;
+    // pictures while the world moves (walking, turning), where the modes differ: the crops of the character and the braziers
+    static unsigned captured = 0;
+    const bool moving = worldMotion && (std::abs(worldMotion->position.x) + std::abs(worldMotion->position.z) > 0.002f ||
+                                        std::abs(worldMotion->orientation.y) > 0.0005f);
+    const bool capture = captured < captures && moving;
+    if (capture) ++captured;
     std::ostringstream o;
     o.precision(5);
     o << "\"frame\":" << frame << ",\"own_age_ticks\":" << motionFor(1, snapshot.predictedDisplayTime) / motionGain();
@@ -70,7 +75,7 @@ std::string sameMomentCheck(EyeWarp* warp, const TransferImage& realRight, const
         const auto c = warp->checkMode(mode, 1, realRight, snapshot.views[1], motion, mode == 1, &keptAt, capture ? &made : nullptr, capture && mode == 1 ? &real : nullptr);
         o << ",\"mode" << mode << "\":{\"mean\":" << c.mean << ",\"off24\":" << c.offShare << ",\"bright\":" << c.bright << ",\"holes\":" << c.holes << '}';
         if (capture) {
-            if (mode <= 3) warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-mode" + std::to_string(mode) + ".ppm", made);
+            if (mode <= 4) warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-mode" + std::to_string(mode) + ".ppm", made);
             if (mode == 1) warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-real.ppm", real);
         }
     }

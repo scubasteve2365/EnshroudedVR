@@ -505,3 +505,24 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
     minutes, when it appears or goes (a box held on the desktop would show nothing in the headset and give no SteamVR
     session). `fork_dialog_tests`: its own message box found with title and text.
   - `lab.json` riga logs: `startup.log`, `startup.old.log`.
+
+## Mode 3, third block: "clearly nearer" margin, crops, motion gain (2026-11-12, RigB clock 00:25 to 00:45)
+
+- Margin: the other eye's depth-tested pass writes its depth scaled by 1.07 (viewport depth range 0..1.07; momotori's
+  eye_warp.vert writes 0.49 w / (w + 1), "less" wins), so it only replaces the own picture where clearly nearer
+  (`EVR_FORK_NEARER_MARGIN`). Captures now only on checks while the world moves (walking, turning).
+- Medians, mean / brightest 2 % / off>24 (`C:/VRLab/evidence/EnshroudedVR/2026-11-12/mode3`, run6 gain 1, run7 gain 1.5):
+
+  | | mode 1 | mode 2 (momotori) | mode 3 | mode 3 + nearer wins |
+  |---|---|---|---|---|
+  | run6 standing | 0.48 / 1.79 / 0.07 % | 0.42 / 1.65 / 0.04 % | 0.46 / 1.72 / 0.06 % | 0.46 / 1.72 / 0.06 % |
+  | run6 moving | 1.82 / 9.45 / 1.36 % | 0.74 / 5.53 / 0.22 % | 0.82 / 6.14 / 0.33 % | 0.81 / 5.15 / 0.28 % |
+  | run7 standing | 0.53 / 1.43 / 0.06 % | 0.47 / 1.53 / 0.04 % | 0.52 / 1.39 / 0.05 % | 0.52 / 1.39 / 0.05 % |
+  | run7 moving | 1.90 / 9.07 / 1.56 % | 0.78 / 4.26 / 0.20 % | 0.85 / 5.21 / 0.28 % | 0.83 / 4.83 / 0.26 % |
+
+- With the margin, "nearer wins" no longer loses standing (equals mode 3). Character crop while walking (frame 8880,
+  `char8880.png` in the scratch run, numbers in mode3_run6): mean error in the crop mode 2 1.03, mode 3 1.14, nearer wins
+  1.04; both mode 2 and nearer wins show a faint outline of the character's old place on its left. Gain 1.5 is worse.
+- **Across runs 4 to 7: mode 2 is always best on mean and on pixels off; on the brightest 2 % the lead changes between mode 2
+  and mode 3 from run to run** (within run-to-run spread). No measurable win for mode 3 over momotori's mode 2 on RigB.
+  Mode 3 stays in the code (`EyeWarp=3`, lab-only, not on the Stereo row).
