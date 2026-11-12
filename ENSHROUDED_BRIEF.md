@@ -1,6 +1,6 @@
 # Enshrouded VR: brief for the new project
 
-Written 2026-11-07 from a read of both community mods' source (cloned that day). Steve decided on 2026-11-07 to fork momotori01's mod and add a seated, third person, gamepad mode that meets his standards. Read `reference/VR_Modding_Preferences_and_Lessons.md` sections 0 and 4 before this file.
+Written 2026-11-07 from a read of both community mods' source (cloned that day). Steve decided on 2026-11-07 to fork momotori01's mod and add a seated, third person, gamepad mode that meets his standards. Read the standards in `C:\VRLab\reference\standards\` on RigB first: `README.md` "The short version" and `MOD_HISTORY.md` "Decisions settled between mods" (`reference/STANDARDS_POINTER.md` in this repo).
 
 ## 1. The decision
 
@@ -38,17 +38,17 @@ Written 2026-11-07 from a read of both community mods' source (cloned that day).
 
 ## 3. Gaps against Steve's standards (the work list)
 
-| Standard (reference section) | momotori TPS today | Work |
+| Standard (standards file and heading) | momotori TPS today | Work |
 |---|---|---|
-| World level and stable around the player, Astro Bot style, smaller world scale option (sec 2) | View rides the game camera | New camera mode: a room-fixed anchor that follows the player smoothly, no camera roll or pitch forced on the head, world scale control |
-| In-headset mod menu, hold both sticks 0.5 s, own OpenXR quad, saves at once (sec 5) | Settings exe plus a start menu panel | Build the menu as its own files, port the layout from Rift Apart or Pragmata |
-| HUD room-fixed, a separate panel per element, head-locked option (sec 6) | One plate in front of the game camera | Per-element capture and panels |
-| Offline single player only (sec 2) | Co-op sync on, GitHub update check every start | Default `Sync=0` in Steve's build, update check pointed at Steve's repo or off |
-| DLSS in both eyes, one instance per eye (sec 0) | DLSS used, per-eye history not verified | Verify first, fix if shared |
-| Splash screens and full screen menus on a flat screen straight ahead (sec 2) | Menus on a panel | Probably close already, check in the headset |
-| Install: one zip, one bat installer (sec 13) | Zip plus settings exe with an update button | Keep the exe if it helps, add the bat; the update button must point at Steve's repo |
-| Native first, other modes as options (sec 2) | Native default, one-eye-a-frame test option | Already fine |
-| Quest 3 (VDXR) and Pimax (SteamVR) out of the box (sec 8) | "Tested with SteamVR"; ALVR fit option | Test both early |
+| World level and stable around the player, Astro Bot style, smaller world scale option (`STANDARDS.md` "Goals of every mod") | View rides the game camera | New camera mode: a room-fixed anchor that follows the player smoothly, no camera roll or pitch forced on the head, world scale control |
+| In-headset mod menu, hold both sticks 0.5 s, own OpenXR quad, saves at once (`STANDARDS.md` "Mod menu standard") | Settings exe plus a start menu panel | Build the menu as its own files, port the layout from Rift Apart or Pragmata |
+| HUD room-fixed, a separate panel per element, head-locked option (`STANDARDS.md` "HUD standard") | One plate in front of the game camera | Per-element capture and panels |
+| Offline single player only (`STANDARDS.md` "Goals of every mod") | Co-op sync on, GitHub update check every start | Default `Sync=0` in Steve's build, update check pointed at Steve's repo or off |
+| DLSS in both eyes, one instance per eye (`README.md` "The short version") | DLSS used, per-eye history not verified | Verify first, fix if shared |
+| Splash screens and full screen menus on a flat screen straight ahead (`STANDARDS.md` "Goals of every mod") | Menus on a panel | Probably close already, check in the headset |
+| Install: one zip, one bat installer (`RELEASE.md`) | Zip plus settings exe with an update button | Keep the exe if it helps, add the bat; the update button must point at Steve's repo |
+| Native first, other modes as options (`STANDARDS.md` "Goals of every mod") | Native default, one-eye-a-frame test option | Already fine |
+| Quest 3 (VDXR) and Pimax (SteamVR) out of the box (`TECHNIQUES.md` "OpenXR, runtimes and headsets") | "Tested with SteamVR"; ALVR fit option | Test both early |
 
 ## 4. How to fork without drowning in merges
 

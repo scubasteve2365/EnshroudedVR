@@ -1,6 +1,6 @@
 #pragma once
 // Fork (scubasteve2365), baseline item R2: flat panels on a quad layer or drawn into a projection layer, chosen by the
-// OpenXR runtime (reference v1.11 section 8a, Steve 2026-11-08): Picture = Auto (default), Steady (projection), Panel (quad).
+// OpenXR runtime (TECHNIQUES.md "Flat panels: quad or projection layer", Steve 2026-11-08): Picture = Auto (default), Steady (projection), Panel (quad).
 // Auto: Virtual Desktop's runtime (VDXR, and runtimes built on it such as "VisionALVR (VDXR)") gets Steady, every other
 // runtime, SteamVR included, gets Panel. Names are matched loosely: lower case, spaces, hyphens and underscores removed,
 // then "virtualdesktop" or "vdxr" anywhere (as OriVR's XrRig.AutoPicksSteady).

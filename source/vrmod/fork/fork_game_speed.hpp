@@ -1,5 +1,5 @@
 #pragma once
-// Fork (scubasteve2365): game speed log (reference v1.9 sections 2a and 10). Every 5 seconds while VR runs in a world:
+// Fork (scubasteve2365): game speed log (STANDARDS.md "Build 1 baseline", TECHNIQUES.md "Stability, reverse engineering and logging"). Every 5 seconds while VR runs in a world:
 // game seconds per real second, ticks per second, tick length, XR frames per second and the headset rate, plus a
 // plain-words warning when a settled window is more than 5 percent off.
 //

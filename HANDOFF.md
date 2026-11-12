@@ -166,9 +166,9 @@ RigA runs build 1. Three starts stopped after "waiting for a world" with no Stea
 - Installer (`fork/install/Install Enshrouded VR.bat`, from the Rift Apart installer): finds the game through Steam's libraries (app 1203620), keeps a foreign dinput8.dll as .before-vr, checks every file's sha256, keeps the player's EnshroudedVR.ini on update, offers Microsoft's VC++ runtime if missing; uninstall puts the old dinput8.dll back and leaves the ini and logs. Tested 2026-11-12 on a dummy game folder (install, reinstall keeping a changed ini, uninstall) and its Steam search on RigB's real install.
 - Player README (`fork/install/README.txt`): credits momotori (Unlicense), fork MIT, install, menu, PlayStation pads via Steam Input, uninstall, logs. Players' defaults: VR=1, PadThird, Sync=0.
 
-## Baseline table (reference section 2a, updated 2026-11-11)
+## Baseline table (`STANDARDS.md` "Build 1 baseline", updated 2026-11-11)
 
-Source: `C:\VRLab\reference\VR_Modding_Preferences_and_Lessons.md` on RigB (v1.5, VRLab commit 1545642). **Every item
+Source: `C:\VRLab\reference\standards\STANDARDS.md` "Build 1 baseline" on RigB (v2.1; the rows were set from the old single file v1.5, VRLab commit 1545642, moved unchanged). **Every item
 is due before the first build Steve tests** (he has tested none yet; build 1 on RigA does not count). Before that build,
 each row must read Done with evidence (a log line, a number or a snapshot looked at), or N/A as agreed with Steve.
 Cost: S = under one RigB block, M = about one block, L = several blocks.
@@ -203,15 +203,56 @@ Cost: S = under one RigB block, M = about one block, L = several blocks.
 
 Status 2026-11-11 (after 01:45 RigB): Done with evidence: 1, 2, 3, 4 (RigB part), 5, 6, 7, 9, 10, 11, 12, C1, C3, K, R1, R3, R4, R5, R6, B1, B2; R2 done on RigB. Open: 8 (tones not heard: Steve), C2 (game side of PlayStation pads: Steve's DualSense test), A (Steve: momotori's best mode or mode 3 first), and the headset looks of 4 (Follows head) and R2 (Steady). N/A: none.
 
+## Lessons learned check (`LESSONS_LEARNED.md` v1.5, 2026-11-12)
+
+Checked against every entry of `C:\VRLab\reference\standards\LESSONS_LEARNED.md` (v1.5, 11 entries), from the code and
+RigB logs only, no new launch. Nothing added to that file: the fork is not public and has no player reports.
+
+**HDR in detail.** Enshrouded has an HDR option (`hdrSettings.enableHdr` in `Saved Games\keen games\Enshrouded\local_settings.json`;
+the game's own default is `true`).
+- What each copy accepts: the eyes are taken from the game's final picture only when it is 8-bit RGBA (VkFormat 37); any
+  other format throws `unsupported calibration target` and VR stops (momotori, `hooks/view_resource_probe.cpp` about line 1828,
+  from a player report of his on 2026-10-23, Apple Vision Pro, HDR on). The HUD and menu capture (`layer/ui_draw_capture.hpp`)
+  only follows UI passes drawn into an R8G8B8A8_UNORM view of the game's swapchain, so with a 10-bit or 16-bit swapchain
+  it would silently find no HUD or menus. The title screen plate (`layer/screen_xr.hpp`) accepts R8G8B8A8 UNORM or SRGB
+  only and otherwise logs `screen_xr_off ... format N`. No copy converts 10-bit or 16-bit float to SDR.
+- The fork's own panels do not depend on it: the mod menu quad is its own R8G8B8A8_SRGB swapchain, and Steady draws from
+  momotori's R8G8B8A8_SRGB UI swapchain into the eyes (format 43).
+- Forced off: yes, at every VR start, not only the first. momotori's loader (`applyRenderSettings`, `auto_start.hpp`
+  `applyVr`) writes `enableHdr false` before the game reads the file and puts the player's value back at the next start
+  without VR. So an existing `enableHdr true` does not survive into a VR session. The fork's first-run seed
+  (`fork_game_settings.hpp`) writes the game's own defaults, which have `enableHdr true`, and the same VR start then turns
+  it off (unit test `fork_game_settings_tests.cpp`; momotori's `auto_start_tests.cpp` covers an existing `true`). Live on
+  RigB: `render settings: already as VR wants them ( ... enableHdr true->false vsync true->false )`
+  (`C:\VRLab\evidence\EnshroudedVR\2026-11-12\black\C1_after_app\loader.log`). "Load VR baseline settings" also sets HDR off.
+- Logged: the game's HDR only through that loader line. Windows HDR is not logged, and neither is the game's swapchain
+  format except when the title plate refuses it.
+- Gaps: turning HDR on in the game's options during VR is not handled (what the game does then is not verified); no HDR
+  display on RigB, so the HDR case itself is not verified here.
+
+| Entry | Enshrouded VR | Result | What a fix would take |
+|---|---|---|---|
+| Game's HDR on: black splash and menus | Forced off at every VR start, logged by the loader; capture is 8-bit only (details above) | Fine (evidence: loader log, unit tests); mid-session switch and Windows HDR log open | Log Windows HDR and the game's swapchain format at VR start; catch a mid-session HDR switch (new swapchain format) and log it in plain words |
+| 32-bit game: -51 | 64-bit game | Does not apply | None |
+| 32-bit game: -32 from a 64-bit add-on | 64-bit game | Does not apply | None |
+| Add-on refuses to load (-32), any game | `xrCreateInstance` failure is not retried; implicit API layers are not listed in the log | Problem (not built) | List every implicit layer at VR start; on -32 retry once with each layer's `disable_environment` set; small, in a fork file next to the loader |
+| VR fails, player sees nothing | Error goes to the logs (`startup.log` shows where a start stopped); no message in the game or headset | Problem (not built) | A desktop message or flat overlay "VR DID NOT START" with the error and a plain step; the mod menu cannot show it because it lives in the headset |
+| Head away from the recenter point | Eyes are real 3D cameras from the head pose, HUD and menu are fixed in the room; nothing shifts layers by the head offset | Not verified (no lean test) | A lab test with a fake 20 cm head offset: check the world and HUD hold, nothing cut |
+| Flat panels shear on Virtual Desktop | Picture Auto picks Steady on names with `virtualdesktop` or `vdxr` (unit tests); Steady HUD and menu proven in both eye pictures on RigB with Steady forced | Fine for HUD and menu; VDXR's real name and the title screen plate (still a quad) not verified | Log the runtime name from Steve's first Quest 3 run; move the title plate into Steady if it shears |
+| DualSense without Steam Input | Fork's own HID reader for the menu, logs pads to `mod_menu.log`; DS4 on USB proven on RigB | DS4 USB fine; DualSense and Bluetooth not verified | Steve's DualSense test (C2), USB and Bluetooth |
+| Game speed changes with refresh rate | 24 of 24 runs at 72, 90, 120 Hz in VR, game defaults and mod settings, every stereo mode: 1.0000 (`RE_NOTES.md`) | Fine | None |
+| Headset slower than reported | The game's clock follows real time; the speed log has XR frames per second next to the headset rate, so a gap shows | Not verified (no slow headset test; RigB's fake headset did not drop) | Read Steve's game speed lines; add a plain-words line when frames run steadily below the reported rate |
+| Game's VSync or frame cap back on during VR | A new FIFO swapchain becomes IMMEDIATE, logged (`fork_present_mode asked "fifo (VSync)" used "immediate"`); the game has no frame cap in its options | Fine (evidence: vsync_hold, 2026-11-10) | None |
+
 ## Next work block on RigB (plan)
 
 1. When Steve reports back on any build: `lab.py EnshroudedVR riga_logs` and `riga_fpsvr`, read his session before answering.
-2. Before the first build Steve tests (all of section 2a, table above, v1.5): the in-headset mod menu with rows 1 to 11,
+2. Before the first build Steve tests (all of `STANDARDS.md` "Build 1 baseline", table above): the in-headset mod menu with rows 1 to 11,
    controller rows C1 to C3, picture layer by runtime (R2, item 3 below), eye-mismatch effects found and off (R3), VSync
    and frame limits off on first run (R4), automatic recenter (R5), the alternate eye (A), all tested on the virtual
    display (B1). Every row Done with evidence or N/A agreed with Steve before the hand-off. The seated camera and the
    rest of ENSHROUDED_BRIEF.md section 3 follow Steve's first test. Build 1 on RigA is not a tested build.
-3. Picture setting for flat panels (new standard for every mod, Steve 2026-11-08; see reference v1.3 section 8a and
+3. Picture setting for flat panels (new standard for every mod, Steve 2026-11-08; see `TECHNIQUES.md` "Flat panels: quad or projection layer" and
    `C:\VRLab\games\OriVR\Proposal_Layer_Choice_For_All_Mods.md` on RigB). `[Picture] Panels=Auto|Steady|Panel`:
    Auto = projection (Steady) on Virtual Desktop, quad (Panel) on everything else. Where 0.9.22 sends flat content as quads
    (static read, `include/evr/openxr_client.hpp`): the HUD and in-world menus (one quad, or up to 12 part quads,
@@ -239,4 +280,4 @@ Try both the Pimax (SteamVR) and the Quest 3 (Virtual Desktop).
 ## Before the repo ever goes public
 
 The planning docs hold notes about Steve's PCs and setup. Remove them or scrub them, and scan the whole history
-(reference section 13).
+(`RELEASE.md`).

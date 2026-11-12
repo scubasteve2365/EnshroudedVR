@@ -1,6 +1,6 @@
 # Enshrouded VR mod menu: design note (not built yet)
 
-Standard: reference v1.5 sections 2a and 5. Mock picture: `docs/menu_mockup.png` (made with a script, not from the game).
+Standard: `STANDARDS.md` "Build 1 baseline" and "Mod menu standard" (`C:\VRLab\reference\standards\` on RigB). Mock picture: `docs/menu_mockup.png` (made with a script, not from the game).
 
 ## Look
 

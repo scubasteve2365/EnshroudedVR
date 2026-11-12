@@ -1,4 +1,4 @@
-"""Game speed series for reference v1.9 section 2a: fake headset at each rate, mod settings and game defaults, every stereo mode.
+"""Game speed series for STANDARDS.md "Build 1 baseline": fake headset at each rate, mod settings and game defaults, every stereo mode.
 
     py -3.12 -W ignore speed_series.py <evidence folder> [rates] [modes] [settings]
       rates     comma list, default 72,90,120
@@ -6,7 +6,7 @@
       settings  comma list of defaults,mod (default both)
 
 Before touching SteamVR it checks `lab.py EnshroudedVR rigb` says RigB is free for EnshroudedVR, and stops the whole run if
-not (section 11, "Only while RigB is yours"). Each rate starts with a SteamVR restart, so the first case at each rate is also
+not (TESTING.md "The lab loop", "Only while RigB is yours"). Each rate starts with a SteamVR restart, so the first case at each rate is also
 the "after a SteamVR restart" case. At the end the fake headset goes back to 144 Hz and the mod's ini to its lab values.
 Game speed is read by clock_probe.py (read only). Results: <evidence>/speed_results.jsonl and the console.
 """

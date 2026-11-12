@@ -1,4 +1,4 @@
-"""Temporary measurement probe for the game speed test (reference v1.9 section 2a). Read only: it opens enshrouded.exe with
+"""Temporary measurement probe for the game speed test (STANDARDS.md "Build 1 baseline"). Read only: it opens enshrouded.exe with
 PROCESS_VM_READ and never writes to it.
 
     py -3.12 -I clock_probe.py find  <out.json>          finds the game clock (needs the lab pad: pauses and resumes the game)

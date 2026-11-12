@@ -39,7 +39,7 @@ Newest first. Format: date, game build, what, how found, verified live or static
 Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (RigB). For 2026-11-09: `C:\VRLab\evidence\EnshroudedVR\2026-11-09` (RigB).
 
 - 2026-11-10, build 26430625: **game speed holds at 72, 90 and 120 Hz in VR, in every stereo mode, with the game's defaults
-  and with the mod's settings (reference v1.9 section 2a). 24 of 24 pass, every window 1.0000.** Conditions for every row:
+  and with the mod's settings (`STANDARDS.md` "Build 1 baseline"). 24 of 24 pass, every window 1.0000.** Conditions for every row:
   VR, focused session (state 5, after the automatic recenter), RigB fake headset (null driver, 3432x2984 per eye) on the
   144 Hz virtual display with the SteamVR rate set as shown (SteamVR's own log: `Updated HMD Prop_DisplayFrequency_Float`
   to 72, 90 and 120 at 13:41, 14:03 and 14:24), mod at 100% resolution, DLSS Quality, standing still in the start vault of
@@ -78,9 +78,9 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   | 120 Hz | AlternateEyes=1, EyeWarp=2 | Mod settings (game VSync off) | 1.0000, 1.0000 | 59.999, 59.998 | yes |
 
   Also 144 Hz, native, mod settings, earlier launch: 59.998 and 59.999 ticks/s, 1.0000 (`probe144_native_mod.json`).
-  Not verified: a real headset (the fake one paces differently, section 9), 144 Hz with game defaults, flat play, other
+  Not verified: a real headset (the fake one paces differently, `TESTING.md` "Performance and measurement"), 144 Hz with game defaults, flat play, other
   scenes, and a player who changes VSync in the game's menu during VR.
-- 2026-11-10, build 26430625: **game speed log live** (`fork/fork_game_speed.hpp`; reference v1.9 section 10). The hooks
+- 2026-11-10, build 26430625: **game speed log live** (`fork/fork_game_speed.hpp`; `TECHNIQUES.md` "Stability, reverse engineering and logging"). The hooks
   library finds the 60 Hz tick clock by its layout on a background thread (22 to 24 copies, read only), then every 5 s
   writes `game_speed` to the start's jsonl and a plain line to `EnshroudedVR\logs\game_speed.log`. Headset rate from
   OpenXR's own display period (`evrForkHeadsetPeriod`, the client's shortest `predictedDisplayPeriod`). Evidence:
@@ -95,8 +95,8 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   log watches that file each window. The first build warned falsely on windows a pause began or ended in (0.15, 0.51,
   0.85); fixed by marking a window where the ticks stood still for over 0.5 s as partly paused. A real off-speed warning
   is unit tested only (no safe way found to slow the game's tick in the lab). Time scale: `DaytimeSync.gameTimeScale`
-  not located, logged as null. The mod logs a VSync change but does not turn it back off mid-session (reference v1.9
-  section 7 asks for that; not done, waiting for Steve).
+  not located, logged as null. The mod logs a VSync change but does not turn it back off mid-session (`TECHNIQUES.md`
+  "Windows, aspect and game settings" asks for that; not done, waiting for Steve).
 - 2026-11-10, build 26430625: **default keyboard bindings (Preset A), read from the game's Keyboard & Mouse Bindings
   pages in VR** (`speedlog\keys_*_stack*.png`). Used: W A S D, arrows, Space, Shift, Ctrl, Alt, Tab, Esc, Enter, Delete
   (Delete save data, Delete item), Page Up / Page Down (camera zoom, menu scroll), F1 (Feedback, Show Tutorial, Alt+F1),
@@ -104,7 +104,7 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   End, Pause, Scroll Lock, F2 to F12, numpad. A few rows between screenshots were not seen, so "free" is not verified for
   every row. The exe's key list includes Insert, Home, Page Up/Down, Pause, Scroll Lock, F1 to F12 and Numpad0 to 9, so
   a player can rebind them. momotori binds no player keys (F8 only with EVR_CAPTURE_KEY=1).
-- 2026-11-10: **the mod does not log game speed yet** (reference v1.9 section 10). What adding it takes:
+- 2026-11-10: **the mod does not log game speed yet** (`TECHNIQUES.md` "Stability, reverse engineering and logging"). What adding it takes:
   1. Find the clock from inside the game without a memory scan: the code that writes the tick counter (read-only probe:
      a page-guard or data-breakpoint style watch is too invasive; better a static search for the writer through the
      reflected `DaytimeSync` serializer and its callers), giving a function to hook or a pointer path. About one RigB block.
@@ -125,7 +125,7 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   layout (`clock_probe.py measure`) and keeps the copy whose ticks and nanoseconds agree; copies on the stack pass too and
   read the same within 0.3 %. Game speed = ticks per second / 60. Where the reflected `DaytimeSync.gameTimeScale` lives is
   not found yet.
-- 2026-11-10, build 26430625: **static search for the game's own frame pacing (reference v1.9 section 7), static only.**
+- 2026-11-10, build 26430625: **static search for the game's own frame pacing (`TECHNIQUES.md` "Windows, aspect and game settings"), static only.**
   `fork/pacing_scan.py` over `enshrouded.exe`: 262 float and double constants matching tick values in `.rdata`/`.data`,
   872 RIP-relative uses in `.text`. Almost all are packed vector maths (`mulps`, `addps`, `vfmadd213sd` with 1/120, which
   is a polynomial term), not timing: 1/60 is used only by two `mulps` (0x140928c6c, 0x14092bfaf), 12.5 only by `subps`,
@@ -335,7 +335,7 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 
 ## R2 Picture layer (Auto / Steady / Panel), build 26430625, 2026-11-11 (RigB clock 2026-11-10 23:42)
 
-- **Auto rule** (reference 8a, Steve 2026-11-08) in `fork/fork_picture.hpp`: runtime name lower case, spaces, hyphens and
+- **Auto rule** (`TECHNIQUES.md` "Flat panels: quad or projection layer", Steve 2026-11-08) in `fork/fork_picture.hpp`: runtime name lower case, spaces, hyphens and
   underscores removed, "virtualdesktop" or "vdxr" anywhere = Steady, everything else = Panel. `fork_picture_tests`: SteamVR/
   OpenXR, Oculus, Windows Mixed Reality Runtime, Pimax, Meta Quest Link, empty = Panel; VirtualDesktopXR, Virtual Desktop,
   virtual-desktop, VisionALVR (VDXR) = Steady (the last is a real runtime name from a momotori bug report, openxr_client.hpp
@@ -475,7 +475,7 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 ## RigA black screen, 2026-11-11 evening (investigation only, nothing launched)
 
 - `lab.py EnshroudedVR riga_logs` (evidence `2026-11-11/riga_20261111_220257_EnshroudedVR_logs_loader.log`): RigA runs
-  **build 1** (staged 20261107-100722, offline 0.9.22, before any 2a work: no settings seed, menu, VSync hold or speed log).
+  **build 1** (staged 20261107-100722, offline 0.9.22, before any "Build 1 baseline" work: no settings seed, menu, VSync hold or speed log).
   Three starts, 21:13, 21:14 and 21:17 RigA time (UTC-5), each: settings read (VR=1, Sync=0, RenderScale 0.8, PadThird),
   SteamVR's runtime (`steamxr_win64.json`), `OpenXR is prepared for the eyes` after 5 s, `waiting for a world`, then
   nothing. No world found, no crash dump.

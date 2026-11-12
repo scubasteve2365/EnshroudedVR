@@ -1,5 +1,5 @@
 #pragma once
-// Fork (scubasteve2365): alternate eye mode 3 and the same-moment check (reference 2a; Steve 2026-11-11: mode 3 first).
+// Fork (scubasteve2365): alternate eye mode 3 and the same-moment check (STANDARDS.md "Build 1 baseline"; Steve 2026-11-11: mode 3 first).
 //   Mode 3 ([Picture] EyeWarp=3, EVR_EYE_WARP=3): the eye left out is made from its own last picture, moved by depth and
 //   carried on by its things' own motion, the other eye's picture of this frame only in the holes (EyeWarp::drawMode3,
 //   fork/fork_eye_warp_mode3.inl).

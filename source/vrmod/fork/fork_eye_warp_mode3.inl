@@ -1,5 +1,5 @@
 // Fork (scubasteve2365), included inside momotori's class EyeWarp (include/evr/eye_warp.hpp, public section), so it can
-// drive his passes. Alternate eye mode 3 (reference 2a, Rift Apart's final method, Steve 2026-11-11 "build mode 3 first"):
+// drive his passes. Alternate eye mode 3 (STANDARDS.md "Build 1 baseline", Rift Apart's final method, Steve 2026-11-11 "build mode 3 first"):
 // the eye left out is made from ITS OWN last picture, moved by depth to this frame's view and carried on by its things'
 // own motion (the game's motion vectors less the camera's, kept with the picture: layer/eye_motion_fix.hpp), and the
 // other eye's picture of this frame fills only the holes. momotori's mode 2 is the other way round (the other eye first,

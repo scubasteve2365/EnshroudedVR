@@ -1,4 +1,4 @@
-"""Static search of enshrouded.exe for the game's own frame pacing (reference v1.9 section 7). Read only.
+"""Static search of enshrouded.exe for the game's own frame pacing (TECHNIQUES.md "Windows, aspect and game settings"). Read only.
 
 Finds float and double constants that look like tick lengths or rates (60, 1/60, 16.67, 33.3, 8.33, 4.17, 12.5 and the
 like) in the read-only data, then every RIP-relative operand in .text that points at one, and disassembles each site.

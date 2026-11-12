@@ -1,5 +1,5 @@
 #pragma once
-// Fork (scubasteve2365): the in-headset mod menu, its model and its input (reference v1.10 sections 2a and 5,
+// Fork (scubasteve2365): the in-headset mod menu, its model and its input (STANDARDS.md "Build 1 baseline" and "Mod menu standard",
 // docs/MENU_DESIGN.md). Pure: no Windows, no Vulkan, no OpenXR, so it is unit tested (fork_menu_tests.cpp). Drawing is
 // fork_menu_draw.hpp, sounds fork_menu_sound.hpp, the quad and the input hooks fork_menu_layer.hpp.
 // Structure ported from RiftApartVR's menu (C:\VRLab\games\RiftApartVR\mod\src\main.cpp, MIT, (c) 2026 scubasteve2365):

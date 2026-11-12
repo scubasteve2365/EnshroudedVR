@@ -133,7 +133,7 @@ inline std::string restoreFrameLimit(std::string text, const autostart::RenderRe
     return text;
 }
 
-// Lab test switch, [Fork] GameVsync=1 (reference v1.9 section 2a, game speed with the game's own defaults): the VR start
+// Lab test switch, [Fork] GameVsync=1 (STANDARDS.md "Build 1 baseline", game speed with the game's own defaults): the VR start
 // leaves the game's VSync as the player set it. Not for players.
 inline void keepGameVsync(std::string& out, autostart::RenderRecord& record) {
     for (auto it = record.changes.begin(); it != record.changes.end(); ++it) {

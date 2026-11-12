@@ -1,4 +1,4 @@
-"""One launch for 2a items 12, 4 and 5 (2026-11-11). Lab ini UiAutoHide=0 for the run (put back after).
+"""One launch for STANDARDS.md "Build 1 baseline" items 12, 4 and 5 (2026-11-11). Lab ini UiAutoHide=0 for the run (put back after).
 
     py -3.12 -W ignore hud_pitch_test.py <evidence folder>
 

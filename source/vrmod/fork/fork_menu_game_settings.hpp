@@ -1,5 +1,5 @@
 #pragma once
-// Fork (scubasteve2365): the menu's two buttons that change the game's own graphics settings (reference v1.10 2a items
+// Fork (scubasteve2365): the menu's two buttons that change the game's own graphics settings (STANDARDS.md "Build 1 baseline" items
 // 10 and 11). The game reads Saved Games\keen games\Enshrouded\local_settings.json only when it starts, so both apply at
 // the next start. Every value written is logged. They change game settings only, never the menu's or the HUD's placement.
 //   VR baseline: what the mod sets on a first VR start: DLSS, HDR off, V-Sync off, frame cap off (momotori's
