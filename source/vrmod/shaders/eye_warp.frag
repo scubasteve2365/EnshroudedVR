@@ -48,6 +48,7 @@ layout(constant_id = 1) const float flatPixels = 0.3;   // include/evr/eye_warp.
 layout(constant_id = 2) const int motionPick = 1;      // include/evr/eye_warp.hpp, EVR_EYE_WARP_MOTION_PICK (placeAtDistance)
 layout(constant_id = 3) const float ownNear = 2.0;     // the player's own things (eye_warp.vert ownThing; EVR_AFW_OWN_NEAR)
 layout(constant_id = 4) const float ownMotion = 1.5;   // EVR_AFW_OWN_MOTION
+layout(constant_id = 6) const float forkMoving = 1.5;  // fork (scubasteve2365): EVR_FORK_MOVING_NO_HISTORY, pixels a frame; 0 off
 // sharpRead = 3 (the default since 2026-10-23): Lanczos-3 over 6 x 6 texels, never below 0. The six weights of an axis
 // from three sines: sin(pi (i - f)) = -(-1)^i sin(pi f), sin(pi (i - f) / 3) by the angle difference (the first form, with
 // two sines a tap, cost the Mock about 5 frames a second).
@@ -159,6 +160,10 @@ bool inside(vec2 at) { return all(greaterThanEqual(at, vec2(0.0))) && all(lessTh
 // from the other eye). PureDark's AFW has the like as its previous frame warping. p: the point in the kept eye's view
 // space, at: its place in the kept picture, made: the colour read there.
 vec3 withHistory(vec3 p, vec2 at, vec3 made) {
+    // fork (scubasteve2365) 2026-11-13, Rift Apart guide step 8: what moves by itself (the third-person character, which
+    // stands beyond ownNear) takes no history: its old picture left outlines of where it was (Steve: heavy ghosting
+    // around the character). Here: this frame's picture moving at `at`.
+    if (forkMoving > 0.0) { vec2 fm = textureLod(motionTex, at, 0.0).xy * vec2(textureSize(motionTex, 0)); if (dot(fm, fm) >= forkMoving * forkMoving) return made; }
     vec3 n = (warp.oldToNew * vec4(p, 1.0)).xyz;
     mat4 ownTo = separationOf() == 2 ? extra.ownToNewStill : extra.ownToNew;   // the player's own things: uncarried
     mat3 Rh = mat3(ownTo);
@@ -167,6 +172,8 @@ vec3 withHistory(vec3 p, vec2 at, vec3 made) {
     if (d < 0.02) return made;
     vec2 h = placeIn(o, extra.ownTan);
     if (!inside(h)) return made;
+    // fork: and the own picture's place moving by itself (where the character was)
+    if (forkMoving > 0.0) { vec2 fo = textureLod(otherMotion, h, 0.0).xy * vec2(textureSize(otherMotion, 0)); if (dot(fo, fo) >= forkMoving * forkMoving) return made; }
     // the own picture's player's own things (carried with the world here, so not where they now are)
     if (separationOf() == 1 && ownIn(otherDepth, otherMotion, h)) return made;
     if (separationOf() == 2 && !ownIn(otherDepth, otherMotion, h)) return made;
