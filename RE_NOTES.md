@@ -301,6 +301,20 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - **Drawn frames are half as stable in alternation**: frames two ticks apart differ by 0.41 in native and by 0.73 to 0.80 between drawn right eyes in alternation (standing still, same launch). So a large part of the flicker is made before any rebuild: the game's own temporal work (DLSS history, which in alternation is two ticks old and fed momotori's motion fix; GI and fog reprojection; reflections) sees one eye only every other tick.
 - Next: find which effect makes the drawn eye unstable, as the R3 test did for eye mismatch: in alternation, change one game setting at a time live (volumetric fog, GI, reflections, AO, DLSS mode / DLAA) and score drawn-frame stability (two ticks apart) and bright flip; then fix that effect's history for alternation (or turn it off in Alternate eye) before tuning the rebuild further.
 
+## Alternate eye block 5: CORRECTION, block 4's GI result did not repeat (2026-11-13, RigB clock 23:21 to 23:31)
+
+- dynamicGi Performance written before each start, 48 frames, two runs per mode (`2026-11-13/gi_modes.txt`); loader log: GI not touched (`already as VR wants them`), alternation in every run (frames drawn / rebuilt in turn). Drawn eye two apart native / alternate, bright flip native / alternate:
+
+  | Run | two apart | bright flip |
+  |---|---|---|
+  | mode 2, a | 0.52 / 0.73 | 0.85 / 2.10 |
+  | mode 2, b | 0.47 / 0.78 | 0.81 / 2.66 |
+  | mode 3, a | 0.48 / 0.67 | 0.79 / 4.09 |
+  | mode 3, b | 0.43 / 0.48 | 0.82 / 3.49 |
+
+- Block 4's GI Performance runs (0.45 and 1.0) do not repeat: with the same setting mode 2 is again at 0.73 to 0.78 and 2.1 to 2.7. Separate starts differ more than the settings do (the start's lighting, possibly the in-game time of day). **The GI conclusion is not proven**; 0.1.9's GI change stays (no fps cost, about 5 % darker) but its benefit is not verified. A setting can only be judged within one start: measure, change it in the game's own menu, measure, change back.
+- Mode 3 stays worse than mode 2 (bright flip 3.5 to 4.1 against 2.1 to 2.7).
+
 ## Alternate eye block 4: the game's GI High is the flicker source (2026-11-13, RigB clock 22:52 to 23:03)
 
 - Repeated, 48 frames each (`fork/flicker_test.py` with FLICKER_N=48), mode 2, standing in the vault; drawn eye two frames
