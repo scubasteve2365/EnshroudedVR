@@ -1,5 +1,6 @@
 #pragma once
 #include <evr/native_xr_bridge.hpp>
+#include "../fork/fork_seq_capture.hpp"   // fork (scubasteve2365): alternate eye lab capture
 #include <evr/capture_burst.hpp>
 #include <evr/stereo_transfer.hpp>
 #include <evr/ui_transfer.hpp>
@@ -642,6 +643,7 @@ void makeEyeWarp(LiveNativeXr& state){
         ",\"format\":"+std::to_string(xr.format)+",\"extent\":["+std::to_string(xr.targets[0].width)+','+std::to_string(xr.targets[0].height)+"]");
     // The eye left out gets the edge tint too, after its warped picture (the copy's afterCopy gives it to a drawn eye).
     state.warp->afterWarp=[st](VkCommandBuffer cmd,uint32_t eye,const TransferImage& dst)->bool{
+        ::evr::fork::seq::record(cmd,eye,dst,true,st->xr->vk,output);   // fork (scubasteve2365): alternate eye lab capture, FORK_NOTES.md
         EdgeTintParams p;{std::lock_guard<std::mutex> l(edgeTintLock);p=edgeTintCurrent;}
         if(p.a<0.002f||edgeTintFailed.load())return false;
         try{if(!st->edgeTint){st->edgeTint=std::make_unique<EdgeTint>(st->xr->vk,st->xr->format);st->log->event("edge_tint_enabled","\"format\":"+std::to_string(st->xr->format)+",\"by\":\"warp\"");}
@@ -741,6 +743,7 @@ int createLiveNativeXr(VkInstance instance,VkPhysicalDevice physical,VkDevice de
                 state->transfer->keepDrawn=[st=state.get(),keepPicture](VkCommandBuffer cmd,size_t eye,const TransferImage& drawn){if(st->xr->pendingAsync())keepPicture(cmd,eye,drawn);};
             }catch(const std::exception& e){state->warpWanted=false;state->warp.reset();state->log->event("eye_warp_unavailable","\"reason\":"+jsonString(e.what()));}
             state->transfer->afterCopy=[st=state.get()](VkCommandBuffer cmd,size_t eye,const TransferImage& dst){
+                ::evr::fork::seq::record(cmd,uint32_t(eye),dst,false,st->xr->vk,output);   // fork (scubasteve2365): alternate eye lab capture, FORK_NOTES.md
                 bool drawn=false; // true once something left the image in COLOR_ATTACHMENT_OPTIMAL
                 EdgeTintParams p;{std::lock_guard<std::mutex> l(edgeTintLock);p=edgeTintCurrent;}
                 if(p.a>=0.002f&&!edgeTintFailed.load()&&!st->xr->pendingAsync()){
