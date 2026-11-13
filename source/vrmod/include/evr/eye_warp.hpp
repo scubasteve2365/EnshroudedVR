@@ -204,7 +204,7 @@ class EyeWarp {
             for(unsigned i=0;i<2;++i){stages[i].sType=VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;stages[i].stage=i?VK_SHADER_STAGE_FRAGMENT_BIT:VK_SHADER_STAGE_VERTEX_BIT;stages[i].module=modules[i];stages[i].pName="main";}
             // The colour read of eye_warp.frag (constant 0): Lanczos-3 (2026-10-23: in the self-check's same frame 0.966 as sharp as
             // the drawn eye, Catmull-Rom 0.90, the 4:1 blend of 10-21 0.86); EVR_EYE_WARP_SHARP=1 the blend, 2 Catmull-Rom, 0 bilinear.
-            static const int32_t sharpRead=[]{const char* f=std::getenv("EVR_EYE_WARP_SHARP");return f&&!std::strcmp(f,"0")?0:f&&!std::strcmp(f,"1")?1:f&&!std::strcmp(f,"2")?2:3;}();
+            static const int32_t sharpRead=[]{const char* f=std::getenv("EVR_EYE_WARP_SHARP");return f&&!std::strcmp(f,"0")?0:f&&!std::strcmp(f,"1")?1:f&&!std::strcmp(f,"2")?2:f&&!std::strcmp(f,"4")?4/* fork: nearest texel */:3;}();
             // The flat cells (constant 1, 2026-10-23): a cell whose ray places in the kept picture lie closer together than this many
             // pixels takes the stretched place (0.75 until then); farther, each pixel walks its ray (a walk under 0.75 that finds nothing
             // keeps the stretched place). 0.3 by default: the self-check's error against the contrast 0.827 -> 0.755, the holes as

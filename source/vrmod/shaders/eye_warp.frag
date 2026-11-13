@@ -79,6 +79,9 @@ vec3 lanczosAt(sampler2D tex, vec2 at) {
 }
 vec3 colourAt(sampler2D tex, vec2 at) {
     if (sharpRead == 0) return texture(tex, at).rgb;
+    // fork (scubasteve2365) 2026-11-13, EVR_EYE_WARP_SHARP=4: the nearest texel, no blend (Rift Apart guide step 9: a still
+    // scene comes back pixel for pixel, so the rebuilt eye does not shimmer against the drawn one at every edge).
+    if (sharpRead == 4) { ivec2 size4 = textureSize(tex, 0); return texelFetch(tex, clamp(ivec2(floor(at * vec2(size4))), ivec2(0), size4 - 1), 0).rgb; }
     if (sharpRead == 3) return lanczosAt(tex, at);
     vec2 size = vec2(textureSize(tex, 0)), p = at * size, t1 = floor(p - 0.5) + 0.5, f = p - t1;
     vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);

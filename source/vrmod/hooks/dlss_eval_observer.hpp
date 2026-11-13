@@ -16,7 +16,7 @@ constexpr unsigned logLimit=4000;
 inline bool registerDiagnostics=false;inline VkDevice diagDevice{};inline std::mutex diagMutex;inline std::array<uintptr_t,2> diagOutputs{};inline unsigned diagCount=0;
 // Alternate-eye warping (EVR_EYE_WARP=1 or 2, layer/native_xr.hpp evrNoteEyeDepth): every evaluation of an eye-sized
 // picture tells the layer which depth image the game gave DLSS for it (the output image names the picture). Read only.
-inline const bool depthNotes=[]{char v[8]{};const auto n=GetEnvironmentVariableA("EVR_EYE_WARP",v,sizeof v);return n==1&&(v[0]=='1'||v[0]=='2');}();
+inline const bool depthNotes=[]{char v[8]{};const auto n=GetEnvironmentVariableA("EVR_EYE_WARP",v,sizeof v);return n==1&&(v[0]=='1'||v[0]=='2'||v[0]=='3');}();   // fork (scubasteve2365): 3 = mode 3 needs the depth too, FORK_NOTES.md
 inline std::atomic<unsigned> depthNoted{0},depthNoteFailures{0};
 inline void noteDepth(uintptr_t p){
     if(!depthNotes||!diagDevice)return;

@@ -84,7 +84,10 @@ def main():
     original = open(INI, encoding="utf-8", errors="replace").read()
     text = re.sub(r"(?m)^AlternateEyes=\d", "AlternateEyes=0", original)
     text = re.sub(r"(?m)^EyeWarp=\d", "EyeWarp=%s" % method, text)
-    text = text.rstrip("\n") + "\n\n[Environment]\nEVR_EYE_WARP=%s\n" % method
+    extra = sys.argv[3:]   # more [Environment] lines, e.g. EVR_EYE_WARP_SHARP=4
+    text = text.rstrip("\n") + "\n\n[Environment]\nEVR_EYE_WARP=%s\n" % method + "".join(e + "\n" for e in extra)
+    if extra:
+        method = method + "_" + "_".join(e.replace("EVR_", "").replace("=", "").lower() for e in extra)
     open(INI, "w", encoding="utf-8").write(text)
     try:
         for attempt in range(2):
