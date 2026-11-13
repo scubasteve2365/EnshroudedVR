@@ -5042,6 +5042,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_AwaitWorld(void* directory){
 // fork (scubasteve2365): the mod menu (layer) asks for a recenter and sets the pitch lock here, FORK_NOTES.md
 extern "C" __declspec(dllexport) void evrForkRequestRecenter() noexcept {++controllerUiFixture::recenterRequests;}
 extern "C" __declspec(dllexport) void evrForkSetPitchLock(int on) noexcept {game::padPitchLock=on!=0;}
+// fork (scubasteve2365) 0.1.10: momotori's pause-menu pad settings from the mod menu (hooks/pad_settings.hpp press): the view's
+// tilt in degrees, and third (1) or first (0) person. FORK_NOTES.md
+extern "C" __declspec(dllexport) void evrForkSetTilt(int degrees) noexcept {game::padTiltDegrees=std::clamp(degrees,evr::settings::padTiltLow,evr::settings::padTiltHigh);}
+extern "C" __declspec(dllexport) void evrForkSetThirdPerson(int third) noexcept {if((game::padStyle.load()==2)!=(third!=0)&&game::padStyle.load()!=0)padSettings::switchStyle();}
 extern "C" __declspec(dllexport) void evrForkSetWorldScale(double s) noexcept {if(s>=0.25&&s<=4.0)evr::fork::worldScale=s;}
 // fork (scubasteve2365) 0.1.7: Stereo switched during play. Only where the world started with the eye-skip policy that the
 // alternate eye needs (desktopSkip); -1 otherwise (then it applies at the next start). FORK_NOTES.md

@@ -301,6 +301,10 @@ the game's own default is `true`).
    line 631, same pattern). Build it together with the per-element HUD panels, not before. Virtual Desktop runtime name:
    not logged in this project yet; log it from the first Quest 3 run (the mod already logs `runtime` name at start).
 
+## Test build 0.1.10 on RigA (2026-11-13)
+
+- Handed off 23:59 RigB time (2026-11-12), receipt `deployed`. 0.1.9 plus: momotori's pause-menu View (third / first person) and View tilt on "momotori's mods"; the Alternate eye GI change is opt-in again ([Fork] AltEyeGi=Performance), its gain did not repeat (RE_NOTES block 6).
+
 ## Test build 0.1.9 on RigA (2026-11-13)
 
 - Handed off 23:03 RigB time, receipt `deployed`. 0.1.8 plus: a start in Alternate eye sets the game's GI to Performance (the main flicker source in alternation, RE_NOTES block 4), put back at the next native start.

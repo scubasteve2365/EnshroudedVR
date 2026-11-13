@@ -351,8 +351,7 @@ inline std::vector<Tab> enshroudedTabs() {
                   "Native: both eyes drawn every frame (the default and the best picture). Alternate eye: one eye drawn each frame, "
                   "the other rebuilt from the eye just drawn and its own last picture, by depth. Faster (on the lab PC about 51 "
                   "instead of 32 frames a second, the rebuild costs about 1.7 ms), with small errors on moving things and lights. "
-                  "Changes at once. A game started in Alternate eye also sets the game's Global illumination to Performance (it flickers "
-                  "in Alternate eye at High) and puts it back at the next start in Native."),
+                  "Changes at once."),
     }});
     t.push_back({"HUD", {
         choiceRow("hud_mode", "HUD", "Fork", "HudMode", {"Fixed", "Follows head", "Hidden"}, {"Fixed", "Head", "Hidden"}, 0,
@@ -378,6 +377,12 @@ inline std::vector<Tab> enshroudedTabs() {
     // momotori's own VR settings (his start menu's VR settings panel, hooks/bug_report.hpp), same ini keys. His
     // "recommended graphics" button is left out: Load best VR performance does that job here.
     t.push_back({"momotori's mods", {
+        // his pause menu's "controller VR" panel (hooks/pad_settings.hpp); Reset the view and Pitch lock are Recenter and
+        // Decoupled pitch on the General tab, his VR bug report stays in his pause menu
+        choiceRow("view", "View", "Mode", "Style", {"Third person", "First person"}, {"PadThird", "PadFirst"}, 0,
+                  "momotori's view switch (his pause menu's RT): third person or first person, with the pad. Changes at once."),
+        numberRow("view_tilt", "View tilt", "Pad", "Tilt", 0, 90, 1, 10, 0, 1, " deg", 0,
+                  "momotori's view tilt (his pause menu's D-pad): turns the view down by this many degrees, for playing reclined. Changes at once."),
         choiceRow("afw_pacing", "Alternate eye pacing", "Picture", "AfwPacing", {"Every refresh", "Half rate", "Fill"}, {"0", "1", "2"}, 0,
                   "With Stereo on Alternate eye: Every refresh: a frame for every refresh the game can make. Half rate: a steady two "
                   "refreshes a frame. Fill: the mod's own frame for every refresh (only when the game started in Alternate eye). Changes at once."),

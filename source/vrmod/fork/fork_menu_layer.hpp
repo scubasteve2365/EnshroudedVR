@@ -659,6 +659,11 @@ private:
             place(xr);
             say("menu opened by " + o.opener);
             facingAway(xr);
+            {   // momotori's pause panel changes these too (and saves them): take his values, so ours never pushes old ones back
+                const auto ini = readIni();
+                for (const char* id : {"view", "view_tilt", "pitch"})
+                    if (Row* r = menu_.find(id)) loadText(*r, evr::settings::get(ini, r->section, r->key));
+            }
             break;
         case Event::Closed:
             say("menu closed by " + o.opener + "; its quad was in " + std::to_string(submitted_) + " frames so far, " +
@@ -756,10 +761,20 @@ private:
             const auto pace = self ? reinterpret_cast<Pace>(GetProcAddress(self, "evrSetAfwPacing")) : nullptr;
             if (pace && p->choice != pacingLive_) { const int r = pace(p->choice); pacingLive_ = p->choice; if (r == 1) say("Alternate eye pacing Fill: only in a game started in Alternate eye"); }
         }
+        // his pause-menu rows: view tilt and third / first person (pad styles only)
+        if (hooks) {
+            using Set = void (*)(int);
+            if (const Row* t = menu_.find("view_tilt"))
+                if (const auto set = reinterpret_cast<Set>(GetProcAddress(hooks, "evrForkSetTilt"))) set(int(t->number));
+            if (const Row* v = menu_.find("view"))
+                if (const auto set = reinterpret_cast<Set>(GetProcAddress(hooks, "evrForkSetThirdPerson"))) set(v->choice == 0 ? 1 : 0);
+        }
         // The motion-controller rows act only in [Mode] Style=Motion; in the pad styles they are greyed out with the reason.
         const bool motion = evr::settings::get(readIni(), "Mode", "Style") == "Motion";
         for (const char* id : {"real_crouch", "crouch_drop", "swing_speed", "arm_swim", "hit_stop", "snap_turn", "snap_angle"})
             if (Row* r = menu_.find(id)) r->blocked = motion ? "" : "For motion controllers (Style=Motion in EnshroudedVR.ini). This game plays with a pad.";
+        for (const char* id : {"view", "view_tilt"})
+            if (Row* r = menu_.find(id)) r->blocked = motion ? "For pad play (Style PadThird or PadFirst); with motion controllers it does not apply." : "";
         if (motion && hooks) {
             using Body = void (*)(int, int, int, int, int, int, int);
             const auto body = reinterpret_cast<Body>(GetProcAddress(hooks, "evrForkSetBody"));

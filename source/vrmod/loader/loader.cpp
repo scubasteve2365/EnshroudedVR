@@ -136,7 +136,7 @@ void applyRenderSettings(){
     // fork (scubasteve2365) 2026-11-13: in Alternate eye the game's GI High (or above) is the main flicker source (RigB, 48-frame
     // runs: drawn-eye instability 0.70 to 0.74 with High, 0.45 with Performance = native; bright flicker 2.0 to 2.6 against 1.0);
     // a start in Alternate eye lowers it to Performance, recorded and put back like the rest. [Fork] AltEyeGi=Keep leaves it. FORK_NOTES.md
-    std::string forkGi;{size_t gb=0,ge=0;const bool alt=g.values.alternateEyes&&evr::settings::get(g.iniText,"Fork","AltEyeGi")!="Keep";
+    std::string forkGi;{size_t gb=0,ge=0;const bool alt=g.values.alternateEyes&&evr::settings::get(g.iniText,"Fork","AltEyeGi")=="Performance";   /* 0.1.10: opt-in, the gain did not repeat (RE_NOTES block 6) */
      const auto at=text.find("\"dynamicGi\"");if(alt&&at!=std::string::npos){gb=text.find('"',text.find(':',at))+1;ge=text.find('"',gb);
       const auto now=text.substr(gb,ge-gb);if(now!="Performance"&&now!="Low"&&now!="Disabled"&&now!="Off")forkGi="Performance";}}
     if(!start::applyVr(text,std::string(),hadRecord?&earlier:nullptr,out,record,reason,forkGi,true)){say("render settings: not changed - "+reason);return;}

@@ -301,6 +301,29 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - **Drawn frames are half as stable in alternation**: frames two ticks apart differ by 0.41 in native and by 0.73 to 0.80 between drawn right eyes in alternation (standing still, same launch). So a large part of the flicker is made before any rebuild: the game's own temporal work (DLSS history, which in alternation is two ticks old and fed momotori's motion fix; GI and fog reprojection; reflections) sees one eye only every other tick.
 - Next: find which effect makes the drawn eye unstable, as the R3 test did for eye mismatch: in alternation, change one game setting at a time live (volumetric fog, GI, reflections, AO, DLSS mode / DLAA) and score drawn-frame stability (two ticks apart) and bright flip; then fix that effect's history for alternation (or turn it off in Alternate eye) before tuning the rebuild further.
 
+## Alternate eye block 6: GI interleaved over six starts; 0.1.10 (2026-11-13, RigB clock 23:36 to 00:00)
+
+- GI High and Performance in turn, six starts, mode 2, 48 frames (`2026-11-13/interleave.txt`); drawn eye two apart native /
+  alternate, bright flip native / alternate:
+
+  | Start | GI | two apart | bright flip |
+  |---|---|---|---|
+  | h1 | High | 0.53 / 1.17 | 0.84 / 2.77 |
+  | p1 | Performance | 0.53 / 1.05 | 0.79 / 1.98 |
+  | h2 | High | 0.50 / 1.16 | 0.89 / 2.18 |
+  | p2 | Performance | 0.49 / 0.63 | 1.02 / 1.57 |
+  | h3 | High | 0.55 / 0.71 | 1.14 / 1.82 |
+  | p3 | Performance | 0.47 / 1.08 | 0.77 / 2.08 |
+
+  Start-to-start spread (0.63 to 1.17) swamps the setting; bright flip may be a little lower with Performance (mean 1.88
+  against 2.26), overlapping. GI is not the main cause. 0.1.10 makes the loader's GI change opt-in ([Fork] AltEyeGi=Performance).
+  Lesson: a setting in this game can only be judged within one start, or over many interleaved starts.
+- 0.1.10 also brings momotori's pause-menu pad settings to the "momotori's mods" tab: View (third / first person, his RT;
+  `evrForkSetThirdPerson` calls his `padSettings::switchStyle`) and View tilt (his D-pad; `evrForkSetTilt`), re-read from the
+  ini each time the menu opens because his panel changes them too. RigB: tilt 5 in our menu showed "View tilt: 5°" in his
+  pause panel; View First person showed "first person (FPS)" (`2026-11-13/v0110`); both set back. His Reset the view and
+  Pitch lock are Recenter and Decoupled pitch on General; his VR bug report stays in his pause menu.
+
 ## Alternate eye block 5: CORRECTION, block 4's GI result did not repeat (2026-11-13, RigB clock 23:21 to 23:31)
 
 - dynamicGi Performance written before each start, 48 frames, two runs per mode (`2026-11-13/gi_modes.txt`); loader log: GI not touched (`already as VR wants them`), alternation in every run (frames drawn / rebuilt in turn). Drawn eye two apart native / alternate, bright flip native / alternate:
