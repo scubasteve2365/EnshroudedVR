@@ -28,7 +28,7 @@
         const auto fillPush = withOther ? constants(kept[other], now, 2, nullptr, 0) : ownPush;
         auto* e = static_cast<float*>(extrasMapped) + size_t(region) * 64;
         for (size_t i = 0; i < 20; ++i) { e[i] = ownPush[i]; e[20 + i] = fillPush[i]; }
-        e[40] = 0; e[41] = -1;
+        e[40] = 0; e[41] = -1; e[42] = forkOwnMovingOut(); e[43] = 0;
         drawPass(c, eye, ownPush, 0, region);
         if (withOther) {
             // "clearly nearer" (Rift Apart: 7 %): the other eye's depth is written scaled up by the margin (the viewport's depth

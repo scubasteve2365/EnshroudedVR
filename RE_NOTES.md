@@ -828,3 +828,20 @@ Steve's OK (through the coordinator, 2026-11-12) for the 11 code items of HANDOF
   blocky arm edge and stair-stepped floor bars while running (`ghost\flatray\worst_9000_real_mode2_mode3.png`, right).
   Mode 2 stays the best method moving; mode 3 is fixed standing but stays lab only. Next for mode 3: those stepped edges in
   motion (the walk's own steps along cells with carried motion).
+
+## Alternate eye block 11: mode 3 while running (2026-11-13, RigB)
+
+- Same-moment check while running, char_crop median (`C:\VRLab\evidence\EnshroudedVR\2026-11-13\ghost\`):
+
+  | Run | mode 1 | mode 2 | mode 3 | mode 4 (nearer wins) |
+  |---|---|---|---|---|
+  | flatray (block 10 fix) | 1.71 | 1.01 | 1.53 | 1.49 |
+  | gain0 (EVR_FORK_MODE3_MOTION_GAIN=0) | 1.64 | 0.99 | 1.36 | 1.30 |
+  | movingout (EVR_FORK_MODE3_MOVING_OUT=1.5) | 2.15 | 0.84 | 1.43 | 1.16 |
+
+- Carrying the own picture's things on by their motion does not help (gain 0 is no worse, within the spread).
+- New lab rule EVR_FORK_MODE3_MOVING_OUT (eye_warp.hpp forkOwnMovingOut into extras history.z, eye_warp.frag main): mode 3's
+  own pass leaves a hole where its picture moves by itself, the other eye fills it. Standing bright flicker 0.69 (native 0.88),
+  moving no clear gain (mode 3 off>24 1.56 %, worse); the crop still shows a doubled leg. Default off.
+- Mode 2 stays clearly best while running. Mode 3 stays lab only; no more launches on it unless Steve or the coordinator
+  asks (mode 2 is the shipping path).

@@ -162,15 +162,16 @@ bool inside(vec2 at) { return all(greaterThanEqual(at, vec2(0.0))) && all(lessTh
 // space, at: its place in the kept picture, made: the colour read there.
 // fork (scubasteve2365): whether anything within a texel of `at` moves by itself (forkMoving pixels a frame or more):
 // the edge's pixels carry both sides' colour, and a one-texel test left faint arcs along the character's outline.
-bool forkMovingNear(sampler2D motion, vec2 at) {
+bool forkMovingNearAt(sampler2D motion, vec2 at, float limit) {
     vec2 size = vec2(textureSize(motion, 0)), t = 1.0 / size;
     for (int j = -1; j <= 1; ++j)
         for (int i = -1; i <= 1; ++i) {
             vec2 m = textureLod(motion, at + vec2(float(i), float(j)) * t, 0.0).xy * size;
-            if (dot(m, m) >= forkMoving * forkMoving) return true;
+            if (dot(m, m) >= limit * limit) return true;
         }
     return false;
 }
+bool forkMovingNear(sampler2D motion, vec2 at) { return forkMovingNearAt(motion, at, forkMoving); }
 vec3 withHistory(vec3 p, vec2 at, vec3 made) {
     // fork (scubasteve2365) 2026-11-13, Rift Apart guide step 8: what moves by itself (the third-person character, which
     // stands beyond ownNear) takes no history: its old picture left outlines of where it was (Steve: heavy ghosting
@@ -349,6 +350,9 @@ void main() {
         outColor = beyondTheOccluder(rn, plain);
         return;
     }
+    // fork (scubasteve2365) 2026-11-13: mode 3's own picture first; where it moves by itself (the running character's arms,
+    // carried a frame on by its own motion, cell by cell: blocky edges), a hole: the other eye's picture of this frame fills it.
+    if (extra.history.z > 0.0 && modeOf() > 0.5 && modeOf() < 1.5 && forkMovingNearAt(motionTex, uv, extra.history.z)) discard;
     bool stepped = a.z < -1e-3 && cellRange.y > cellRange.x * 1.002 + 0.001;
     float sNear = cellRange.x * 0.98, sFar = min(cellRange.y * 1.02, warp.params.z);
     float gap = 0.0;

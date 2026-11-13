@@ -382,6 +382,9 @@ class EyeWarp {
         k.motionWritten=true;
         k.depthWritten=true;k.view=drawnView;k.frame=frame;k.valid=true;++keeps;
     }
+    // fork (scubasteve2365) 2026-11-13: mode 3's own-picture pass leaves a hole where its picture moves by itself (pixels a frame,
+    // EVR_FORK_MODE3_MOVING_OUT, default 0 = off, no gain measured); the other eye's picture of this frame fills it (the guide's step 8).
+    static float forkOwnMovingOut(){static const float f=[]{char c[16]{};const auto n=GetEnvironmentVariableA("EVR_FORK_MODE3_MOVING_OUT",c,sizeof c);const float v=n&&n<sizeof c?std::strtof(c,nullptr):0.f;return std::isfinite(v)&&v>=0.f&&v<=100.f?v:0.f;}();return f;}
     bool keptMotion(uint32_t eye)const{return eye<2&&kept[eye].valid&&kept[eye].motionValid;}
     // old eye's view space -> new eye's view space, as the shader's column-major mat4
     static std::array<float,16> oldToNew(const XrPosef& oldPose,const XrPosef& newPose){
@@ -579,6 +582,7 @@ class EyeWarp {
             static const float historyBox=[]{char v[16]{};const auto n=GetEnvironmentVariableA("EVR_EYE_WARP_HISTORY_BOX",v,sizeof v);if(!n||n>=sizeof v)return -1.f;
                 const float f=std::strtof(v,nullptr);return std::isfinite(f)&&f>=0.f&&f<=1000.f?f:-1.f;}();
             e[41]=historyBox;
+            e[42]=first==eye?forkOwnMovingOut():0.f;e[43]=0.f;   // fork (scubasteve2365): mode 3, what moves by itself from the other eye (eye_warp.frag)
             drawPass(c,first,firstPush,0,region);if(first!=eye)++drawsFromOther;
             // without the depth test (the painter's order, pipeline): they lie before the world wherever they are found, and a world
             // cell over their edge carries a depth blended between its corners - with the test it won over them along the edge (the
@@ -595,7 +599,8 @@ class EyeWarp {
                 drawPass(c,first,ownPush,0,region);++ownDraws;}
             // the holes: the other kept picture, each hole's ray checked against the first (mode 2, shaders/eye_warp.frag)
             v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,fillPipeline);drawPass(c,second,secondPush,3,region);++fills;
-        }else if(kept[first].valid){drawPass(c,first,constants(kept[first],now,0,firstAt,firstMotion),0,uint32_t(2*current+eye));if(first!=eye)++drawsFromOther;}
+        }else if(kept[first].valid){{auto* e0=static_cast<float*>(extrasMapped)+size_t(2*current+eye)*64;e0[42]=0.f;}   // fork: no stale mode 3 flag
+            drawPass(c,first,constants(kept[first],now,0,firstAt,firstMotion),0,uint32_t(2*current+eye));if(first!=eye)++drawsFromOther;}
         v.vkCmdEndRenderPass(c);
         if(afterWarp){
             barrier(c,runtime.image,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT);
