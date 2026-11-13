@@ -140,7 +140,8 @@ bool preflightCandidate(const VkInstanceCreateInfo &info, bool &fixture)
 // fork (scubasteve2365), RigA hang 2026-11-12 (FORK_NOTES.md): the next layer's GetProcAddr is called after the lock is let go.
 // Called under it, a game shader thread held this lock while it waited for the Vulkan loader's lock, and SteamVR (asking
 // for the GPU on the render thread) held the loader's lock while it waited for this one: both stood still for good.
-template <class F, class H> F deviceFn(H h, const char *name)
+#include "../fork/fork_fn_cache.hpp"   // fork (scubasteve2365) 2026-11-13, FORK_NOTES.md: deviceFn without the lock per call
+template <class F, class H> F deviceFnUncached(H h, const char *name)
 {
     VkDevice device{};
     PFN_vkGetDeviceProcAddr gdpa = nullptr;
@@ -152,6 +153,18 @@ template <class F, class H> F deviceFn(H h, const char *name)
         gdpa = it->second.gdpa;
     }
     return reinterpret_cast<F>(gdpa(device, name));
+}
+// fork: every hooked draw, bind and barrier of the game's recording threads called deviceFn, which took the layer's global
+// lock and asked the next layer for the function by name each time. Names here are string literals; the pointer is cached
+// per (name, device dispatch) after the first look-up. EVR_FORK_FN_CACHE=0: momotori's way.
+template <class F, class H> F deviceFn(H h, const char *name)
+{
+    if (!forkFnCache::on()) return deviceFnUncached<F>(h, name);
+    void *dispatch = key(h);
+    if (auto f = forkFnCache::find(name, dispatch)) return reinterpret_cast<F>(f);
+    auto f = deviceFnUncached<PFN_vkVoidFunction>(h, name);
+    if (f) { std::lock_guard<std::mutex> l(mutex); forkFnCache::put(name, dispatch, f); }
+    return reinterpret_cast<F>(f);
 }
 template <class F> F instanceFn(VkInstance h, const char *name)
 {
@@ -655,6 +668,7 @@ VKAPI_ATTR void VKAPI_CALL evrDestroyDevice(VkDevice device, const VkAllocationC
     presentRetirement::pump(1);
     exitProgress::Scope exitTrace("destroy_device",reinterpret_cast<uint64_t>(device));
     auto fn = deviceFn<PFN_vkDestroyDevice>(device, "vkDestroyDevice");
+    { std::lock_guard<std::mutex> l(mutex); forkFnCache::forget(key(device)); }   // fork: fork_fn_cache.hpp
     std::shared_ptr<body::PayloadStore> bodyStore;
     {std::lock_guard<std::mutex> lock(mutex);auto it=devices.find(key(device));if(it!=devices.end())bodyStore=it->second.bodyPayloads;}
     if(bodyStore){try{const auto n=bodyStore->releaseAtDeviceDestroy();note("body_payloads_released","\"allocations\":"+std::to_string(n)+",\"boundary\":\"native_device_destroy\"");}catch(const std::exception& e){note("body_payload_release_failure","\"reason\":"+jsonString(e.what()));}}
@@ -1377,10 +1391,10 @@ extern "C" __declspec(dllexport) PFN_vkVoidFunction VKAPI_CALL evrGetDeviceProcA
     if ((!std::strcmp(n,"vkCmdDrawIndirectCount") || !std::strcmp(n,"vkCmdDrawIndexedIndirectCount") ||
          !std::strcmp(n,"vkCmdDrawIndirectCountKHR") || !std::strcmp(n,"vkCmdDrawIndexedIndirectCountKHR") || !std::strcmp(n,"vkBindBufferMemory2") || !std::strcmp(n,"vkBindBufferMemory2KHR") || !std::strcmp(n,"vkBindImageMemory2") || !std::strcmp(n,"vkBindImageMemory2KHR") || !std::strcmp(n, "vkCmdBeginRendering") || !std::strcmp(n, "vkCmdBeginRenderingKHR") ||
          !std::strcmp(n, "vkCmdEndRendering") || !std::strcmp(n, "vkCmdEndRenderingKHR") || !std::strcmp(n,"vkSetDebugUtilsObjectNameEXT") || !std::strcmp(n,"vkCmdPipelineBarrier2") || !std::strcmp(n,"vkCmdPipelineBarrier2KHR") || !std::strcmp(n,"vkQueueSubmit2") || !std::strcmp(n,"vkQueueSubmit2KHR") || !std::strcmp(n,"vkCmdDrawMeshTasksIndirectCountEXT") || !std::strcmp(n,"vkCmdDrawMeshTasksIndirectEXT") || !std::strcmp(n,"vkCmdDrawMeshTasksEXT")) &&
-        !deviceFn<PFN_vkVoidFunction>(d, n)) return nullptr;
+        !deviceFnUncached<PFN_vkVoidFunction>(d, n)) return nullptr;
     if (auto p = intercept(n))
         return p;
-    return deviceFn<PFN_vkVoidFunction>(d, n);
+    return deviceFnUncached<PFN_vkVoidFunction>(d, n);
 }
 extern "C" VKAPI_ATTR VkResult VKAPI_CALL
 vkNegotiateLoaderLayerInterfaceVersion(VkNegotiateLayerInterface *info)
