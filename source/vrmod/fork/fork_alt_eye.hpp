@@ -29,6 +29,19 @@ inline float motionGain() {
                                 return f >= 0.f && f <= 4.f ? f : 1.f; }();
     return g;
 }
+// For momotori's eye_warp log line (layer/native_xr.hpp): the kept view's and this frame's orientation and field of view,
+// and the follow pose (keptAt), so a log shows whether the warp of a still scene is the identity (2026-11-13, mode 3 bug).
+inline std::string poseText(const XrView& kept, const XrView& now, const XrPosef* at) {
+    std::ostringstream o; o.precision(6);
+    const auto q = [&](const XrQuaternionf& r) { o << '[' << r.x << ',' << r.y << ',' << r.z << ',' << r.w << ']'; };
+    const auto f = [&](const XrFovf& v) { o << '[' << v.angleLeft << ',' << v.angleRight << ',' << v.angleDown << ',' << v.angleUp << ']'; };
+    o << ",\"fork_kept_orientation\":"; q(kept.pose.orientation);
+    o << ",\"fork_orientation\":"; q(now.pose.orientation);
+    o << ",\"fork_kept_fov\":"; f(kept.fov);
+    o << ",\"fork_fov\":"; f(now.fov);
+    if (at) { o << ",\"fork_kept_at\":[" << at->position.x << ',' << at->position.y << ',' << at->position.z << "],\"fork_kept_at_orientation\":"; q(at->orientation); }
+    return o.str();
+}
 inline std::array<int64_t, 2> keptTime{0, 0};
 inline unsigned checks = 0;
 

@@ -48,6 +48,7 @@ layout(constant_id = 1) const float flatPixels = 0.3;   // include/evr/eye_warp.
 layout(constant_id = 2) const int motionPick = 1;      // include/evr/eye_warp.hpp, EVR_EYE_WARP_MOTION_PICK (placeAtDistance)
 layout(constant_id = 3) const float ownNear = 2.0;     // the player's own things (eye_warp.vert ownThing; EVR_AFW_OWN_NEAR)
 layout(constant_id = 4) const float ownMotion = 1.5;   // EVR_AFW_OWN_MOTION
+layout(constant_id = 7) const int forkFlatRay = 1;      // fork (scubasteve2365): EVR_FORK_FLAT_FROM_RAY, 0 off
 layout(constant_id = 6) const float forkMoving = 1.5;  // fork (scubasteve2365): EVR_FORK_MOVING_NO_HISTORY, pixels a frame; 0 off
 // sharpRead = 3 (the default since 2026-10-23): Lanczos-3 over 6 x 6 texels, never below 0. The six weights of an axis
 // from three sines: sin(pi (i - f)) = -(-1)^i sin(pi f), sin(pi (i - f) / 3) by the angle difference (the first form, with
@@ -353,6 +354,21 @@ void main() {
     float gap = 0.0;
     if (stepped) gap = length((walkPlace(along(a, b, sFar), sFar) - walkPlace(along(a, b, sNear), sNear)) * size);   // how far the ray's places in the kept picture lie apart
     if (gap < flatPixels) {   // one surface: the stretched place is the right one
+        // fork (scubasteve2365) 2026-11-13: not in a cell over a depth step. Its corners lie at very different distances, so
+        // the perspective-correct uv inside it is not the fragment's own place: with the warp the identity (a still scene,
+        // the own picture of the frame before: modes 1 and 3) the character's outline came out in cell-sized blocks, the
+        // hair and the shoulders pulled over the wall (mode 3 standing bright flicker 7 to 9 against native 0.8). The ray's
+        // own place at the surface's distance there instead.
+        if (forkFlatRay != 0 && stepped && a.z < -1e-3) {
+            float s = distanceAt(walkPlace(along(a, b, dist), dist));
+            s = distanceAt(walkPlace(along(a, b, s), s));
+            vec2 at = walkPlace(along(a, b, s), s);
+            if (!inside(at)) at = uv;
+            if (!wanted(at)) discard;
+            vec3 c = colourAt(colorTex, at);
+            outColor = vec4(ownHistory() ? withHistory(pointAt(at, s), at, c) : c, 1.0);
+            return;
+        }
         if (!wanted(uv)) discard;
         vec3 c = colourAt(colorTex, uv);
         outColor = vec4(ownHistory() ? withHistory(pointAt(uv, dist), uv, c) : c, 1.0);

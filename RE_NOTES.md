@@ -796,4 +796,30 @@ Steve's OK (through the coordinator, 2026-11-12) for the 11 code items of HANDOF
   separate one texel from 3x3. The worst crops decide: rule off shows dark outline lines on back, arms and leg; one texel
   leaves faint arcs at shoulder and arm edges; 3x3 shows no outline lines, only a small shape shift at the moving arm.
 - Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-13\ghost\`.
+## Alternate eye block 10: mode 3's bug found, a flat-cell shortcut in the shared own-picture warp (2026-11-13, game build 26430625, RigB)
 
+- Mode 3 standing in real alternation: bright flicker 7 to 9 against native about 0.8 (block 8). Each rebuilt frame broke the
+  character's outline into cell-sized blocks and pulled the hair and shoulders over the wall; the drawn frames on each side
+  matched each other (`C:\VRLab\evidence\EnshroudedVR\2026-11-13\m3bug\head_d_r_d.png`, `diff_mode1_char.png`).
+- Ruled out, one launch each (`m3bug\`): carried object motion (EVR_FORK_MODE3_MOTION_GAIN=0: 8.94), the follow pose
+  (EVR_EYE_WARP_FOLLOW=0: 7.94), the player's own things (EVR_AFW_OWN_NEAR=0.05: 8.10, EVR_AFW_OWN_CELLS=0: 8.41), the other
+  eye (mode 1, momotori's own-picture warp alone: 8.48, the same blocks).
+- Proof the warp is the identity: momotori's `eye_warp` log line now carries `fork_kept_orientation`, `fork_orientation`,
+  `fork_kept_fov`, `fork_fov`, `fork_kept_at` (fork/fork_alt_eye.hpp poseText, called in layer/native_xr.hpp). Standing:
+  kept and current position, orientation and FOV identical; the follow pose the same.
+- **Cause** (shaders/eye_warp.frag main, momotori): a grid cell that spans a depth step (head against the far wall) has
+  corners at very different distances, so its perspective-correct uv inside is not the fragment's own place. Such a cell
+  should take the ray walk, but the walk is chosen by `gap` (how far the ray's places at the cell's near and far distance lie
+  apart); with the warp the identity gap is 0, so it took the "one surface" shortcut with the interpolated uv. Mode 2 rarely
+  hits it: the eye-to-eye parallax makes gap large at depth steps.
+- **Fix**: in that shortcut, when the cell is stepped, the colour is read at the ray's own place at the surface's distance
+  (two distanceAt steps, as momotori's hole fill does). Spec constant 7, env `EVR_FORK_FLAT_FROM_RAY` (default 1, 0 off).
+
+  | Standing, bright flip (native same launch) | Fix on | Fix off |
+  |---|---|---|
+  | mode 3 | 0.87 (0.76) | 8.19 (0.82) |
+  | mode 1 | 0.55 (0.87) | 8.48 (0.83), m3bug run |
+  | mode 2 | 1.01 (0.90) | 0.8 to 1.2 (earlier runs) |
+
+- Crops: `C:\VRLab\evidence\EnshroudedVR\2026-11-13\flatray\before_after_drawn_rebuilt.png` (top fix off, bottom on; left
+  drawn, right rebuilt). Evidence `2026-11-13\flatray\`.
