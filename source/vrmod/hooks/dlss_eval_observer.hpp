@@ -42,6 +42,7 @@ inline void noteDepth(uintptr_t p){
 // game's motion and depth sampled in GENERAL (default SHADER_READ_ONLY_OPTIMAL).
 inline const bool motionFix=[]{char v[8]{};const auto n=GetEnvironmentVariableA("EVR_AFW_MOTION_FIX",v,sizeof v);return !(n==1&&v[0]=='0');}();
 inline std::atomic<unsigned> motionFixed{0},motionFailures{0};
+inline std::atomic<bool> forkMotionFixLive{true};   // fork (scubasteve2365): the Developer tab's live switch (lab A/B in one start), FORK_NOTES.md
 inline std::array<unsigned char,0x38> motionResource{};   // NVSDK_NGX_Resource_VK: view +0, image +8, range +0x10, format +0x24, size +0x28/+0x2c
 using Matrix=std::array<double,16>;
 inline Matrix rowsOf(const game::MatrixRows& m){Matrix r{};for(int i=0;i<16;i++)r[i]=m.values[i];return r;}
@@ -166,7 +167,7 @@ __declspec(noinline) int __fastcall evaluate(void* command,void* handle,void* pa
     // The motion vectors of an eye drawn one frame in two (2026-10-23, layer/eye_motion_fix.hpp): for the call only, the
     // evaluation reads the layer's corrected copy.
     uintptr_t savedMotion=0;
-    if(motionFix&&from==caller&&(liveFrame.eyeMask==1||liveFrame.eyeMask==2))try{savedMotion=fixMotion(command,reinterpret_cast<uintptr_t>(eval));}catch(...){savedMotion=0;++motionFailures;}
+    if(motionFix&&forkMotionFixLive.load()&&from==caller&&(liveFrame.eyeMask==1||liveFrame.eyeMask==2))try{savedMotion=fixMotion(command,reinterpret_cast<uintptr_t>(eval));}catch(...){savedMotion=0;++motionFailures;}
     if(motionFix&&from==caller&&liveFrame.eyeMask==3&&::evr::fork::alt::nativeObjectMotion()&&handle&&reinterpret_cast<uintptr_t>(handle)==rightFeature.load())try{fixMotion(command,reinterpret_cast<uintptr_t>(eval),1);}catch(...){++motionFailures;}   // fork (scubasteve2365): mode 3's check
     int32_t savedReset=0;bool resetSet=false;
     if(resetRightEvery>0&&from==caller&&handle&&reinterpret_cast<uintptr_t>(handle)==rightFeature.load()&&liveFrame.eyeMask==3)try{

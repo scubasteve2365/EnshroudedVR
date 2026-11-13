@@ -301,6 +301,18 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - **Drawn frames are half as stable in alternation**: frames two ticks apart differ by 0.41 in native and by 0.73 to 0.80 between drawn right eyes in alternation (standing still, same launch). So a large part of the flicker is made before any rebuild: the game's own temporal work (DLSS history, which in alternation is two ticks old and fed momotori's motion fix; GI and fog reprojection; reflections) sees one eye only every other tick.
 - Next: find which effect makes the drawn eye unstable, as the R3 test did for eye mismatch: in alternation, change one game setting at a time live (volumetric fog, GI, reflections, AO, DLSS mode / DLAA) and score drawn-frame stability (two ticks apart) and bright flip; then fix that effect's history for alternation (or turn it off in Alternate eye) before tuning the rebuild further.
 
+## Alternate eye block 7: CORRECTION, the camera moved during the captures (2026-11-13, RigB clock 00:05 to 00:45)
+
+- The game's Accessibility option **Idle Camera Movement** ("Performs a cinematic camera dolly motion when idling", `enableIdleCameraTransition` in `Steam\userdata\<account>\1203620\remote\user_settings.json`) moves the camera after some idle seconds. Every flicker test captured native first (about 25 s idle) and Alternate eye later, when the camera had started to move: captures from the third on lost the character (ab_mf3, ab_mf5 pictures). A direct file edit was undone by the game or Steam Cloud; switched off through the game's own Accessibility menu on RigB's lab account (saved false; the earlier file copy in `2026-11-13/user_settings_before.json`). **Blocks 2 to 6 are not valid**: their 'drawn eye twice as unstable' and the large start-to-start spread came from the moving camera; block 1's mode 2 / mode 3 figures were also taken after the native capture and are suspect.
+- Same-start A/B with the camera still (`fork/ab_motion_fix.py`, rows set by `native-xr/fork-set.request`, no key presses; menu keys had once moved the character), 48 frames, two starts. Two apart native / alternate (fix on, off, on again); bright flip the same order:
+
+  | Start | two apart | bright flip |
+  |---|---|---|
+  | ab_mf7 | 0.44 / 0.37, 0.44, 0.43 | 0.79 / 0.97, 1.08, 0.97 |
+  | ab_mf8 | 0.46 / 0.41, 0.41, 0.44 | 0.74 / 1.08, 0.98, 1.19 |
+
+- With a still camera the drawn eye in alternation is as stable as native, and the bright flicker of mode 2 standing is 1.3 to 1.5 times native, not 3.4. momotori's DLSS motion fix makes no difference standing (expected: nothing moves). Steve's 'massive flicker and ghosting' then comes from movement (turning, walking), which these standing tests never covered. Next: mode 2 against mode 3 with the camera still, then controlled movement (a steady camera turn by the right stick, a walk) with the same captures.
+
 ## Alternate eye block 6: GI interleaved over six starts; 0.1.10 (2026-11-13, RigB clock 23:36 to 00:00)
 
 - GI High and Performance in turn, six starts, mode 2, 48 frames (`2026-11-13/interleave.txt`); drawn eye two apart native /

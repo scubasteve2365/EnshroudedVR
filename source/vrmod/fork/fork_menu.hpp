@@ -416,6 +416,9 @@ inline Tab developerTab() {
                   "Closes the menu and saves 5 pictures of both eyes, 1 s apart, from 3 s after closing, in EnshroudedVR\\snaps."),
         choiceRow("alt_method", "Alternate eye method", "Fork", "AltEyeMethod", {"Depth rebuild (2)", "Own eye first (3)"}, {"2", "3"}, 0,
                   "Which rebuild Stereo: Alternate eye uses. 2: momotori's (the default). 3: the fork's own-eye-first test. Next start.", true),
+        choiceRow("motion_fix", "DLSS motion fix", "", "", {"Off", "On"}, {"0", "1"}, 1,
+                  "Lab: momotori's fix of the DLSS motion vectors in Alternate eye (the object part doubled for the two-frame history). "
+                  "Changes at once, not saved."),
         choiceRow("hud_autohide", "HUD auto-hide", "Picture", "UiAutoHide", {"Off", "On"}, {"0", "1"}, 1,
                   "On: momotori's HUD fades out 5 s after its last change and comes back when something changes. Next start.", true),
     }};

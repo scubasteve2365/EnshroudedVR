@@ -629,6 +629,7 @@ private:
         if (now - lastHookCheck_ >= 2000) {
             lastHookCheck_ = now;
             refreshPicture();
+            labRequest();
             if (Row* e = menu_.find("eye_size")) {
                 const uint32_t w = startup::eyeW.load(), h = startup::eyeH.load();
                 e->info = w ? std::to_string(w) + " x " + std::to_string(h) + " (" + std::to_string(int(startup::eyeScale.load() * 100 + 0.5f)) + "%)" : "not known yet";
@@ -739,6 +740,29 @@ private:
     }
     std::string applyGameSettings(bool performance);   // fork_menu_game_settings.hpp
 
+    // Lab (2026-11-13): <start's log folder>/native-xr/fork-set.request holding "row_id=value" lines sets those menu rows as if
+    // changed in the menu, without key presses (keys leaked into the game and moved the character in an A/B run).
+    void labRequest() {
+        const std::wstring dir = snapshot::newestStartFolder();
+        if (dir.empty()) return;
+        const std::wstring path = dir + L"\\fork-set.request";
+        std::ifstream in(path);
+        if (!in) return;
+        std::string line;
+        std::vector<std::string> lines;
+        while (std::getline(in, line)) lines.push_back(line);
+        in.close();
+        DeleteFileW(path.c_str());
+        for (const auto& l : lines) {
+            const auto eq = l.find('=');
+            if (eq == std::string::npos) continue;
+            Row* r = menu_.find(l.substr(0, eq));
+            if (!r || !loadText(*r, l.substr(eq + 1))) { say("lab request refused: " + l); continue; }
+            save(*r);
+            say("lab request: " + l);
+        }
+        applyLive();
+    }
     // 0.1.7: Stereo during play, and momotori's own VR settings (the "momotori's mods" tab).
     void applyMomotori() {
         const HMODULE hooks = hooksModule();
@@ -761,6 +785,9 @@ private:
             const auto pace = self ? reinterpret_cast<Pace>(GetProcAddress(self, "evrSetAfwPacing")) : nullptr;
             if (pace && p->choice != pacingLive_) { const int r = pace(p->choice); pacingLive_ = p->choice; if (r == 1) say("Alternate eye pacing Fill: only in a game started in Alternate eye"); }
         }
+        if (const Row* f = menu_.find("motion_fix"))
+            if (hooks)
+                if (const auto set = reinterpret_cast<void (*)(int)>(GetProcAddress(hooks, "evrForkSetMotionFix"))) set(f->choice);
         // his pause-menu rows: view tilt and third / first person (pad styles only)
         if (hooks) {
             using Set = void (*)(int);
