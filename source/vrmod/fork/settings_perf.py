@@ -28,10 +28,24 @@ VARIANTS = {
     "pointshadows_low": {"pointLightShadows": "Low"},
     "distance_low": {"distantObjects": "Low", "decoObjects": "Low", "detailScattering": "Low"},
     "all_low": LOW,
+    "window_small": "small_window",
 }
 
 
+def small_window(text):
+    """the game's own window 640 x 360, windowed: the flat view it still partly renders every frame is sized from it"""
+    import json
+    j = json.loads(text)
+    g = j["graphics"]
+    g["windowMode"] = "Windowed"
+    g["windowSize"] = {"x": 640, "y": 360}
+    g["forceWindowClientSizeResolution"] = {"x": 640, "y": 360}
+    return json.dumps(j, indent="	")
+
+
 def apply(text, changes):
+    if isinstance(changes, str):
+        return globals()[changes](text)
     for k, v in changes.items():
         text, n = re.subn(r'("%s"\s*:\s*")[^"]*(")' % k, r"\g<1>%s\g<2>" % v, text)
         if not n:

@@ -68,6 +68,8 @@ struct Command {VkPipeline native{};bool blocked=false;std::unique_ptr<Pass> pas
 std::mutex drawMutex;
 std::unordered_map<VkDevice,std::shared_ptr<Device>> drawDevices;
 std::unordered_map<VkCommandBuffer,Command> commands;
+inline std::atomic<uint64_t> forkPassGen{0};   // fork: bumped whenever a UI pass begins (draw() gate)
+inline bool forkUiDrawGate(){static const bool v=[]{const char* e=std::getenv("EVR_FORK_UI_DRAW_GATE");return e&&!std::strcmp(e,"1");}();return v;}   // off by default: no measurable gain (RigB 2026-11-13)
 bool enabled(){static const bool yes=[](){const char* p=std::getenv("EVR_UI_CAPTURE");return p&&std::strcmp(p,"1")==0;}();return yes;}
 // A UI frame with unreviewed draws is kept (2026-10-06 a diagnostic, EVR_UI_PARTIAL=1; on by default since 2026-10-17):
 // those draws reach only the native target (missing from the XR layer) and are still counted as unknown_draws.
@@ -167,12 +169,17 @@ void began(VkCommandBuffer c,const VkRenderingInfo* info,PFN_vkCmdBeginRendering
         p->info=*info;p->info.pColorAttachments=nullptr;p->colors[0]=a;
         auto& ui=p->colors[1];ui.sType=VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;ui.imageView=t->view;ui.imageLayout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
         ui.loadOp=VK_ATTACHMENT_LOAD_OP_CLEAR;ui.storeOp=VK_ATTACHMENT_STORE_OP_STORE;
-        p->begin=begin;p->end=end;p->valid=t->passes==1;command.pass=std::move(p);
+        p->begin=begin;p->end=end;p->valid=t->passes==1;command.pass=std::move(p);forkPassGen.fetch_add(1,std::memory_order_release);   // fork: draw() gate
     }catch(const std::exception& e){note("ui_capture_begin_failed","\"reason\":"+jsonString(e.what()));}
 }
 void draw(VkCommandBuffer c,bool direct) noexcept {
     if(!enabled())return;
-    std::lock_guard<std::mutex> lock(drawMutex);auto found=commands.find(c);if(found==commands.end()||!found->second.pass)return;
+    // fork (scubasteve2365) 2026-11-13, performance: every game draw took drawMutex; most are in no UI pass. A thread remembers
+    // the command buffer it last found without one, until any UI pass begins (forkPassGen). EVR_FORK_UI_DRAW_GATE=0: as before.
+    thread_local VkCommandBuffer noPass{};thread_local uint64_t noPassGen=~0ull;
+    const bool gate=forkUiDrawGate();const uint64_t gen=forkPassGen.load(std::memory_order_acquire);
+    if(gate&&c==noPass&&gen==noPassGen)return;
+    std::lock_guard<std::mutex> lock(drawMutex);auto found=commands.find(c);if(found==commands.end()||!found->second.pass){if(gate){noPass=c;noPassGen=gen;}return;}
     auto& command=found->second;auto& p=*command.pass;VkPipeline clone=VK_NULL_HANDLE;
     if(direct&&!command.blocked&&!p.device->failed){
         std::lock_guard<std::mutex> pipelineLock(uiCapture::stateMutex);auto d=uiCapture::state.find(p.device->handle);

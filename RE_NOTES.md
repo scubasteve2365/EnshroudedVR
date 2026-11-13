@@ -899,3 +899,34 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
   bound by the same per-view cost (fpsVR's CPU figure includes waiting). Alternate eye was on for 20 s only (45 fps); on RigB
   it is 1.6x native in every case, including at 72 Hz. Needs a controlled RigA run.
 - Steve: world scale changes the alternate eye ghosting strongly (noted, not looked at yet).
+
+### Performance evaluation, part 2: where the GPU time goes (2026-11-13 evening, RigB, RenderScale 0.5, eye 2100 x 1826)
+
+- New timer fork/fork_submit_timing.hpp (EVR_FORK_SUBMIT_TIMING=N: one second every N s, a timestamp before and after each
+  game submit batch, no change to the game's commands), read by fork/submit_report.py. In play: the game's GPU work per XR
+  frame **13.85 ms native, 8.25 ms Alternate eye** (union of batch times, GPU 95 % busy). Nearly all of it is ONE command
+  buffer per frame (12.6 to 13.5 ms native, 7.1 to 7.3 ms alternate); the other ~15 batches a frame add about 0.5 ms; one
+  more batch of 0.55 to 0.75 ms appears only in Alternate eye. So one view costs the game about 6 ms of GPU here, about
+  1 ms a frame is shared, and the mod's own GPU work is small. Evidence `2026-11-13\perf\submit\submit_report.txt`.
+- momotori's in-buffer timer (layer/gpu_timing.hpp, EVR_GPU_TIMING_EVERY) missed the game's frame buffer because its query
+  pool held only 4 buffers of 4096 marks and the small buffers came first. Fork fix: 16384 marks a buffer, 24 buffers, read 8
+  frames later. Read by fork/pass_report.py. Its marks after every dispatch serialise the GPU (19.3 ms timed for 13.85 real),
+  so only the shares count:
+
+  | Native, share of the timed frame | Share | Alternate eye |
+  |---|---|---|
+  | 1D / indirect dispatches (about 2300 a frame native, 1630 alternate; GPU-driven work that does not scale with pixels) | 43 % | 40 % |
+  | dispatches sized to the eye (1400 x 1217 / 8 and halves) | 23 % | 16 % |
+  | other 2D dispatches | 11 % | 11 % |
+  | render passes (shadow maps 1536 and 1024, the eye, others) | 11 % | 10 % |
+  | **dispatches and passes sized 16:9 (1280 x 720: the flat view)** | **9 %** | **12 %** |
+
+- The flat (desktop) view: momotori's desktop skip is on (every 30th frame refreshed; 9500 skipped, about 600 rendered),
+  but about 40 dispatches and 8 passes a frame at 1280 x 720 (RigB's 1920 x 1080 screen at DLSS Quality) still run every
+  frame, through the same shaders as the eyes. A 640 x 360 windowed game: native 69.1 -> 69.4, alternate 113.8 -> 117.6:
+  most of that leftover does not follow the window.
+- The 1D / indirect block is the "per view cost no setting changes": native 8.29 ms timed, alternate 5.35: about 2.9 ms
+  timed per view plus 2.4 per frame. Candidates for sharing between the eyes (momotori already shares some stages:
+  world_shared_* events): the per-view culling and GPU-driven passes. Not looked into yet.
+- UI draw gate (layer/ui_draw_capture.hpp, EVR_FORK_UI_DRAW_GATE=1): no measurable change (0.3: native 90.4 -> 91.1,
+  alternate 132.8 -> 134.0); off by default.

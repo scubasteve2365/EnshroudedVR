@@ -150,6 +150,6 @@ void nativeSubmit2Images(VkQueue queue,uint32_t count,const VkSubmitInfo2* submi
 {for(uint32_t b=0;b<count;++b)for(uint32_t c=0;c<submits[b].commandBufferInfoCount;++c)
     nativeCommandSubmitted(queue,submits[b].pCommandBufferInfos[c].commandBuffer,result);}
 VKAPI_ATTR VkResult VKAPI_CALL evrQueueSubmit2(VkQueue queue,uint32_t count,const VkSubmitInfo2* submits,VkFence fence)
-{exitProgress::Scope exitTrace("QueueSubmit2",reinterpret_cast<uint64_t>(queue));uiGlyph::beforeSubmit(queue);auto result=deviceFn<PFN_vkQueueSubmit2>(queue,"vkQueueSubmit2")(queue,count,submits,fence);exitTrace.end(result);nativeSubmit2Images(queue,count,submits,result);return result;}
+{exitProgress::Scope exitTrace("QueueSubmit2",reinterpret_cast<uint64_t>(queue));uiGlyph::beforeSubmit(queue);auto result=forkSubmitTiming::submit2(queue,count,submits,fence,deviceFn<PFN_vkQueueSubmit2>(queue,"vkQueueSubmit2"));exitTrace.end(result);nativeSubmit2Images(queue,count,submits,result);return result;}
 VKAPI_ATTR VkResult VKAPI_CALL evrQueueSubmit2KHR(VkQueue queue,uint32_t count,const VkSubmitInfo2* submits,VkFence fence)
-{exitProgress::Scope exitTrace("QueueSubmit2KHR",reinterpret_cast<uint64_t>(queue));uiGlyph::beforeSubmit(queue);auto result=deviceFn<PFN_vkQueueSubmit2KHR>(queue,"vkQueueSubmit2KHR")(queue,count,submits,fence);exitTrace.end(result);nativeSubmit2Images(queue,count,submits,result);return result;}
+{exitProgress::Scope exitTrace("QueueSubmit2KHR",reinterpret_cast<uint64_t>(queue));uiGlyph::beforeSubmit(queue);auto result=forkSubmitTiming::submit2(queue,count,submits,fence,deviceFn<PFN_vkQueueSubmit2KHR>(queue,"vkQueueSubmit2KHR"));exitTrace.end(result);nativeSubmit2Images(queue,count,submits,result);return result;}

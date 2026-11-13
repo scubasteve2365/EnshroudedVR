@@ -139,7 +139,7 @@ VKAPI_ATTR VkResult VKAPI_CALL evrQueueSubmit(VkQueue queue, uint32_t count, con
     }
     catch (...) { note("queue_trace_metadata_error"); }
     const auto started = std::chrono::steady_clock::now();
-    const auto result = fn(queue, count, submits, fence);
+    const auto result = forkSubmitTiming::submit(queue, count, submits, fence, fn);   // fork: GPU time per submit (off unless EVR_FORK_SUBMIT_TIMING)
     exitTrace.end(result);
     for(uint32_t batch=0;batch<count;++batch)
         for(uint32_t command=0;command<submits[batch].commandBufferCount;++command)

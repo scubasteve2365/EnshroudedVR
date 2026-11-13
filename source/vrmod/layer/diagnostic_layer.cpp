@@ -251,6 +251,7 @@ void giReprojectModule(VkShaderModule module,const VkShaderModuleCreateInfo* inf
 bool atmosphereShareCreate(const VkImageCreateInfo& in,VkImageCreateInfo& out) noexcept;void atmosphereShareBarrier(VkCommandBuffer c,uint32_t count,const VkImageMemoryBarrier* images) noexcept;void atmosphereShareBarrier2(VkCommandBuffer c,const VkDependencyInfo* info) noexcept;void atmosphereShareForget(VkImage image) noexcept;bool shadowShareCreate(const VkImageCreateInfo& in,VkImageCreateInfo& out) noexcept;void shadowShareBarrier(VkCommandBuffer c,uint32_t count,const VkImageMemoryBarrier* images) noexcept;void shadowShareBarrier2(VkCommandBuffer c,const VkDependencyInfo* info) noexcept;void shadowShareForget(VkImage image) noexcept;
 #include "render_trace.hpp"
 #include "ui_glyph.hpp"
+#include "../fork/fork_submit_timing.hpp"   // fork (scubasteve2365): GPU time per game submit, FORK_NOTES.md
 #include "image_state.hpp"
 std::string imageAliasReportLocked(VkImage image);void forgetImageBindingLocked(VkImage image);VkDeviceMemory takeDealiasedMemoryLocked(VkImage image);void forgetSweepImageLocked(VkImage image);
 void sweepDepthRendering(VkCommandBuffer cmd,const VkRenderingInfo* info) noexcept;void sweepDepthEnd(VkCommandBuffer cmd) noexcept;void sweepDepthDraw(VkCommandBuffer cmd,uint32_t kind=0) noexcept;
