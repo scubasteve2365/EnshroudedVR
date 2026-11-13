@@ -301,6 +301,20 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - **Drawn frames are half as stable in alternation**: frames two ticks apart differ by 0.41 in native and by 0.73 to 0.80 between drawn right eyes in alternation (standing still, same launch). So a large part of the flicker is made before any rebuild: the game's own temporal work (DLSS history, which in alternation is two ticks old and fed momotori's motion fix; GI and fog reprojection; reflections) sees one eye only every other tick.
 - Next: find which effect makes the drawn eye unstable, as the R3 test did for eye mismatch: in alternation, change one game setting at a time live (volumetric fog, GI, reflections, AO, DLSS mode / DLAA) and score drawn-frame stability (two ticks apart) and bright flip; then fix that effect's history for alternation (or turn it off in Alternate eye) before tuning the rebuild further.
 
+## Alternate eye block 8: movement, mode 2 against mode 3 (2026-11-13, RigB clock 00:50 to 01:20, camera idle movement off)
+
+- `fork/move_test.py`: one start per method; native standing, native turning (right stick 0.3 held while 48 frames are captured), then Alternate eye (live, by request file) standing and turning. Bright flip:
+
+  | | run 1 standing / turning | run 2 standing / turning |
+  |---|---|---|
+  | native (mode 2 start) | 0.79 / 7.84 | 0.70 / 8.28 |
+  | mode 2 | 0.80 / 4.58 | 0.90 / 6.77 |
+  | native (mode 3 start) | 0.81 / 7.80 | 0.77 / 8.35 |
+  | mode 3 | 7.56 / 4.53 | 9.09 / 5.98 |
+
+- **Mode 2 standing is at native level** (0.80 to 0.90 against 0.70 to 0.81). **Mode 3 in real alternation is broken even standing** (7.6 to 9.1): a bug in its live path (switched on during play, or its kept pictures and object motion), not a tuning question; it stays lab only.
+- Turning is not comparable with this score: flip grows with the motion per frame and Alternate eye runs about 50 fps against native's 30, so it looks better than native. A rebuilt-against-drawn ratio of flip is 1.00 by construction (a rebuilt frame that sticks out makes its drawn neighbours stick out the same) and was dropped. Turning needs a motion-compensated score, or the same-moment check (which is valid again now that the drawn eye is shown to be as stable as native).
+
 ## Alternate eye block 7: CORRECTION, the camera moved during the captures (2026-11-13, RigB clock 00:05 to 00:45)
 
 - The game's Accessibility option **Idle Camera Movement** ("Performs a cinematic camera dolly motion when idling", `enableIdleCameraTransition` in `Steam\userdata\<account>\1203620\remote\user_settings.json`) moves the camera after some idle seconds. Every flicker test captured native first (about 25 s idle) and Alternate eye later, when the camera had started to move: captures from the third on lost the character (ab_mf3, ab_mf5 pictures). A direct file edit was undone by the game or Steam Cloud; switched off through the game's own Accessibility menu on RigB's lab account (saved false; the earlier file copy in `2026-11-13/user_settings_before.json`). **Blocks 2 to 6 are not valid**: their 'drawn eye twice as unstable' and the large start-to-start spread came from the moving camera; block 1's mode 2 / mode 3 figures were also taken after the native capture and are suspect.

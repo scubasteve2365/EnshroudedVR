@@ -62,7 +62,7 @@ def capture(tag, out, n=int(os.environ.get("FLICKER_N", "24"))):
     return frames, kinds
 
 
-def score(frames):
+def score(frames, kinds=None):
     if len(frames) < 3:
         return None
     lum = [f.mean(axis=2) for f in frames]
@@ -77,6 +77,14 @@ def score(frames):
         flipb.append(float(e[bright].mean()) if bright.any() else 0.0)
     two_apart = [float(np.abs(frames[k] - frames[k - 2]).mean()) for k in range(2, len(frames))]
     print("   two frames apart: %.2f" % np.median(two_apart))
+    if kinds and "R" in kinds and "D" in kinds:
+        # frame-rate independent: how much the rebuilt frames stick out against the drawn ones in the same sequence
+        # (about 1 without a rebuild artifact, even while turning; flip itself grows with the motion per frame)
+        r = [flip[k - 1] for k in range(1, len(frames) - 1) if kinds[k] == "R"]
+        d = [flip[k - 1] for k in range(1, len(frames) - 1) if kinds[k] == "D"]
+        rb = [flipb[k - 1] for k in range(1, len(frames) - 1) if kinds[k] == "R"]
+        db = [flipb[k - 1] for k in range(1, len(frames) - 1) if kinds[k] == "D"]
+        print("   rebuilt / drawn flip: %.2f, on the brightest 2 %%: %.2f" % (np.median(r) / max(np.median(d), 1e-6), np.median(rb) / max(np.median(db), 1e-6)))
     return np.median(step), np.median(flip), np.median(flipb)
 
 
