@@ -795,5 +795,5 @@ Steve's OK (through the coordinator, 2026-11-12) for the 11 code items of HANDOF
 - Run-to-run spread is about 0.1 to 0.3 on the crop mean (mode 1 in the same runs: 1.83 to 2.15), so the numbers alone do not
   separate one texel from 3x3. The worst crops decide: rule off shows dark outline lines on back, arms and leg; one texel
   leaves faint arcs at shoulder and arm edges; 3x3 shows no outline lines, only a small shape shift at the moving arm.
-- Evidence: `C:\VRLab\evidence\EnshroudedVR6-11-13\ghost\`.
+- Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-13\ghost\`.
 
