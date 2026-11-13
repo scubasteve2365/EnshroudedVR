@@ -351,7 +351,8 @@ inline std::vector<Tab> enshroudedTabs() {
                   "Native: both eyes drawn every frame (the default and the best picture). Alternate eye: one eye drawn each frame, "
                   "the other rebuilt from the eye just drawn and its own last picture, by depth. Faster (on the lab PC about 51 "
                   "instead of 32 frames a second, the rebuild costs about 1.7 ms), with small errors on moving things and lights. "
-                  "Changes at once."),
+                  "Changes at once. A game started in Alternate eye also sets the game's Global illumination to Performance (it flickers "
+                  "in Alternate eye at High) and puts it back at the next start in Native."),
     }});
     t.push_back({"HUD", {
         choiceRow("hud_mode", "HUD", "Fork", "HudMode", {"Fixed", "Follows head", "Hidden"}, {"Fixed", "Head", "Hidden"}, 0,

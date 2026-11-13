@@ -301,6 +301,27 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - **Drawn frames are half as stable in alternation**: frames two ticks apart differ by 0.41 in native and by 0.73 to 0.80 between drawn right eyes in alternation (standing still, same launch). So a large part of the flicker is made before any rebuild: the game's own temporal work (DLSS history, which in alternation is two ticks old and fed momotori's motion fix; GI and fog reprojection; reflections) sees one eye only every other tick.
 - Next: find which effect makes the drawn eye unstable, as the R3 test did for eye mismatch: in alternation, change one game setting at a time live (volumetric fog, GI, reflections, AO, DLSS mode / DLAA) and score drawn-frame stability (two ticks apart) and bright flip; then fix that effect's history for alternation (or turn it off in Alternate eye) before tuning the rebuild further.
 
+## Alternate eye block 4: the game's GI High is the flicker source (2026-11-13, RigB clock 22:52 to 23:03)
+
+- Repeated, 48 frames each (`fork/flicker_test.py` with FLICKER_N=48), mode 2, standing in the vault; drawn eye two frames
+  apart and bright flip, native / alternate:
+
+  | Run | two apart | bright flip |
+  |---|---|---|
+  | dynamicGi High, a | 0.46 / 0.74 | 0.78 / 2.00 |
+  | dynamicGi High, b | 0.47 / 0.70 | 0.77 / 2.58 |
+  | dynamicGi Performance, a | 0.45 / **0.46** | 0.85 / **1.01** |
+  | dynamicGi Performance, b | 0.45 / **0.45** | 0.83 / **0.99** |
+
+  With GI Performance the drawn eye in alternation is as stable as native and bright flicker falls to about 1.0 (native
+  0.8). The game's High GI keeps a history per view that alternation breaks. (Block 3's 24-frame single runs were too short:
+  its "GI + AO" run was noise.)
+- 0.1.9: a start in Alternate eye lowers dynamicGi High (or above) to Performance in the loader (applyVr's giQuality, recorded
+  and put back at the next start in Native or without VR; [Fork] AltEyeGi=Keep leaves it). RigB: alternate start `dynamicGi
+  High->Performance`, the next native start back to High. A live Stereo switch cannot change it (the game reads it at start).
+- Not done: GI Performance's cost in picture and frame time; a fix of GI's history for alternation instead (momotori's
+  gi_reproject); the rebuild itself (bright flip 1.0 against 0.8) can now be tuned on a stable drawn eye.
+
 ## Alternate eye block 3: game settings in alternation; momotori's pacing parked (2026-11-13, RigB clock 22:00 to 22:50)
 
 - One launch per variant, one key of local_settings.json changed (`fork/settings_flicker.py`), mode 2, standing in the vault;

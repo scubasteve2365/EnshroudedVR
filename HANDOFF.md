@@ -301,6 +301,11 @@ the game's own default is `true`).
    line 631, same pattern). Build it together with the per-element HUD panels, not before. Virtual Desktop runtime name:
    not logged in this project yet; log it from the first Quest 3 run (the mod already logs `runtime` name at start).
 
+## Test build 0.1.9 on RigA (2026-11-13)
+
+- Handed off 23:03 RigB time, receipt `deployed`. 0.1.8 plus: a start in Alternate eye sets the game's GI to Performance (the main flicker source in alternation, RE_NOTES block 4), put back at the next native start.
+- For Steve: set Stereo to Alternate eye, restart the game, compare flicker with 0.1.6; and say if GI Performance looks worse.
+
 ## Test build 0.1.8 on RigA (2026-11-13)
 
 - Handed off 22:49 RigB time, receipt `deployed`. 0.1.7 plus: momotori's alternate eye pacing parked (always off; the row on

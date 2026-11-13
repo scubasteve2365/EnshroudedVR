@@ -133,7 +133,13 @@ void applyRenderSettings(){
     // "nothing better than FSR 3 and DLSS? then set that by itself - Quality, Performance and so on stay free"): the DLSS /
     // FSR 3 mode and everything else stay the player's own; a card without DLSS gets FSR 3 from the game itself, with the
     // player's FSR 3 preset. (No AFW mode any more - AfwDlss is not set.)
-    if(!start::applyVr(text,std::string(),hadRecord?&earlier:nullptr,out,record,reason,std::string(),true)){say("render settings: not changed - "+reason);return;}
+    // fork (scubasteve2365) 2026-11-13: in Alternate eye the game's GI High (or above) is the main flicker source (RigB, 48-frame
+    // runs: drawn-eye instability 0.70 to 0.74 with High, 0.45 with Performance = native; bright flicker 2.0 to 2.6 against 1.0);
+    // a start in Alternate eye lowers it to Performance, recorded and put back like the rest. [Fork] AltEyeGi=Keep leaves it. FORK_NOTES.md
+    std::string forkGi;{size_t gb=0,ge=0;const bool alt=g.values.alternateEyes&&evr::settings::get(g.iniText,"Fork","AltEyeGi")!="Keep";
+     const auto at=text.find("\"dynamicGi\"");if(alt&&at!=std::string::npos){gb=text.find('"',text.find(':',at))+1;ge=text.find('"',gb);
+      const auto now=text.substr(gb,ge-gb);if(now!="Performance"&&now!="Low"&&now!="Disabled"&&now!="Off")forkGi="Performance";}}
+    if(!start::applyVr(text,std::string(),hadRecord?&earlier:nullptr,out,record,reason,forkGi,true)){say("render settings: not changed - "+reason);return;}
     evr::fork::frameLimitOff(out,hadRecord?&earlier:nullptr,record);   // fork (scubasteve2365): R4, FORK_NOTES.md
     if(evr::settings::get(g.iniText,"Fork","GameVsync")=="1"){evr::fork::keepGameVsync(out,record);say("render settings: [Fork] GameVsync=1, the game's own VSync is kept (lab test)");}   // fork (scubasteve2365): speed test switch
     std::string list;for(const auto& c:record.changes)list+=" "+c.name+" "+c.original+"->"+c.applied;

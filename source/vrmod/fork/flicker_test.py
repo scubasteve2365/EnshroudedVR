@@ -40,13 +40,13 @@ def newest_start():
     return sorted(d for d in glob.glob(os.path.join(LOGS, "20*")) if os.path.isdir(d))[-1]
 
 
-def capture(tag, out, n=24):
+def capture(tag, out, n=int(os.environ.get("FLICKER_N", "24"))):
     nx = os.path.join(newest_start(), "native-xr")
     for f in glob.glob(os.path.join(nx, "seq-*.ppm")):
         os.remove(f)
     with open(os.path.join(nx, "fork-seq.request"), "w") as fh:
         fh.write(str(n))
-    for _ in range(40):
+    for _ in range(80):
         time.sleep(0.5)
         files = sorted(glob.glob(os.path.join(nx, "seq-*.ppm")))
         if len(files) == n:
