@@ -301,6 +301,32 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - **Drawn frames are half as stable in alternation**: frames two ticks apart differ by 0.41 in native and by 0.73 to 0.80 between drawn right eyes in alternation (standing still, same launch). So a large part of the flicker is made before any rebuild: the game's own temporal work (DLSS history, which in alternation is two ticks old and fed momotori's motion fix; GI and fog reprojection; reflections) sees one eye only every other tick.
 - Next: find which effect makes the drawn eye unstable, as the R3 test did for eye mismatch: in alternation, change one game setting at a time live (volumetric fog, GI, reflections, AO, DLSS mode / DLAA) and score drawn-frame stability (two ticks apart) and bright flip; then fix that effect's history for alternation (or turn it off in Alternate eye) before tuning the rebuild further.
 
+## Alternate eye block 3: game settings in alternation; momotori's pacing parked (2026-11-13, RigB clock 22:00 to 22:50)
+
+- One launch per variant, one key of local_settings.json changed (`fork/settings_flicker.py`), mode 2, standing in the vault;
+  drawn eye two frames apart (native / alternate) and flip on the brightest 2 % (native / alternate):
+
+  | Variant | two apart | bright flip |
+  |---|---|---|
+  | baseline | 0.40 / 0.81 | 0.75 / 2.48 |
+  | antiAliasing Dlaa | 0.46 / 0.91 | 0.74 / 2.74 |
+  | ssao Disabled | 0.49 / 0.71 | 0.93 / 2.22 |
+  | dynamicGi Performance | 0.42 / 0.65 | 0.82 / 1.90 |
+  | reflections Performance | 0.43 / 0.83 | 0.82 / 2.61 |
+  | fog Low | 0.49 / 0.72 | 0.90 / 2.60 |
+  | contactShadows Disabled | 0.40 / 0.78 | 0.81 / 2.57 |
+  | dynamicGi Performance + ssao Disabled | 0.43 / 0.74 | 0.81 / 2.47 |
+
+  The combination is no better than the baseline, so the single GI number was most likely the scene's own variation (the
+  character's idle movement and the fire differ from run to run more than the 10 % assumed). Settled: the drawn eye is
+  about twice as unstable in alternation in every run (0.65 to 0.91 against 0.40 to 0.49). Not settled: which effect;
+  needs longer sequences (48 frames) and each variant twice.
+- **momotori's alternate eye pacing parked** (Steve 2026-11-13): the loader forces AfwPacing 0 unless [Fork] MomotoriPacing=1,
+  the layer's `evrSetAfwPacing` refuses anything but 0 without `EVR_FORK_MOMOTORI_PACING=1`, and the menu row is shown only
+  with the switch. RigB 0.1.8 with `AfwPacing=2` saved: alternate eye ran `afw_pacing ... "pacing":0, "fill_prepared":false`.
+  No earlier measurement used it: the lab and player inis left AfwPacing at its default 0 (the plain path; one RigB smoke
+  test set the menu row to 1 at 21:25 and the next deploy put the lab ini back before any flicker run).
+
 ## 0.1.7: Steve's 0.1.6 session and his list (2026-11-12)
 
 - **0.1.6 worked on RigA** (Steve). His sessions (riga_20261112_210328 logs, fpsVR History_1794515785 / 1794516299; Pimax

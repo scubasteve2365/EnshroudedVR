@@ -105,6 +105,11 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 | `source/vrmod/include/evr/auto_start.hpp` | `EVR_EYE_WARP` in `vrEnvironment` | Always set (2 when none) so the rebuild is prepared and Stereo switches during play | 0.1.7 Stereo live | RigB 2026-11-12; `tests/auto_start_tests.cpp` line 99 changed to match |
 | `source/vrmod/hooks/view_resource_probe.cpp` | world scale line (worldUnitsPerMeter); exports after `evrForkSetWorldScale` | World scale turned over (= scale, 0.25 to 4); `evrForkSetAlternateEyes`, `evrForkSetBody` | 0.1.7 Steve's list | RigB 2026-11-12 |
 | `source/vrmod/include/evr/openxr_client.hpp` | after the `swapchain` log event | `startup::noteEye` (eye size readout and log line) | 0.1.7 | RigB 2026-11-12 |
+| `source/vrmod/loader/loader.cpp` | before `vrEnvironment` | momotori's AfwPacing forced to 0 unless [Fork] MomotoriPacing=1; sets `EVR_FORK_MOMOTORI_PACING` | Steve 2026-11-13: his pacing parked so it cannot touch the fork's alternate eye | RigB 2026-11-13 |
+| `source/vrmod/layer/native_xr.hpp` | `evrSetAfwPacing` (his start-menu panel calls it) | refuses pacing 1 and 2 without `EVR_FORK_MOMOTORI_PACING=1` | the same | RigB 2026-11-13 |
+| `source/vrmod/hooks/dlss_eval_observer.hpp` | `depthNotes` | EVR_EYE_WARP 3 accepted (mode 3 needs the depth) | mode 3 in real alternation | RigB 2026-11-13 |
+| `source/vrmod/shaders/eye_warp.frag`, `include/evr/eye_warp.hpp` | `colourAt`, the SHARP parse | EVR_EYE_WARP_SHARP=4 nearest texel (lab option, no gain measured) | alternate eye block 1 | RigB 2026-11-13 |
+| `source/vrmod/layer/native_xr.hpp` | first line of his afterCopy and afterWarp lambdas | `fork::seq::record` (lab capture of the right eye, off unless a request file) | alternate eye flicker measurement | RigB 2026-11-13 |
 | `source/vrmod/fork/fork_auto_recenter.hpp` (fork file) | | `autoRecenterAllowed` and `worldScale` atomics | Set through the exports above | Built |
 
 ## Planned touch points: offline and update check (made 2026-11-07, see the table above)

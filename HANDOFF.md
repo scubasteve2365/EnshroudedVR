@@ -301,6 +301,13 @@ the game's own default is `true`).
    line 631, same pattern). Build it together with the per-element HUD panels, not before. Virtual Desktop runtime name:
    not logged in this project yet; log it from the first Quest 3 run (the mod already logs `runtime` name at start).
 
+## Test build 0.1.8 on RigA (2026-11-13)
+
+- Handed off 22:49 RigB time, receipt `deployed`. 0.1.7 plus: momotori's alternate eye pacing parked (always off; the row on
+  "momotori's mods" is hidden; [Fork] MomotoriPacing=1 brings it back for the lab).
+- Alternate eye work in progress (RE_NOTES blocks 1 to 3): the drawn eye itself is about twice as unstable in alternation;
+  which game effect causes it is not settled yet.
+
 ## Test build 0.1.7 on RigA (2026-11-12)
 
 - Handed off 21:25 RigB time, receipt `deployed`. From 0.1.7 the hand-off no longer carries EnshroudedVR.ini, so Steve's

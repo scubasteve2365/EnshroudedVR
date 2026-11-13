@@ -395,6 +395,10 @@ void begin(){
             const auto name=t.substr(0,space),hash=evr::settings::trim(t.substr(space+1));if(hash.size()!=64)continue;
             if(name=="shadow_receiver"&&exists(g.paths.data+L"\\shadow_receiver.spv"))shaders.shadowReceiver=wide(hash);
             if(name=="gi_probe"&&exists(g.paths.data+L"\\gi_probe.spv"))shaders.giProbe=wide(hash);}
+        // fork (scubasteve2365), Steve 2026-11-13: momotori's alternate eye pacing is parked (always 0, every refresh) so it cannot
+        // touch the fork's alternate eye; [Fork] MomotoriPacing=1 brings it back for the lab. FORK_NOTES.md
+        {const bool momotoriPacing=evr::settings::get(g.iniText,"Fork","MomotoriPacing")=="1";if(!momotoriPacing)g.values.afwPacing=0;
+         setEnvironment(L"EVR_FORK_MOMOTORI_PACING",momotoriPacing?L"1":L"");}
         for(const auto& variable:start::vrEnvironment(g.paths,shaders,g.values.online,g.values.renderScale,g.values.alternateEyes,g.values.eyeWarp,g.values.afwPacing))setEnvironment(variable.first,variable.second);
         // Real crouching (2026-10-18): how it begins, and the file the game's start menu (VR settings) writes its changes into.
         setEnvironment(L"EVR_ROOM_SNEAK",g.values.realCrouch?L"":L"0");setEnvironment(L"EVR_CROUCH_DROP",std::to_wstring(g.values.crouchDrop));setEnvironment(L"EVR_SETTINGS_INI",g.ini);

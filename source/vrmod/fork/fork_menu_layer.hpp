@@ -421,6 +421,10 @@ private:
         const DWORD n = GetEnvironmentVariableW(L"EVR_SETTINGS_INI", ini, DWORD(std::size(ini)));
         if (n && n < std::size(ini)) iniPath_ = ini;
         if (evr::settings::get(readIni(), "Fork", "Developer") == "1") menu_.tabs.push_back(developerTab());   // hidden by default
+        // momotori's alternate eye pacing is parked (Steve 2026-11-13): its row only with [Fork] MomotoriPacing=1 (lab).
+        if (evr::settings::get(readIni(), "Fork", "MomotoriPacing") != "1")
+            for (auto& t : menu_.tabs)
+                t.rows.erase(std::remove_if(t.rows.begin(), t.rows.end(), [](const Row& r) { return r.id == "afw_pacing"; }), t.rows.end());
         loadSettings();
         installHooks();
         say("menu ready: hold both sticks 0.5 s or press Insert; settings " + std::string(iniPath_.empty() ? "not saved (no EVR_SETTINGS_INI)" : "in EnshroudedVR.ini"));

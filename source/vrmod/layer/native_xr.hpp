@@ -134,6 +134,7 @@ extern "C" __declspec(dllexport) int evrSetUiHud(int mode) noexcept {
 std::atomic<bool> afwFillPrepared{false};
 extern "C" __declspec(dllexport) int evrSetAfwPacing(int pacing) noexcept {
     if(pacing<0||pacing>2)return 2;
+    {char v[4]{};if(pacing!=0&&!(GetEnvironmentVariableA("EVR_FORK_MOMOTORI_PACING",v,sizeof v)==1&&v[0]=='1'))return 1;}   // fork (scubasteve2365): parked, FORK_NOTES.md
     if(pacing==2&&!afwFillPrepared.load())return 1;
     afw::pacing=pacing;note("afw_pacing_set","\"pacing\":"+std::to_string(pacing));return 0;
 }
