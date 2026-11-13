@@ -159,11 +159,22 @@ bool inside(vec2 at) { return all(greaterThanEqual(at, vec2(0.0))) && all(lessTh
 // colours of the other eye's 3 x 3 texels around the place (as a TAA keeps its history: what moved or changed since comes
 // from the other eye). PureDark's AFW has the like as its previous frame warping. p: the point in the kept eye's view
 // space, at: its place in the kept picture, made: the colour read there.
+// fork (scubasteve2365): whether anything within a texel of `at` moves by itself (forkMoving pixels a frame or more):
+// the edge's pixels carry both sides' colour, and a one-texel test left faint arcs along the character's outline.
+bool forkMovingNear(sampler2D motion, vec2 at) {
+    vec2 size = vec2(textureSize(motion, 0)), t = 1.0 / size;
+    for (int j = -1; j <= 1; ++j)
+        for (int i = -1; i <= 1; ++i) {
+            vec2 m = textureLod(motion, at + vec2(float(i), float(j)) * t, 0.0).xy * size;
+            if (dot(m, m) >= forkMoving * forkMoving) return true;
+        }
+    return false;
+}
 vec3 withHistory(vec3 p, vec2 at, vec3 made) {
     // fork (scubasteve2365) 2026-11-13, Rift Apart guide step 8: what moves by itself (the third-person character, which
     // stands beyond ownNear) takes no history: its old picture left outlines of where it was (Steve: heavy ghosting
     // around the character). Here: this frame's picture moving at `at`.
-    if (forkMoving > 0.0) { vec2 fm = textureLod(motionTex, at, 0.0).xy * vec2(textureSize(motionTex, 0)); if (dot(fm, fm) >= forkMoving * forkMoving) return made; }
+    if (forkMoving > 0.0 && forkMovingNear(motionTex, at)) return made;
     vec3 n = (warp.oldToNew * vec4(p, 1.0)).xyz;
     mat4 ownTo = separationOf() == 2 ? extra.ownToNewStill : extra.ownToNew;   // the player's own things: uncarried
     mat3 Rh = mat3(ownTo);
@@ -173,7 +184,7 @@ vec3 withHistory(vec3 p, vec2 at, vec3 made) {
     vec2 h = placeIn(o, extra.ownTan);
     if (!inside(h)) return made;
     // fork: and the own picture's place moving by itself (where the character was)
-    if (forkMoving > 0.0) { vec2 fo = textureLod(otherMotion, h, 0.0).xy * vec2(textureSize(otherMotion, 0)); if (dot(fo, fo) >= forkMoving * forkMoving) return made; }
+    if (forkMoving > 0.0 && forkMovingNear(otherMotion, h)) return made;
     // the own picture's player's own things (carried with the world here, so not where they now are)
     if (separationOf() == 1 && ownIn(otherDepth, otherMotion, h)) return made;
     if (separationOf() == 2 && !ownIn(otherDepth, otherMotion, h)) return made;

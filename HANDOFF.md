@@ -301,6 +301,14 @@ the game's own default is `true`).
    line 631, same pattern). Build it together with the per-element HUD panels, not before. Virtual Desktop runtime name:
    not logged in this project yet; log it from the first Quest 3 run (the mod already logs `runtime` name at start).
 
+## Test build 0.1.11 on RigA (2026-11-13)
+
+- Handed off 06:02 RigA time, receipt `deployed`. 0.1.10 plus: Alternate eye mode 2 takes no own-picture history where
+  anything within a texel moves by itself (the character), shader switch `EVR_FORK_MOVING_NO_HISTORY` (pixels a frame,
+  default 1.5, 0 off). RE_NOTES "Alternate eye block 9".
+- For Steve: Stereo on Alternate eye, run and turn the camera around the character. Outlines and doubled arms around the
+  character should be gone; standing flicker should match 0.1.10.
+
 ## Test build 0.1.10 on RigA (2026-11-13)
 
 - Handed off 23:59 RigB time (2026-11-12), receipt `deployed`. 0.1.9 plus: momotori's pause-menu View (third / first person) and View tilt on "momotori's mods"; the Alternate eye GI change is opt-in again ([Fork] AltEyeGi=Performance), its gain did not repeat (RE_NOTES block 6).

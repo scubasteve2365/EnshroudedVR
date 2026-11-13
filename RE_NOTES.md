@@ -771,3 +771,29 @@ Steve's OK (through the coordinator, 2026-11-12) for the 11 code items of HANDOF
 - **Across runs 4 to 7: mode 2 is always best on mean and on pixels off; on the brightest 2 % the lead changes between mode 2
   and mode 3 from run to run** (within run-to-run spread). No measurable win for mode 3 over momotori's mode 2 on RigB.
   Mode 3 stays in the code (`EyeWarp=3`, lab-only, not on the Stereo row).
+
+## Alternate eye block 9: ghosting around the character (2026-11-13, game build 26430625, RigB)
+
+- Steve (0.1.6/0.1.10 on RigA): "the most ghosting around the character, quite a heavy amount of it".
+- Measure: `fork/mode_check.py` with `EVR_FORK_SAME_MOMENT_CAPTURE=14` (rebuilt right eye and the real right eye of the same
+  frame, while running), scored by `fork/char_crop.py` on the crop [0.36, 0.50, 0.64, 1.0]. Frame-rate independent.
+  Median of 10 checks. Standing flicker: `fork/flicker_test.py 2`, FLICKER_N=48, bright flip.
+- Cause: momotori's withHistory (shaders/eye_warp.frag) reused the eye's own previous picture where the depth matched; the
+  third-person character stands beyond ownNear (2 m), so its old place was kept: outline trails, a doubled arm.
+- Fix (guide step 8): no history where motionTex at `at`, or otherMotion at `h`, moves by forkMoving px a frame or more,
+  over a 3x3 texel neighbourhood (`forkMovingNear`). Spec constant 6, env `EVR_FORK_MOVING_NO_HISTORY` (default 1.5, 0 off).
+  motionTex is the things' own motion, so camera turns do not trip it.
+
+| Setting | Crop mean | Off >24 | Standing bright flicker | Evidence (ghost\...) |
+|---|---|---|---|---|
+| 0.1.10 default | 1.07 | 0.46 % | 0.8 to 1.2 | base |
+| Rule off (same build) | 1.13 | 0.60 % | | moving0 |
+| Rule, one texel | 0.91 | 0.45 % | 1.15 | moving1.5 |
+| Rule, 3x3 (0.1.11) | 1.02 | 0.55 % | 1.10 | near3x3 |
+| HISTORY=0 | 0.82 | 0.35 % | 5.6 to 6.0 | EVR_EYE_WARP_HISTORY_0 |
+
+- Run-to-run spread is about 0.1 to 0.3 on the crop mean (mode 1 in the same runs: 1.83 to 2.15), so the numbers alone do not
+  separate one texel from 3x3. The worst crops decide: rule off shows dark outline lines on back, arms and leg; one texel
+  leaves faint arcs at shoulder and arm edges; 3x3 shows no outline lines, only a small shape shift at the moving arm.
+- Evidence: `C:\VRLab\evidence\EnshroudedVR6-11-13\ghost\`.
+
