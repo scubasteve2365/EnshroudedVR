@@ -259,6 +259,41 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 
 - 2026-11-12, low C drive on RigA (Steve): 0.1.3 logs memory and disk at each start and at a hang dump: `memory: RAM free, commit, commit limit, pagefile about, disk free C: and the game drive`. RigB, 32 GB RAM, pagefile on C 8.5 GB at start: at VR start commit 18.9 of 40.3 GB; in a world in VR (RigB clock 11:57) commit 42.4 of 43.3 GB, and Windows had grown the pagefile to 11.5 GB (C free 302.5 to 297.0 GB). So Enshrouded in VR needs the pagefile to grow on a 32 GB PC; on a full C drive it cannot, and the commit limit is reached. Fits RigA's hang; not verified on RigA (RigA's RAM and free space not known yet). Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-12\memory\startup_rigb.log` (start line), numbers above read with the same code. fpsVR on RigA: no Enshrouded session on 2026-11-12, only Rift Apart, Ori and Cuphead, which ran fine.
 
+## Alternate eye after Rift Apart's guide, block 1: flicker in real alternation (2026-11-13, RigB clock 21:29 to 21:50)
+
+- Guide copied to `docs/Alternate_Eye_Depth_Rebuild_Guide_RiftApart.md` (Rift Apart VR, MIT). Where we stand against its
+  steps: 1 to 4 momotori (native, plain alternate eye, depth and motion from DLSS, both cameras each frame); 5 = mode 2
+  (momotori: from the drawn eye, his own-history colour in the holes); 6 and 7 = fork mode 3 (own picture first, object
+  motion carried); 8 in part ("nearer wins" with the 7 % margin, in the check only); 10 = momotori's `eye_motion_fix`
+  (the object part of DLSS's motion doubled for the two-frame history); 9 not looked at.
+- New lab tool for flicker as the headset gets it: `fork/fork_seq_capture.hpp` (in momotori's afterCopy and afterWarp: the
+  right eye's final picture, consecutive frames, centre crop 1400 x 1400, armed by `native-xr/fork-seq.request`) and
+  `fork/flicker_test.py` (native, then Stereo switched live; standing still in the start vault; 24 frames). Scores:
+  step = mean change from the frame before; flip = change against the mean of both neighbours (a frame that flips
+  against both; smooth animation cancels), overall and on the brightest 2 % of pixels.
+- **Mode 3 never rebuilt in real alternation before this block**: momotori's `dlssEval::depthNotes`
+  (hooks/dlss_eval_observer.hpp) only switched on for EVR_EYE_WARP 1 or 2, so with 3 there was no depth and no rebuild
+  (`warp_by_the_mod:false`, `eye_warp_keep_missed`). Every earlier mode 3 number came from the same-moment check on native
+  frames. Fixed: 3 accepted.
+- Results, flip on the brightest 2 % (native of the same launch in brackets); overall flip after the slash:
+
+  | | run a | run b | nearest texel (EVR_EYE_WARP_SHARP=4, new option) |
+  |---|---|---|---|
+  | mode 2 (momotori, the Stereo row) | 2.48 (0.74) / 0.36 | 2.59 (0.76) / 0.40 | 2.86 (0.81) / 0.42 |
+  | mode 3 (own picture first) | 3.02 (0.74) / 0.54 | 3.31 (0.88) / 0.58 | 2.98 (0.78) / 0.55 |
+
+  Native overall flip 0.35 to 0.41. Run-to-run spread about 10 %.
+- Mode 2 flickers only on bright things, about 3.4 times native: the thin gold trim on the pillars (shine that differs
+  between the eyes, taken from the other eye: the guide's step 5 problem) and the character's head and hair edges. Flicker
+  map: `C:\VRLab\evidence\EnshroudedVR\2026-11-13\flicker\flipmaps_native_mode2_mode3.png` (red = flip).
+- **Why mode 3 is worse here** (run 20261112-214749, standing): each rebuilt frame matches its own source, the right eye
+  drawn one tick before (mean difference 0.33 to 0.34), but drawn right eyes two ticks apart differ by 0.69 to 0.83 while
+  standing still (fire, embers, the character's idle movement, DLSS noise). So mode 3 shows old content every other frame
+  and everything that changes judders at half the frame rate. Nearest-texel sampling changed nothing: not the filter.
+- Next: the guide's step 8 as the combination: per pixel the own picture where the surface stayed the same, the drawn eye
+  where content moved or changed (own picture differs clearly from the drawn eye's warped colour), threshold scored with
+  flicker_test in real alternation; then step 9 (gaps and edges).
+
 ## 0.1.7: Steve's 0.1.6 session and his list (2026-11-12)
 
 - **0.1.6 worked on RigA** (Steve). His sessions (riga_20261112_210328 logs, fpsVR History_1794515785 / 1794516299; Pimax
