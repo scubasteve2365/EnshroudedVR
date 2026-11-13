@@ -930,3 +930,19 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
   world_shared_* events): the per-view culling and GPU-driven passes. Not looked into yet.
 - UI draw gate (layer/ui_draw_capture.hpp, EVR_FORK_UI_DRAW_GATE=1): no measurable change (0.3: native 90.4 -> 91.1,
   alternate 132.8 -> 134.0); off by default.
+- **Correction (same evening, EVR_GPU_TIMING_EVERY=37, `perf\passes37`)**: sampling every 60th frame had aliased with the
+  desktop refresh (every 30th frame), so every sample was a refresh frame. With 37: the flat view costs nothing on normal
+  frames (desktop skip works); on a refresh frame it adds about 4.5 ms (native 18.3 against 14.0; alternate 13.8 against
+  8.4), on average about 0.15 ms a frame, but a spike every 30 frames. On normal frames the timed totals match the real
+  ones (native 13.98 against 13.85, alternate 8.43 against 8.25):
+
+  | Normal frames | Native | Alternate eye | Per view |
+  |---|---|---|---|
+  | 1D / indirect dispatches | 5.91 ms (1659) | 3.15 ms (983) | about 2.8 ms (676) |
+  | eye-sized dispatches | 4.44 ms | 2.28 ms | about 2.2 ms |
+  | other 2D dispatches | 1.46 ms | 0.79 ms | about 0.7 ms |
+  | render passes | 1.29 ms | 0.69 ms | about 0.6 ms |
+  | copies, barriers | 0.88 ms | 1.51 ms | (alternate adds the rebuild) |
+
+  The 1D / indirect cost is spread over hundreds of pipelines, each 0.1 ms per view or less, all exactly doubled by the
+  second view: the game's normal per-view rendering, no single shareable stage. Native stereo costs two views of it.
