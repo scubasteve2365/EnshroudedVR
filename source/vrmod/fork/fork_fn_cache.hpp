@@ -14,7 +14,8 @@ namespace forkFnCache {
 constexpr size_t kSize = 4096, kProbe = 32;
 struct Entry { std::atomic<const char*> name{nullptr}; std::atomic<void*> dispatch{nullptr}; std::atomic<PFN_vkVoidFunction> fn{nullptr}; };
 inline Entry table[kSize];
-inline bool on() { static const bool v = [] { const char* e = std::getenv("EVR_FORK_FN_CACHE"); return !(e && !std::strcmp(e, "0")); }(); return v; }
+// 0.1.13: off by default (EVR_FORK_FN_CACHE=1 on) while RigA's 0.1.12 start that never found its world is not explained
+inline bool on() { static const bool v = [] { const char* e = std::getenv("EVR_FORK_FN_CACHE"); return e && !std::strcmp(e, "1"); }(); return v; }
 inline size_t slot(const char* n, void* d) {
     uint64_t h = (uint64_t(reinterpret_cast<uintptr_t>(n)) * 0x9E3779B97F4A7C15ull) ^ (uint64_t(reinterpret_cast<uintptr_t>(d)) >> 4);
     return size_t(h ^ (h >> 29)) & (kSize - 1);

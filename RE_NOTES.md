@@ -946,3 +946,18 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
 
   The 1D / indirect cost is spread over hundreds of pipelines, each 0.1 ms per view or less, all exactly doubled by the
   second view: the game's normal per-view rendering, no single shareable stage. Native stereo costs two views of it.
+
+## RigA 0.1.12: VR did not start (2026-11-13 16:26 RigA time)
+
+- Steve: the game ran flat in a window in the headset. Logs (riga_20261113_170525_*, 170552_*): one start of 0.1.12 at
+  16:26:14 (AlternateEyes=0 then, DLSS Ultra Performance, Sharpness 0.05, World scale 2.5); OpenXR session focused, the
+  game's picture on the plate at 71 to 72 fps for 3 minutes; `EVR_AwaitWorld begins` 16:26:19 and never returned (no
+  world-found.txt), session ended 16:29:40. At 16:28:45 Stereo set to Alternate eye "next start" (no world, no eye-skip
+  policy). No later start. On 0.1.11 (13:19) the world was found 25 s after the start.
+- Not reproduced on RigB: his ini (riga_20261113_170640_EnshroudedVR.ini, staged and deployed), build HEAD (0.1.12 plus
+  timers off): world found, VR running, Alternate eye (stereo_frame eyes 1/2 alternating, eye_warp running, 47 to 51 XR
+  fps). Every RigB start since the cache (14:20 on) found its world.
+- Not known yet whether Steve loaded a world in that start. The failed start's await log (world-1-await, .jsonl, which
+  the watcher does not send) comes along in previous_start.log at his next start.
+- 0.1.13: the function cache off by default (EVR_FORK_FN_CACHE=1 to test it); RigB with his ini: VR running, Alternate
+  eye 47 to 51 XR fps, Native 31.4 to 31.7 (full eye, 144 Hz null driver). Handed off 17:13 RigB time, receipt deployed.

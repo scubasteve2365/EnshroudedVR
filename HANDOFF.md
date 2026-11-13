@@ -301,6 +301,13 @@ the game's own default is `true`).
    line 631, same pattern). Build it together with the per-element HUD panels, not before. Virtual Desktop runtime name:
    not logged in this project yet; log it from the first Quest 3 run (the mod already logs `runtime` name at start).
 
+## Test build 0.1.13 on RigA (2026-11-13)
+
+- Handed off after Steve's 0.1.12 start did not start VR (no world found; RE_NOTES "RigA 0.1.12: VR did not start").
+  0.1.13 = 0.1.12 with the function cache off by default. RigB with his ini: VR runs, Alternate eye and Native.
+- For Steve: start, load a world, check VR starts; his Stereo is set to Alternate eye. Then the 1 minute Alternate eye /
+  1 minute Native test.
+
 ## Test build 0.1.12 on RigA (2026-11-13)
 
 - Handed off 15:00 RigA time. 0.1.11 plus: the layer's function look-ups cached without its global lock (render thread
