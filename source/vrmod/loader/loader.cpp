@@ -403,6 +403,8 @@ void begin(){
         // Snap turn (2026-11-01; [Body] SnapTurn, SnapTurnAngle), changeable there too: off unless set.
         setEnvironment(L"EVR_SNAP_TURN",g.values.snapTurn?L"1":L"");setEnvironment(L"EVR_SNAP_TURN_ANGLE",std::to_wstring(g.values.snapTurnAngle));
         setEnvironment(L"EVR_UI_AUTO_HIDE",g.values.uiAutoHide?L"":L"0");   // [Picture] UiAutoHide (2026-10-23)
+        if(evr::settings::get(g.iniText,"Fork","KeepVulkanOverlays")!="1"){char extra[256]{};GetEnvironmentVariableA("EVR_FORK_DISABLE_VK_LAYERS",extra,sizeof extra);   // fork (scubasteve2365): RigA hang, FORK_NOTES.md
+            ::evr::fork::envreport::quietOverlays([](const std::string& n,const std::string& v){setEnvironment(wide(n),wide(v));},[](const std::string& s){say(s);},std::string(extra)+","+evr::settings::get(g.iniText,"Environment","EVR_FORK_DISABLE_VK_LAYERS"));}
         setEnvironment(L"EVR_MENU_REFRESH",g.values.menuRefresh?L"1":L"");   // [Picture] MenuRefresh (2026-10-27): off unless set
         // [Picture] FitView (2026-10-25): Fit 1, Normal 0, Auto none (the client finds ALVR itself)
         setEnvironment(L"EVR_FIT_RUNTIME_FOV",g.values.fitView==evr::settings::FitView::Fit?L"1":g.values.fitView==evr::settings::FitView::Normal?L"0":L"");

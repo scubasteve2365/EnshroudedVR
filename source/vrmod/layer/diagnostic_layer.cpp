@@ -64,6 +64,7 @@ struct SwapData
 std::unordered_map<VkQueue, uint32_t> queueFamilies;
 std::unordered_map<VkSwapchainKHR, SwapData> swapData;
 std::mutex mutex;
+const bool forkWatchLock = (::evr::fork::startup::watchLock = &mutex, true);   // fork (scubasteve2365): hang dump names its owner, FORK_NOTES.md
 struct BufferAudit {VkDeviceSize size=0;VkBufferUsageFlags usage=0;unsigned fills=0;VkDeviceMemory memory=VK_NULL_HANDLE;VkDeviceSize memoryOffset=0;};
 std::unordered_map<void*,std::unordered_map<VkBuffer,BufferAudit>> bufferAudits;
 std::unordered_map<void *, InstanceDispatch> instances;

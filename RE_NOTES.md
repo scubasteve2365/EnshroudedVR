@@ -259,6 +259,13 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 
 - 2026-11-12, low C drive on RigA (Steve): 0.1.3 logs memory and disk at each start and at a hang dump: `memory: RAM free, commit, commit limit, pagefile about, disk free C: and the game drive`. RigB, 32 GB RAM, pagefile on C 8.5 GB at start: at VR start commit 18.9 of 40.3 GB; in a world in VR (RigB clock 11:57) commit 42.4 of 43.3 GB, and Windows had grown the pagefile to 11.5 GB (C free 302.5 to 297.0 GB). So Enshrouded in VR needs the pagefile to grow on a 32 GB PC; on a full C drive it cannot, and the commit limit is reached. Fits RigA's hang; not verified on RigA (RigA's RAM and free space not known yet). Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-12\memory\startup_rigb.log` (start line), numbers above read with the same code. fpsVR on RigA: no Enshrouded session on 2026-11-12, only Rift Apart, Ori and Cuphead, which ran fine.
 
+## RigA hang on 0.1.4: a lock in momotori's layer (2026-11-12)
+
+- Steve's 0.1.4 start, 17:44 RigA time (C:\VRLab\evidence\EnshroudedVR\2026-11-12\riga_20261112_183124_EnshroudedVR_logs_startup.log): memory fine (C: 54.6 GB free, commit 31 of 94.6 GB, pagefile 63 GB), Windows HDR off, screen 8-bit. Presents stop at 31.
+- Hang stacks: the present thread waits in MSVCP140 _Mtx_lock from evrGetPhysicalDeviceProperties+0x5c, called by the NVIDIA driver from SteamVR (vrclient_x64) inside screenXr::present+0x87f (runtimeGpu, xrGetVulkanGraphicsDeviceKHR). The 15 game shader threads wait in note() (vulkan.jsonl) on the same lock (evrCreateGraphics/ComputePipelines). All are momotori's global `mutex` (0x1801D4390 in the /MAP). No thread of the 118 holds it; screenXr::present releases it before the call (disassembly).
+- RigA-only Vulkan add-ons: OBS's hook (obs-vulkan64.json, graphics-hook64.dll is in the frozen present call), the Epic Online Services overlay; RigB has neither. Not proven to be the cause.
+- 0.1.5: those add-ons switched off for the game while VR runs (each layer's disable_environment; [Fork] KeepVulkanOverlays=1 keeps them); the hang dump prints the lock's owner thread (runtime 14.40+: owner +0x48, count +0x4c) and the C++ runtime versions. RigB C:\VRLab\evidence\EnshroudedVR\2026-11-12\v015: RenderDoc switched off by EVR_FORK_DISABLE_VK_LAYERS (not loaded in the process), runtime 14.51.36247.0, forced stall printed `layer lock: owner thread 4294967295 (none)`, game ran on. Handed to RigA 19:00 RigB time.
+
 ## 0.1.4: standards items built and tested on RigB (2026-11-12)
 
 Steve's OK (through the coordinator, 2026-11-12) for the 11 code items of HANDOFF.md "Standards v2.1 actions". Evidence in

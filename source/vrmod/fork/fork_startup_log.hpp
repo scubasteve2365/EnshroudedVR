@@ -9,11 +9,13 @@
 #include <tlhelp32.h>
 #include <psapi.h>
 #pragma comment(lib, "psapi.lib")
+#pragma comment(lib, "version.lib")
 
 #include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <string>
 #include <thread>
@@ -25,6 +27,7 @@ namespace evr::fork::startup {
 inline std::atomic<int> sessionState{0};
 inline std::atomic<uint64_t> xrFrames{0}, presents{0};
 inline std::atomic<DWORD> presentThread{0};   // the thread of the game's last present
+inline std::atomic<void*> watchLock{nullptr};   // momotori's layer-wide std::mutex (layer/diagnostic_layer.cpp), for the hang dump
 inline std::atomic<const char*> callName{nullptr};
 inline std::atomic<int64_t> callSince{0};
 inline std::FILE* file = nullptr;
@@ -152,12 +155,28 @@ inline void dumpStacks(const char* why) {
         if (te.th32OwnerProcessID == GetCurrentProcessId() && te.th32ThreadID != GetCurrentThreadId()) ids.push_back(te.th32ThreadID);
     CloseHandle(snap);
     const DWORD present = presentThread.load();
-    std::stable_partition(ids.begin(), ids.end(), [&](DWORD id) { return id == present; });
+    // RigA 2026-11-12 (0.1.4): every waiting thread stood in _Mtx_lock on the layer's mutex and no thread on record held
+    // it. The C++ runtime (14.40 and later) keeps the owner's thread id at +0x48 and the lock count at +0x4c.
+    DWORD owner = 0;
+    if (void* m = watchLock.load()) {
+        const auto* p = static_cast<const unsigned char*>(m);
+        DWORD type = 0, count = 0;
+        std::memcpy(&type, p, 4); std::memcpy(&owner, p + 0x48, 4); std::memcpy(&count, p + 0x4c, 4);
+        unsigned long long srw = 0;
+        std::memcpy(&srw, p + 0x10, 8);
+        const bool listed = std::find(ids.begin(), ids.end(), owner) != ids.end() || owner == GetCurrentThreadId();
+        char t[200];
+        std::snprintf(t, sizeof t, "layer lock: owner thread %lu (%s), count %lu, type %lu, lock word 0x%llx",
+                      owner, owner == 0xffffffffUL || owner == 0 ? "none" : listed ? "alive, in the list below" : "NOT ALIVE: it ended while holding the lock",
+                      count, type, srw);
+        line(t);
+    }
+    std::stable_partition(ids.begin(), ids.end(), [&](DWORD id) { return id == present || id == owner; });
     for (const DWORD id : ids) {
         const HANDLE t = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_LIMITED_INFORMATION, FALSE, id);
         if (!t) continue;
         DWORD64 frames[48]{};
-        const int max = id == present ? 48 : 20;
+        const int max = id == present || id == owner ? 48 : 20;
         int n = 0;
         if (SuspendThread(t) != DWORD(-1)) {
             n = walkStack(t, frames, max);
@@ -167,6 +186,7 @@ inline void dumpStacks(const char* why) {
         const std::string name = threadName(t);
         if (!name.empty()) text += " \"" + name + "\"";
         if (id == present) text += " (present thread)";
+        if (id == owner) text += " (holds the layer lock)";
         text += ":";
         for (int i = 0; i < n; ++i) text += " " + nameAddress(frames[i]);
         line(text);
@@ -216,6 +236,24 @@ inline void begin() {
     if (!file) return;
     line("VR start (fork startup log): the first 5 minutes, every 5 s");
     line(memoryText());
+    // The C++ runtime the layer and hooks use (a very old one can break std::mutex in builds from Visual Studio 17.10 on).
+    for (const wchar_t* dll : {L"msvcp140.dll", L"vcruntime140.dll", L"vcruntime140_1.dll"}) {
+        HMODULE m = GetModuleHandleW(dll);
+        wchar_t path[MAX_PATH]{};
+        if (!m || !GetModuleFileNameW(m, path, MAX_PATH)) continue;
+        DWORD ignored = 0;
+        const DWORD size = GetFileVersionInfoSizeW(path, &ignored);
+        std::vector<unsigned char> info(size ? size : 1);
+        VS_FIXEDFILEINFO* v = nullptr;
+        UINT len = 0;
+        std::string version = "?";
+        if (size && GetFileVersionInfoW(path, 0, size, info.data()) && VerQueryValueW(info.data(), L"\\", reinterpret_cast<void**>(&v), &len) && v)
+            version = std::to_string(HIWORD(v->dwFileVersionMS)) + "." + std::to_string(LOWORD(v->dwFileVersionMS)) + "." +
+                      std::to_string(HIWORD(v->dwFileVersionLS)) + "." + std::to_string(LOWORD(v->dwFileVersionLS));
+        char p8[MAX_PATH * 2]{};
+        WideCharToMultiByte(CP_UTF8, 0, path, -1, p8, sizeof p8 - 1, nullptr, nullptr);
+        line(std::string("C++ runtime: ") + p8 + " " + version);
+    }
     std::thread([dir] {
         const int64_t start = nowMs();
         uint64_t lastPresents = 0, lastXr = 0, rateP = 0, rateX = 0;

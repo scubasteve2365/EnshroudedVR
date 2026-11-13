@@ -14,6 +14,7 @@
 #undef small   // rpcndr.h (through dxgi) defines small as char; the menu fonts use the name
 #endif
 #include <cstring>
+#include <cctype>
 
 #include <algorithm>
 #include <functional>
@@ -289,6 +290,33 @@ inline void keepHistory(const std::wstring& logs, const std::function<void(const
     WriteFile(f, kept.data(), DWORD(kept.size()), &w, nullptr);
     CloseHandle(f);
     say("launch history: start " + start + " kept in EnshroudedVR\\vrlab_logs (" + std::to_string(names.size()) + " files)");
+}
+
+
+// Third-party capture and overlay Vulkan layers (OBS game capture, the Epic overlay and the like) switched off for the game
+// while VR runs, with each layer's own off switch (its manifest's disable_environment), for this process only. RigA,
+// 2026-11-12: 0.1.4 hung at the VR start with OBS's hook and the Epic overlay in the game's Vulkan chain, neither of which
+// RigB has. [Fork] KeepVulkanOverlays=1 keeps them. `extra`: more name parts (lab tests, EVR_FORK_DISABLE_VK_LAYERS).
+inline void quietOverlays(const std::function<void(const std::string&, const std::string&)>& setEnv,
+                          const std::function<void(const std::string&)>& say, const std::string& extra) {
+    std::vector<std::string> parts = {"obs", "eos_overlay", "eosoverlay", "discord", "overwolf", "rtss", "bandicam", "fraps", "mirillis", "xsplit"};
+    for (size_t p = 0; p < extra.size();) {
+        const auto e = extra.find(',', p);
+        const auto part = extra.substr(p, e == std::string::npos ? std::string::npos : e - p);
+        if (!part.empty()) parts.push_back(part);
+        p = e == std::string::npos ? extra.size() : e + 1;
+    }
+    auto lower = [](std::string s) { for (auto& c : s) c = char(std::tolower(static_cast<unsigned char>(c))); return s; };
+    for (const auto& [root, rootName] : std::vector<std::pair<HKEY, const char*>>{{HKEY_LOCAL_MACHINE, "HKLM"}, {HKEY_CURRENT_USER, "HKCU"}})
+        for (const auto& l : layersOf(root, rootName, L"SOFTWARE\\Khronos\\Vulkan\\ImplicitLayers")) {
+            const std::string id = lower(l.name + " " + l.manifest);
+            bool match = false;
+            for (const auto& part : parts) if (id.find(lower(part)) != std::string::npos) match = true;
+            if (!match || !l.on) continue;
+            if (l.disableEnv.empty()) { say("Vulkan add-on " + l.name + " (" + l.manifest + ") has no off switch; left on"); continue; }
+            setEnv(l.disableEnv, "1");
+            say("Vulkan add-on switched off for this game while VR runs: " + l.name + " (" + l.disableEnv + "=1). [Fork] KeepVulkanOverlays=1 keeps it");
+        }
 }
 
 }  // namespace evr::fork::envreport
