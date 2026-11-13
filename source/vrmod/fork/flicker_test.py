@@ -75,6 +75,8 @@ def score(frames):
         flip.append(float(e.mean()))
         bright = lum[k] >= thr
         flipb.append(float(e[bright].mean()) if bright.any() else 0.0)
+    two_apart = [float(np.abs(frames[k] - frames[k - 2]).mean()) for k in range(2, len(frames))]
+    print("   two frames apart: %.2f" % np.median(two_apart))
     return np.median(step), np.median(flip), np.median(flipb)
 
 

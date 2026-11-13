@@ -294,6 +294,13 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   where content moved or changed (own picture differs clearly from the drawn eye's warped colour), threshold scored with
   flicker_test in real alternation; then step 9 (gaps and edges).
 
+## Alternate eye after Rift Apart's guide, block 2: the drawn eye itself is unstable (2026-11-13, RigB clock 21:55 to 22:20)
+
+- momotori's history settings in real alternation (mode 2, flip on the brightest 2 %, native of the same launch in brackets): EVR_EYE_WARP_HISTORY_BOX=0 3.02 (0.74), BOX=1 2.79 (0.82), BOX=3 2.80 (0.80), HISTORY_MIX=0.3 2.84 (0.78); his default 2.48 to 2.86. None helps.
+- Split by frame: in mode 2 the drawn frames stand out from their neighbours more than the rebuilt ones (flip on bright pixels 4.05 drawn against 2.16 rebuilt).
+- **Drawn frames are half as stable in alternation**: frames two ticks apart differ by 0.41 in native and by 0.73 to 0.80 between drawn right eyes in alternation (standing still, same launch). So a large part of the flicker is made before any rebuild: the game's own temporal work (DLSS history, which in alternation is two ticks old and fed momotori's motion fix; GI and fog reprojection; reflections) sees one eye only every other tick.
+- Next: find which effect makes the drawn eye unstable, as the R3 test did for eye mismatch: in alternation, change one game setting at a time live (volumetric fog, GI, reflections, AO, DLSS mode / DLAA) and score drawn-frame stability (two ticks apart) and bright flip; then fix that effect's history for alternation (or turn it off in Alternate eye) before tuning the rebuild further.
+
 ## 0.1.7: Steve's 0.1.6 session and his list (2026-11-12)
 
 - **0.1.6 worked on RigA** (Steve). His sessions (riga_20261112_210328 logs, fpsVR History_1794515785 / 1794516299; Pimax
