@@ -63,13 +63,13 @@ int main(int argc, char** argv) {
         ck(saveText(*m.current()) == "0" && valueText(*m.current()) == "Off");
         // Load: values from the ini, bad text keeps the default.
         Row r = m.tabs[0].rows[2];
-        ck(loadText(r, "0.5") && r.number == 0.5 && loadText(r, "9") && r.number == 2.0 && !loadText(r, "x") && r.number == 2.0);
+        ck(loadText(r, "0.5") && r.number == 0.5 && loadText(r, "9") && r.number == 4.0 && !loadText(r, "x") && r.number == 4.0);   // 0.1.7: up to 400%
         // Tabs with Page Down / Page Up, row resets.
         Keys pd; pd.tabRight = true;
         ck(m.update(idle, pd, t += 16).event == Event::TabChanged && m.tab == 1 && m.row == 0);
         m.update(idle, none, t += 16);
         // A confirm action needs two presses.
-        for (int i = 0; i < 3; ++i) { m.update(idle, dn, t += 16); m.update(idle, none, t += 16); }
+        for (int i = 0; i < 4; ++i) { m.update(idle, dn, t += 16); m.update(idle, none, t += 16); }   // 0.1.7: Eye size now row
         ck(m.current()->id == "vr_baseline");
         Keys en; en.enter = true;
         o = m.update(idle, en, t += 16);

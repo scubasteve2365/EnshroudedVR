@@ -906,6 +906,7 @@ class OpenXrClient : private OpenXrDispatch
                           ",\"recommended_height\":" + std::to_string(cfg.recommendedImageRectHeight) +
                           ",\"width\":" + std::to_string(t.width) + ",\"height\":" +
                           std::to_string(t.height) + ",\"render_scale\":" + std::to_string(renderScale));
+            ::evr::fork::startup::noteEye(eye, cfg.recommendedImageRectWidth, cfg.recommendedImageRectHeight, t.width, t.height, float(renderScale));   // fork (scubasteve2365): eye size readout, FORK_NOTES.md
         }
     }
     // Optional native UI. Its pixel dimensions come from the native UI surface, not an HMD model.

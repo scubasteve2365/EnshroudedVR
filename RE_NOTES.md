@@ -259,6 +259,37 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 
 - 2026-11-12, low C drive on RigA (Steve): 0.1.3 logs memory and disk at each start and at a hang dump: `memory: RAM free, commit, commit limit, pagefile about, disk free C: and the game drive`. RigB, 32 GB RAM, pagefile on C 8.5 GB at start: at VR start commit 18.9 of 40.3 GB; in a world in VR (RigB clock 11:57) commit 42.4 of 43.3 GB, and Windows had grown the pagefile to 11.5 GB (C free 302.5 to 297.0 GB). So Enshrouded in VR needs the pagefile to grow on a 32 GB PC; on a full C drive it cannot, and the commit limit is reached. Fits RigA's hang; not verified on RigA (RigA's RAM and free space not known yet). Evidence: `C:\VRLab\evidence\EnshroudedVR\2026-11-12\memory\startup_rigb.log` (start line), numbers above read with the same code. fpsVR on RigA: no Enshrouded session on 2026-11-12, only Rift Apart, Ori and Cuphead, which ran fine.
 
+## 0.1.7: Steve's 0.1.6 session and his list (2026-11-12)
+
+- **0.1.6 worked on RigA** (Steve). His sessions (riga_20261112_210328 logs, fpsVR History_1794515785 / 1794516299; Pimax
+  Dream Air, SteamVR 2.18.4, 72 Hz, RTX 5090):
+  | Session | Stereo | Eye size (fpsVR maxX x maxY) | Frames per second | GPU per frame (fpsVR) |
+  |---|---|---|---|---|
+  | 20:36 | Native | 4848 x 4216 | about 37 (afw_pacing frames 18033 to 20733 in 72 s) | 17.1 ms average |
+  | 20:44 | Alternate eye (EyeWarp 2) | 4116 x 3580 | 50 to 52 (startup.log, game_speed.log; game speed 1.00) | 13.9 ms average |
+  SteamVR's base size is 3960 x 3443; Steve lowered SteamVR's resolution between the two sessions and the eye size did
+  drop (4848 to 4116, 28% fewer pixels), so his change reached the mod. 0.1.7 shows it: Performance > Eye size now, and
+  startup.log `eye size: W x H per eye (the headset software asks for ..., Resolution N%)`.
+- **"VR Now Loading..." before VR** is momotori's design (`layer/screen_xr.hpp`): the title and menus show on a flat plate;
+  once a world is found the hooks start the eyes, and the game first has to make each eye's View ready (its lighting and
+  streaming, `world_readiness_predicate` / `world_lighting_readiness` in view-resource-probe.jsonl; momotori: "never force
+  ready"), then calibrate the eyes. RigB: 9.4 s from world found to the first pair (2 to 7 s readiness, 7 to 9 s
+  calibration). Shortening it would mean making the eye Views earlier (during the loading screen): not tried.
+- **World scale direction** before 0.1.7: `worldUnitsPerMeter = 1/scale`, so 50% doubled the eye separation (a miniature)
+  and 200% halved it (worldscale2 2026-11-10: 50% gave 2.25x the near parallax). Steve's rule (2026-11-12): 300% = you
+  3x bigger, the world a miniature; 50% = the world bigger. 0.1.7: `worldUnitsPerMeter = scale`, range 25 to 400%, a saved
+  value is turned over once ([Fork] WorldScaleMeaning=2). RigB (C:\VRLab\evidence\EnshroudedVR\2026-11-12\v017, snapshots): character parallax 7 px at 100%,
+  20 px at 300%.
+- **Stereo during play**: `EVR_EYE_WARP` is now always set at the start (the rebuild prepared), and the hooks export
+  `evrForkSetAlternateEyes` flips `alternateEyes::requested` (needs the eye-skip policy of the world, desktopSkip). RigB
+  (v017): native 28.8 fps, Alternate eye 48.8, native again 29.0 (Resolution 105% left from a test step), no restart.
+- **momotori's mods tab**: his start menu's VR settings (real crouch, crouch depth, swing speed, arm swimming, hit stop,
+  snap turn and angle) act only with motion controllers (`controllerUiFixture::liveRequested`), so they are greyed out
+  unless [Mode] Style=Motion; his alternate eye pacing is live (`evrSetAfwPacing`). His recommended-graphics button is left
+  out (Load best VR performance does it). Duplicates already in our menu, same ini keys: Resolution (RenderScale),
+  Sharpening, Decoupled pitch (PitchLock), Stereo (AlternateEyes/EyeWarp), HUD auto-hide (UiAutoHide, Developer tab).
+- RigB GPU is an RTX 4090; RigA an RTX 5090.
+
 ## RigA black screen: CAUSE FOUND, a lock-order deadlock in momotori's layer (2026-11-12)
 
 - Steve's 0.1.5 start, 19:38 RigA time (C:\VRLab\evidence\EnshroudedVR\2026-11-12\riga_20261112_194926_EnshroudedVR_logs_startup.log): OBS and EOS Vulkan add-ons switched off (log), C++ runtime 14.51.36247.0, same freeze at present 31. The new lock line: `layer lock: owner thread 41828 (alive)`, which is `keen Task-Shader01`.

@@ -34,7 +34,8 @@ Settings (the mod menu)
 - Open it: hold both thumbsticks (click them in) for half a second, or press Insert on the keyboard. While it is open
   the game gets no input. LB / RB (or Page Up / Page Down) change tabs, the D-pad or arrows move, A or Enter chooses,
   B or Esc closes. Every change is saved at once; the help box explains each row.
-- General: Recenter, World scale (smaller numbers make the world look like a miniature), Decoupled pitch, Controller
+- General: Recenter, World scale (higher numbers make you bigger, so the world looks like a miniature: 300% is three
+  times smaller), Decoupled pitch, Controller
   names, Automatic recenter at start.
 - Performance: Resolution (100 % is the size your headset asks for), Sharpening, Load VR baseline settings, Load best
   VR performance, Stereo (Native, or Alternate eye: faster, with small errors on moving things and lights; next start).

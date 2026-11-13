@@ -89,11 +89,25 @@ public:
         const int ty = 78;
         text(n.lb, {x, ty + 2, x + 40, ty + 34}, fonts_.small, gold, DT_LEFT);
         x += 44;
-        for (size_t i = 0; i < m.tabs.size(); ++i) {
+        // 0.1.7: more tabs than fit: the strip starts at the first tab that still lets the current one and the RB hint show.
+        SelectObject(dc_, fonts_.tab);
+        auto widthOf = [&](size_t i) { const auto s = wide(m.tabs[i].name); SIZE z{}; GetTextExtentPoint32W(dc_, s.c_str(), int(s.size()), &z); return int(z.cx) + 32; };
+        const int room = kWidth - 36 - 50 - x;
+        size_t first = 0;
+        for (;;) {
+            int used = 0;
+            for (size_t i = first; i <= size_t(m.tab) && i < m.tabs.size(); ++i) used += widthOf(i);
+            if (used <= room || first >= size_t(m.tab)) break;
+            ++first;
+        }
+        if (first > 0) text(L"<", {x - 4, ty, x + 10, ty + 34}, fonts_.tab, dim, DT_LEFT), x += 16;
+        bool cut = false;
+        for (size_t i = first; i < m.tabs.size(); ++i) {
             const auto name = wide(m.tabs[i].name);
             SIZE sz{};
             SelectObject(dc_, fonts_.tab);
             GetTextExtentPoint32W(dc_, name.c_str(), int(name.size()), &sz);
+            if (x + sz.cx > kWidth - 36 - 50) { cut = true; break; }
             if (int(i) == m.tab) {
                 fill({x - 12, ty - 4, x + sz.cx + 12, ty + 36}, navy2);
                 frame({x - 12, ty - 4, x + sz.cx + 12, ty + 36}, gold, 2);
@@ -101,6 +115,7 @@ public:
             text(name, {x, ty, x + sz.cx + 4, ty + 34}, fonts_.tab, int(i) == m.tab ? white : dim, DT_LEFT);
             x += sz.cx + 32;
         }
+        if (cut) text(L">", {x - 10, ty, x + 6, ty + 34}, fonts_.tab, dim, DT_LEFT), x += 14;
         text(n.rb, {x - 6, ty + 2, x + 40, ty + 34}, fonts_.small, gold, DT_LEFT);
         // Rows
         int y = 140;

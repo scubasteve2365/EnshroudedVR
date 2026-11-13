@@ -58,6 +58,16 @@ inline void note(const char* what) { line(what); }
 inline void callBegin(const char* what) { callSince = nowMs(); callName = what; }
 inline void callEnd() { callName = nullptr; }
 // EVR_FORK_TEST_STALL=N (lab test of the hang stacks): the game's Nth present waits 25 s.
+// The eye images as made (openxr_client.hpp at each swapchain): what the runtime asks for and what the mod uses, for the
+// Performance tab's readout and the log (Steve 2026-11-12: "I lowered the Pimax resolution by 30%, did it change?").
+inline std::atomic<uint32_t> eyeAskW{0}, eyeAskH{0}, eyeW{0}, eyeH{0};
+inline std::atomic<float> eyeScale{0};
+inline void noteEye(uint32_t eye, uint32_t askW, uint32_t askH, uint32_t w, uint32_t h, float scale) {
+    eyeAskW = askW; eyeAskH = askH; eyeW = w; eyeH = h; eyeScale = scale;
+    if (eye == 0)
+        line("eye size: " + std::to_string(w) + " x " + std::to_string(h) + " per eye (the headset software asks for " + std::to_string(askW) + " x " +
+             std::to_string(askH) + ", Resolution " + std::to_string(int(scale * 100 + 0.5f)) + "%)");
+}
 inline void onPresent() {
     const uint64_t n = ++presents;
     presentThread = GetCurrentThreadId();

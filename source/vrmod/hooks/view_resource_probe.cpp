@@ -1841,7 +1841,7 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
             rootCamera::logSample(sample,frame.frame);
             if(rootCamera::mode==2){anchor=rootCamera::renderAnchor(sample,anchor.root,anchor.orientation);anchorHeightCalibrated=rootCamera::calibratedEntity!=0;}}
         anchor=sceneryAnchor(anchor);
-        anchor.worldUnitsPerMeter=1.0/evr::fork::worldScale.load();   // fork (scubasteve2365): menu World scale, after the pad camera's anchor replaces this one, FORK_NOTES.md
+        anchor.worldUnitsPerMeter=evr::fork::worldScale.load();   // fork (scubasteve2365): menu World scale (0.1.7: 300% = you 3x bigger, the world a miniature), after the pad camera's anchor replaces this one, FORK_NOTES.md
         runtimeCameras=game::stereoCameras(anchor,liveXr?liveTrackingToAnchor:recordedXr.trackingToAnchor,frame.views,3,frame.time,frame.frame,
                                          anchor.root,read<float>(input+0x70),read<float>(input+0x74));
         if(liveXr){alternateEyes::current=runtimeCameras;alternateEyes::nearZ=read<float>(input+0x70);alternateEyes::farZ=read<float>(input+0x74);alternateEyes::currentFrame=liveFrame.frame;}
@@ -5042,5 +5042,17 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_AwaitWorld(void* directory){
 // fork (scubasteve2365): the mod menu (layer) asks for a recenter and sets the pitch lock here, FORK_NOTES.md
 extern "C" __declspec(dllexport) void evrForkRequestRecenter() noexcept {++controllerUiFixture::recenterRequests;}
 extern "C" __declspec(dllexport) void evrForkSetPitchLock(int on) noexcept {game::padPitchLock=on!=0;}
-extern "C" __declspec(dllexport) void evrForkSetWorldScale(double s) noexcept {if(s>=0.25&&s<=2.0)evr::fork::worldScale=s;}
+extern "C" __declspec(dllexport) void evrForkSetWorldScale(double s) noexcept {if(s>=0.25&&s<=4.0)evr::fork::worldScale=s;}
+// fork (scubasteve2365) 0.1.7: Stereo switched during play. Only where the world started with the eye-skip policy that the
+// alternate eye needs (desktopSkip); -1 otherwise (then it applies at the next start). FORK_NOTES.md
+extern "C" __declspec(dllexport) int evrForkSetAlternateEyes(int on) noexcept {
+    if(!desktopSkip)return -1;
+    alternateEyes::requested=on!=0;
+    try{if(logFile)logFile->event("fork_alternate_eyes_live","\"on\":"+std::string(on?"true":"false")+",\"frame\":"+std::to_string(liveFrame.frame));}catch(...){}
+    return 0;}
+// fork 0.1.7: momotori's body settings from the mod menu (his start menu's VR settings, hooks/bug_report.hpp changeBody).
+extern "C" __declspec(dllexport) void evrForkSetBody(int realCrouch,int crouchDrop,int swing,int armSwim,int hitStop,int snapTurn,int snapAngle) noexcept {
+    controllerUiFixture::roomSneakOn=realCrouch!=0;controllerUiFixture::crouchDrop=evr::vrpanel::clampDrop(crouchDrop);
+    controllerUiFixture::swingPercent=evr::settings::clampSwingSpeed(swing);controllerUiFixture::armSwimOn=armSwim!=0;controllerUiFixture::hitStopOn=hitStop!=0;
+    controllerUiFixture::snapTurnOn=snapTurn!=0;controllerUiFixture::snapTurnDegrees=evr::motion::clampSnapAngle(snapAngle);}
 extern "C" __declspec(dllexport) void evrForkSetAutoRecenter(int on) noexcept {evr::fork::autoRecenterAllowed=on!=0;}

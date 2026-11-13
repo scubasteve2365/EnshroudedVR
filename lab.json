@@ -316,11 +316,6 @@
         "to": "EnshroudedVR\\EnshroudedVR.defaults.ini"
       },
       {
-        "from": "stage\\EnshroudedVR\\EnshroudedVR.ini",
-        "name": "EnshroudedVR_EnshroudedVR.ini",
-        "to": "EnshroudedVR\\EnshroudedVR.ini"
-      },
-      {
         "from": "stage\\EnshroudedVR\\PACKAGE_MANIFEST.json",
         "name": "EnshroudedVR_PACKAGE_MANIFEST.json",
         "to": "EnshroudedVR\\PACKAGE_MANIFEST.json"

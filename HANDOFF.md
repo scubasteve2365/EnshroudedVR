@@ -301,6 +301,15 @@ the game's own default is `true`).
    line 631, same pattern). Build it together with the per-element HUD panels, not before. Virtual Desktop runtime name:
    not logged in this project yet; log it from the first Quest 3 run (the mod already logs `runtime` name at start).
 
+## Test build 0.1.7 on RigA (2026-11-12)
+
+- Handed off 21:25 RigB time, receipt `deployed`. From 0.1.7 the hand-off no longer carries EnshroudedVR.ini, so Steve's
+  settings stay (his saved world scale is turned over once to the new meaning).
+- New: Stereo switches during play; World scale 300% = miniature; Performance > Eye size now; momotori's mods tab; the menu's
+  tab strip scrolls. Fixed in 0.1.6 and proven on RigA: the black screen (lock-order deadlock).
+- Draft report for momotori: `docs/momotori_deadlock_report_draft.md` (not posted).
+- Next: the alternate eye after Rift Apart's guide (Steve's 0.1.6 test: heavy flicker and ghosting, small gain).
+
 ## Test build 0.1.4 on RigA (2026-11-12)
 
 - Handed off 14:28 RigB time, receipt `deployed`, watcher 5. Code at the commit after this note; player defaults (Developer tab hidden).

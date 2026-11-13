@@ -459,6 +459,24 @@ private:
         return s.str();
     }
     void loadSettings() {
+        // World scale before 0.1.7 meant the opposite (200% made the world look bigger). A saved value is turned over once,
+        // so the look stays the same: old 50% (a miniature) becomes 200%. [Fork] WorldScaleMeaning=2 marks it done.
+        {
+            const auto before = readIni();
+            const auto saved = evr::settings::get(before, "Fork", "WorldScale");
+            if (!iniPath_.empty() && evr::settings::get(before, "Fork", "WorldScaleMeaning") != "2") {
+                double v = 1;
+                try { if (!saved.empty()) v = std::stod(saved); } catch (...) { v = 1; }
+                if (v > 0 && std::fabs(v - 1) > 1e-6) {
+                    const double turned = std::clamp(1.0 / v, 0.25, 4.0);
+                    char t[32];
+                    std::snprintf(t, sizeof t, "%.4g", turned);
+                    saveKey("Fork", "WorldScale", t);
+                    say("world scale: the saved " + saved + " turned over to " + t + " (0.1.7 meaning: higher = you bigger, world smaller); the look stays the same");
+                }
+                saveKey("Fork", "WorldScaleMeaning", "2");
+            }
+        }
         const auto ini = readIni();
         for (auto& t : menu_.tabs)
             for (auto& r : t.rows)
@@ -535,6 +553,7 @@ private:
     }
     void applyLive() {
         if (const Row* p = menu_.find("picture")) picture::setting = p->choice;
+        applyMomotori();
         refreshPicture();
         if (const Row* c = menu_.find("controller")) {
             menu_.forcePlaystation = c->choice == 2;
@@ -606,6 +625,13 @@ private:
         if (now - lastHookCheck_ >= 2000) {
             lastHookCheck_ = now;
             refreshPicture();
+            if (Row* e = menu_.find("eye_size")) {
+                const uint32_t w = startup::eyeW.load(), h = startup::eyeH.load();
+                e->info = w ? std::to_string(w) + " x " + std::to_string(h) + " (" + std::to_string(int(startup::eyeScale.load() * 100 + 0.5f)) + "%)" : "not known yet";
+                if (w) e->tip = "Each eye is " + std::to_string(w) + " x " + std::to_string(h) + ": the headset software asks for " + std::to_string(startup::eyeAskW.load()) +
+                                " x " + std::to_string(startup::eyeAskH.load()) + " and Resolution is " + std::to_string(int(startup::eyeScale.load() * 100 + 0.5f)) +
+                                "%. A change in SteamVR's resolution shows here after the game restarts.";
+            }
             if (Row* v = menu_.find("vr_status")) {
                 const std::string failed = vrfailed::current();
                 v->info = !failed.empty() ? "DID NOT START" : startup::sessionState.load() == 5 ? "Running" : "Starting";
@@ -703,6 +729,41 @@ private:
         }
     }
     std::string applyGameSettings(bool performance);   // fork_menu_game_settings.hpp
+
+    // 0.1.7: Stereo during play, and momotori's own VR settings (the "momotori's mods" tab).
+    void applyMomotori() {
+        const HMODULE hooks = hooksModule();
+        if (const Row* s = menu_.find("stereo")) {
+            using Set = int (*)(int);
+            const auto set = hooks ? reinterpret_cast<Set>(GetProcAddress(hooks, "evrForkSetAlternateEyes")) : nullptr;
+            const int r = set ? set(s->choice) : -2;
+            if (r != stereoLive_ || s->choice != stereoChoice_) {
+                stereoLive_ = r;
+                stereoChoice_ = s->choice;
+                if (r == 0) say(std::string("Stereo now ") + (s->choice ? "Alternate eye" : "Native") + " (during play)");
+                else if (r == -1) say("Stereo: this world started without the eye-skip policy; it applies at the next start");
+            }
+            if (Row* row = menu_.find("stereo")) row->nextLaunch = r == -1;
+        }
+        if (const Row* p = menu_.find("afw_pacing")) {
+            HMODULE self = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&snapshot::busy), &self);
+            using Pace = int (*)(int);
+            const auto pace = self ? reinterpret_cast<Pace>(GetProcAddress(self, "evrSetAfwPacing")) : nullptr;
+            if (pace && p->choice != pacingLive_) { const int r = pace(p->choice); pacingLive_ = p->choice; if (r == 1) say("Alternate eye pacing Fill: only in a game started in Alternate eye"); }
+        }
+        // The motion-controller rows act only in [Mode] Style=Motion; in the pad styles they are greyed out with the reason.
+        const bool motion = evr::settings::get(readIni(), "Mode", "Style") == "Motion";
+        for (const char* id : {"real_crouch", "crouch_drop", "swing_speed", "arm_swim", "hit_stop", "snap_turn", "snap_angle"})
+            if (Row* r = menu_.find(id)) r->blocked = motion ? "" : "For motion controllers (Style=Motion in EnshroudedVR.ini). This game plays with a pad.";
+        if (motion && hooks) {
+            using Body = void (*)(int, int, int, int, int, int, int);
+            const auto body = reinterpret_cast<Body>(GetProcAddress(hooks, "evrForkSetBody"));
+            auto c = [&](const char* id, int d) { const Row* r = menu_.find(id); return r ? r->choice : d; };
+            auto n = [&](const char* id, double d) { const Row* r = menu_.find(id); return int(r ? r->number : d); };
+            if (body) body(c("real_crouch", 1), n("crouch_drop", 30), n("swing_speed", 100), c("arm_swim", 1), c("hit_stop", 1), c("snap_turn", 0), n("snap_angle", 30));
+        }
+    }
 
     // One ini key outside a row (the HUD parts' Lock and places).
     void saveKey(const std::string& section, const std::string& key, const std::string& value) {
@@ -913,6 +974,7 @@ private:
     std::array<HudElem, 5> hudElems_{};
     uint32_t uiWidth_ = 1920, uiHeight_ = 1080;
     std::string pictureLogged_;
+    int stereoLive_ = -3, stereoChoice_ = -1, pacingLive_ = -1;   // 0.1.7: what the live Stereo and pacing calls last did
     std::vector<uint8_t> steadyPixels_;
     uint64_t steadySerial_ = 0, steadyUploaded_ = 0, steadyFrames_ = 0;
     std::unique_ptr<evr::EyePanel> steadyPanel_;

@@ -102,6 +102,9 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 | `source/vrmod/layer/screen_xr.hpp` | `screen_xr_failed` (session) and the present catch | VR DID NOT START when the headset session cannot be made | 0.1.4 | Static (not provoked on RigB) |
 | `source/vrmod/loader/loader.cpp` | include `fork_vr_failed.hpp`; the `VR is not started` line; the fork line before `g.session=` | VR DID NOT START on the monitor; launch history (`vrlab_logs`), runtime and add-on details | 0.1.4 | RigB 2026-11-12 |
 | `source/vrmod/layer/diagnostic_layer.cpp` | `deviceFn`, `instanceFn` (near line 140) | GetProcAddr of the next layer called after the layer lock is released (was called under it) | Fix for the RigA black screen: lock-order deadlock with the Vulkan loader's lock (RE_NOTES "RigA black screen: CAUSE FOUND"). Upstream candidate for momotori | RigB 2026-11-12; RigA pending |
+| `source/vrmod/include/evr/auto_start.hpp` | `EVR_EYE_WARP` in `vrEnvironment` | Always set (2 when none) so the rebuild is prepared and Stereo switches during play | 0.1.7 Stereo live | RigB 2026-11-12; `tests/auto_start_tests.cpp` line 99 changed to match |
+| `source/vrmod/hooks/view_resource_probe.cpp` | world scale line (worldUnitsPerMeter); exports after `evrForkSetWorldScale` | World scale turned over (= scale, 0.25 to 4); `evrForkSetAlternateEyes`, `evrForkSetBody` | 0.1.7 Steve's list | RigB 2026-11-12 |
+| `source/vrmod/include/evr/openxr_client.hpp` | after the `swapchain` log event | `startup::noteEye` (eye size readout and log line) | 0.1.7 | RigB 2026-11-12 |
 | `source/vrmod/fork/fork_auto_recenter.hpp` (fork file) | | `autoRecenterAllowed` and `worldScale` atomics | Set through the exports above | Built |
 
 ## Planned touch points: offline and update check (made 2026-11-07, see the table above)

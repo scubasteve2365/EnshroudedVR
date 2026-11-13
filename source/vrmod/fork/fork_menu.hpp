@@ -321,8 +321,9 @@ inline std::vector<Tab> enshroudedTabs() {
     t.push_back({"General", {
         infoRow("vr_status", "VR", "Whether VR is running. If it did not start, the reason and what to do."),
         actionRow("recenter", "Recenter", "Puts the view, the HUD and this menu back in front of you, where you look now."),
-        numberRow("world_scale", "World scale", "Fork", "WorldScale", 0.25, 2.0, 0.05, 0.25, 1.0, 100, "%", 0,
-                  "How big the world looks around you. 100% is the game's own size. Lower makes the world smaller, like a table-top diorama."),
+        numberRow("world_scale", "World scale", "Fork", "WorldScale", 0.25, 4.0, 0.05, 0.25, 1.0, 100, "%", 0,
+                  "How big you are in the world. 100% is the game's own size. Higher makes you bigger, so the character and the world look "
+                  "smaller, like a table-top miniature (300%: three times smaller). Lower makes them look bigger."),
         choiceRow("pitch", "Decoupled pitch", "Pad", "PitchLock", {"Off", "On"}, {"0", "1"}, 1,
                   "On: the camera's up and down tilt does not tilt your view; the world stays level and you look up and down with your head. Off: the view follows the camera's tilt."),
         choiceRow("controller", "Controller", "Fork", "Controller", {"Auto", "Xbox", "PlayStation"}, {"Auto", "Xbox", "PlayStation"}, 0,
@@ -339,6 +340,8 @@ inline std::vector<Tab> enshroudedTabs() {
                   "Picture size in each eye. 100% is the size your headset asks for. Lower is faster, higher is sharper.", true),
         numberRow("sharpness", "Sharpening", "Picture", "Sharpness", 0.0, 1.0, 0.05, 0.25, 0.2, 100, "%", 0,
                   "Sharpening of the picture in the headset.", true),
+        infoRow("eye_size", "Eye size now", "The picture size of each eye as it runs now. The headset software (SteamVR or Virtual Desktop) "
+                "sets the size it asks for; Resolution above scales it. A change in SteamVR's resolution shows here after the game restarts."),
         infoRow("upscaler", "Upscaler", "The game's upscaler as it runs now. DLSS runs once per eye."),
         actionRow("vr_baseline", "Load VR baseline settings",
                   "Sets the game's graphics back to what the mod sets on first install: V-Sync off, frame limit off, HDR off, DLSS on. Applies at the next start of the game.", true),
@@ -348,7 +351,7 @@ inline std::vector<Tab> enshroudedTabs() {
                   "Native: both eyes drawn every frame (the default and the best picture). Alternate eye: one eye drawn each frame, "
                   "the other rebuilt from the eye just drawn and its own last picture, by depth. Faster (on the lab PC about 51 "
                   "instead of 32 frames a second, the rebuild costs about 1.7 ms), with small errors on moving things and lights. "
-                  "Applies at the next start.", true),
+                  "Changes at once."),
     }});
     t.push_back({"HUD", {
         choiceRow("hud_mode", "HUD", "Fork", "HudMode", {"Fixed", "Follows head", "Hidden"}, {"Fixed", "Head", "Hidden"}, 0,
@@ -370,6 +373,24 @@ inline std::vector<Tab> enshroudedTabs() {
         numberRow("menu_distance", "Distance", "Fork", "MenuDistance", 0.5, 4.0, 0.1, 0.5, 1.6, 1, " m", 1, "How far away this menu is."),
         choiceRow("menu_sound", "Navigation sound", "Fork", "MenuSound", {"Off", "Low", "Medium", "High"}, {"0", "1", "2", "3"}, 2,
                   "Volume of the menu's clicks."),
+    }});
+    // momotori's own VR settings (his start menu's VR settings panel, hooks/bug_report.hpp), same ini keys. His
+    // "recommended graphics" button is left out: Load best VR performance does that job here.
+    t.push_back({"momotori's mods", {
+        choiceRow("afw_pacing", "Alternate eye pacing", "Picture", "AfwPacing", {"Every refresh", "Half rate", "Fill"}, {"0", "1", "2"}, 0,
+                  "With Stereo on Alternate eye: Every refresh: a frame for every refresh the game can make. Half rate: a steady two "
+                  "refreshes a frame. Fill: the mod's own frame for every refresh (only when the game started in Alternate eye). Changes at once."),
+        choiceRow("real_crouch", "Real crouch", "Body", "RealCrouch", {"Off", "On"}, {"0", "1"}, 1,
+                  "Motion controllers only: crouching in the room makes the character sneak."),
+        numberRow("crouch_drop", "Crouch depth", "Body", "CrouchDrop", 10, 50, 1, 5, 30, 1, "%", 0,
+                  "Motion controllers only: how far your head comes down to sneak, in percent of your standing height."),
+        numberRow("swing_speed", "Swing speed", "Melee", "SwingSpeed", 50, 150, 5, 25, 100, 1, "%", 0,
+                  "Motion controllers only: how fast a swing must be to attack. Lower: a lighter swing attacks."),
+        choiceRow("arm_swim", "Arm swimming", "Body", "ArmSwim", {"Off", "On"}, {"0", "1"}, 1, "Motion controllers only: swim by moving your arms."),
+        choiceRow("hit_stop", "Hit stop", "Melee", "HitStop", {"Off", "On"}, {"0", "1"}, 1,
+                  "Motion controllers only: when a melee stroke hits, the shown hand and weapon pause a moment."),
+        choiceRow("snap_turn", "Snap turn", "Body", "SnapTurn", {"Off", "On"}, {"0", "1"}, 0, "Motion controllers only: the right stick turns in steps."),
+        numberRow("snap_angle", "Snap turn angle", "Body", "SnapTurnAngle", 10, 90, 5, 15, 30, 1, " deg", 0, "Motion controllers only: degrees a step."),
     }});
     t.push_back({"Experimental", {
         choiceRow("picture", "Picture", "Fork", "Picture", {"Auto", "Steady", "Panel"}, {"Auto", "Steady", "Panel"}, 0,
