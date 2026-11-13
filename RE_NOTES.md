@@ -823,3 +823,8 @@ Steve's OK (through the coordinator, 2026-11-12) for the 11 code items of HANDOF
 
 - Crops: `C:\VRLab\evidence\EnshroudedVR\2026-11-13\flatray\before_after_drawn_rebuilt.png` (top fix off, bottom on; left
   drawn, right rebuilt). Evidence `2026-11-13\flatray\`.
+- Moving (same-moment check while running, char_crop, median of 10; `ghost\flatray`): mode 1 1.71, mode 2 1.01, mode 3
+  1.53, mode 4 1.49 (before the fix mode 3 1.56 to 1.63). The fix does not change the moving case: mode 3 still shows a
+  blocky arm edge and stair-stepped floor bars while running (`ghost\flatray\worst_9000_real_mode2_mode3.png`, right).
+  Mode 2 stays the best method moving; mode 3 is fixed standing but stays lab only. Next for mode 3: those stepped edges in
+  motion (the walk's own steps along cells with carried motion).
