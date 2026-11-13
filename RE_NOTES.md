@@ -319,6 +319,7 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - 0.1.9: a start in Alternate eye lowers dynamicGi High (or above) to Performance in the loader (applyVr's giQuality, recorded
   and put back at the next start in Native or without VR; [Fork] AltEyeGi=Keep leaves it). RigB: alternate start `dynamicGi
   High->Performance`, the next native start back to High. A live Stereo switch cannot change it (the game reads it at start).
+- **GI Performance's cost** (`fork/gi_cost.py`, RigB 4090, eye 4200 x 3652, vault, one launch each): native 30.8 fps with High and with Performance; Alternate eye 51.8 and 52.0. No frame time to gain or lose here. Picture (`C:\VRLab\evidence\EnshroudedVR\2026-11-13\gi_cost\gi_high_vs_performance.png`, left High, right Performance): about 5 % darker (mean 24.8 against 26.0), a little less bounce light on the pillars; fires and character the same. Not verified in a headset or outdoors.
 - Not done: GI Performance's cost in picture and frame time; a fix of GI's history for alternation instead (momotori's
   gi_reproject); the rebuild itself (bright flip 1.0 against 0.8) can now be tuned on a stable drawn eye.
 
