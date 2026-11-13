@@ -681,6 +681,14 @@
       {
         "root": "game",
         "path": "EnshroudedVR\\logs\\previous_start.log"
+      },
+      {
+        "root": "game",
+        "path": "EnshroudedVR\\logs\\mod_menu.log"
+      },
+      {
+        "root": "game",
+        "path": "EnshroudedVR\\logs\\status.log"
       }
     ],
     "snaps": "EnshroudedVR\\snaps"

@@ -845,3 +845,16 @@ Steve's OK (through the coordinator, 2026-11-12) for the 11 code items of HANDOF
   moving no clear gain (mode 3 off>24 1.56 %, worse); the crop still shows a doubled leg. Default off.
 - Mode 2 stays clearly best while running. Mode 3 stays lab only; no more launches on it unless Steve or the coordinator
   asks (mode 2 is the shipping path).
+
+## Steve's 0.1.11 session on RigA (2026-11-13 13:12 to 13:25, Pimax Dream Air, SteamVR 2.18.4, 72 Hz, RTX 5090)
+
+- Logs `C:\VRLab\evidence\EnshroudedVR\2026-11-13\riga_20261113_132425_*` and `riga_20261113_132540_*` (mod_menu.log and
+  status.log now fetched too, lab.json), fpsVR `2026-11-13\fpsvr\History_1794575553` (13:12 to 13:18) and `_1794575966`
+  (13:19 to 13:25). No crash; sessions ended normally.
+- Eye size 3756 x 3264 (the headset's ask, Resolution 100%), DLSS Performance.
+- Native: 52 to 55 XR frames/s, game 60 ticks/s; fpsVR 91 to 94 % of frames reprojected (below 72 Hz).
+- Alternate eye switched on during play 13:21:43, off 13:22:02 (mod_menu.log): XR frames/s 53 -> 50.1, 45.1, 44.9, then back
+  to 53 (game_speed.log). fpsVR's frame times rose in the same seconds. On RigA in this setting **Alternate eye was slower
+  than native**. Not explained yet: on 0.1.6 (block "0.1.7") Alternate eye was 50 to 52 against native 37 at a larger eye.
+  The warp's GPU time on RigB is 1.9 ms (mode 2, 0.1.11 with the 3x3 rule) against 1.7 to 1.8 before.
+- He also: ran Performance > VR performance (game settings for the next start), set Sharpness 0.05, World scale 1.0 -> 2.5.
