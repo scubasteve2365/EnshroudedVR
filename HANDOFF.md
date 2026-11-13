@@ -301,6 +301,14 @@ the game's own default is `true`).
    line 631, same pattern). Build it together with the per-element HUD panels, not before. Virtual Desktop runtime name:
    not logged in this project yet; log it from the first Quest 3 run (the mod already logs `runtime` name at start).
 
+## Test build 0.1.12 on RigA (2026-11-13)
+
+- Handed off 15:00 RigA time. 0.1.11 plus: the layer's function look-ups cached without its global lock (render thread
+  -0.8 ms a frame on RigB; Alternate eye +9 % when CPU bound), mode 3 standing fix (lab only), eye_warp pose fields.
+  Performance evaluation in RE_NOTES "Performance evaluation".
+- For Steve: Stereo set to Alternate eye before starting, stand still 1 minute, then Native for 1 minute (game_speed.log
+  gives both rates).
+
 ## Test build 0.1.11 on RigA (2026-11-13)
 
 - Handed off 06:02 RigA time, receipt `deployed`. 0.1.10 plus: Alternate eye mode 2 takes no own-picture history where

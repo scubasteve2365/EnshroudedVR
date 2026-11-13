@@ -26,6 +26,7 @@ k32.CloseHandle.argtypes = [ctypes.c_void_p]
 THREAD_ALL = 0x0002 | 0x0008 | 0x0040   # suspend/resume, get context, query information
 PROCESS_READ = 0x0010 | 0x0400           # vm read, query information
 CONTEXT_AMD64 = 0x00100000
+SYSTEM = {"ntdll.dll", "kernelbase.dll", "kernel32.dll", "win32u.dll", "msvcp140.dll", "vcruntime140.dll", "ucrtbase.dll"}
 CONTEXT_CONTROL = CONTEXT_AMD64 | 0x1
 CONTEXT_INTEGER = CONTEXT_AMD64 | 0x2
 
@@ -97,7 +98,7 @@ def sample(pid, tid, seconds, rate=1000):
     ctx = CONTEXT.from_buffer(buf, off)
     stack = (ctypes.c_uint64 * 64)()
     got = ctypes.c_size_t()
-    leaf, caller, pair = Counter(), Counter(), Counter()
+    leaf, caller, pair, waits = Counter(), Counter(), Counter(), Counter()
     n = 0
     end = time.perf_counter() + seconds
     while time.perf_counter() < end:
@@ -121,6 +122,13 @@ def sample(pid, tid, seconds, rate=1000):
                     caller[c] += 1
                     pair["%s <- %s" % (m, c)] += 1
                     break
+            # for time in Windows itself (waits, locks): the first module on the stack that is not Windows' own
+            if m.lower() in SYSTEM:
+                for v in stack:
+                    c = which(mods, v)
+                    if c and c.lower() not in SYSTEM:
+                        waits[c] += 1
+                        break
         time.sleep(1.0 / rate)
     k32.CloseHandle(ht)
     k32.CloseHandle(hp)
@@ -130,4 +138,6 @@ def sample(pid, tid, seconds, rate=1000):
     lines += ["     %5.1f %%  %s" % (100.0 * c / n, k) for k, c in leaf.most_common(12)]
     lines.append("   leaf <- first caller in another module:")
     lines += ["     %5.1f %%  %s" % (100.0 * c / n, k) for k, c in pair.most_common(15)]
+    lines.append("   time in Windows and the C/C++ runtime, by the first other module on the stack (who waited or locked):")
+    lines += ["     %5.1f %%  %s" % (100.0 * c / n, k) for k, c in waits.most_common(8)]
     return "\n".join(lines)

@@ -51,8 +51,8 @@ def main():
     text = text.rstrip("\n") + "\n\n[Environment]\nEVR_EYE_WARP=2\n"
     summary = []
     try:
-        open(f.INI, "w", encoding="utf-8").write(text)
         for name in names:
+            open(f.INI, "w", encoding="utf-8").write(text)   # every start: the mod saves Stereo when it is switched live
             open(SETTINGS, "w", encoding="utf-8").write(apply(original, VARIANTS[name]))
             report = ["### %s %s" % (name, VARIANTS[name])]
             for attempt in range(2):
@@ -69,6 +69,8 @@ def main():
             pc.request("stereo=1")
             time.sleep(8)
             pc.measure("alternate", 20, report)
+            pc.request("stereo=0")
+            time.sleep(3)
             f.lab("stop")
             time.sleep(5)
             print("\n".join(report), flush=True)

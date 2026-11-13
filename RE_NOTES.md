@@ -858,3 +858,44 @@ Steve's OK (through the coordinator, 2026-11-12) for the 11 code items of HANDOF
   than native**. Not explained yet: on 0.1.6 (block "0.1.7") Alternate eye was 50 to 52 against native 37 at a larger eye.
   The warp's GPU time on RigB is 1.9 ms (mode 2, 0.1.11 with the 3x3 rule) against 1.7 to 1.8 before.
 - He also: ran Performance > VR performance (game settings for the next start), set Sharpness 0.05, World scale 1.0 -> 2.5.
+
+## Performance evaluation (2026-11-13 afternoon, RigB: RTX 4090, i9-13900K, SteamVR null driver; Steve: "performance has to get much much better")
+
+Tools (source/vrmod/fork): perf_cpu.py (per-thread CPU via psutil and Windows thread names, GPU busy via nvidia-smi, XR fps
+from game_speed.log; native then Alternate eye switched live in one start), thread_sampler.py (suspends a thread ~1000 times
+a second, module of RIP and callers; no admin needed), settings_perf.py (one game setting per start), gpu_split.py (nvidia-smi
+pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. Idle camera off, standing in the start vault.
+
+| Case | Eye | Native XR fps | Alternate eye XR fps | GPU busy | Limit |
+|---|---|---|---|---|---|
+| 144 Hz | 4200 x 3652 | 31.6 | 53.4 | 97 % | GPU |
+| 72 Hz (null driver set to 72 for the run) | 4200 x 3652 | 32.3 | 52.5 | 96 to 97 % | GPU |
+| RenderScale 0.5 | 2100 x 1826 (DLSS input 1400 x 1217) | 68.6 to 69.6 | 110 to 115 | 96 % | GPU |
+| RenderScale 0.3, momotori's deviceFn | 1260 x 1096 | 87.6 to 90.0 | 124 | 92 to 95 % | render thread (one game thread at 0.96 cores) |
+| RenderScale 0.3, fork function cache | 1260 x 1096 | 90.7 to 91.5 | 134.9 to 135.5 | 88 to 96 % | render thread |
+
+- Pixels count less than expected: a quarter of the pixels gave 2.1x the fps; fit t = a + b * pixels over the three sizes:
+  about 9 ms a native frame (4.5 ms a view) does not depend on resolution, plus about 11 ms per view at 4200 x 3652.
+- No game setting moves it (RenderScale 0.5, one start each; settings2): baseline 68.7 / 112.9, shadows Low 70.2 / 114.9,
+  GI Performance 69.2 / 114.5, fog Low 69.1 / 111.3, reflections Performance 69.5 / 114.5, point-light shadows Low
+  69.6 / 114.6, distance Low 69.3 / 114.6, all of them lowest 69.8 / 114.3 (native / alternate). The first sweep (settings/)
+  is not valid: the mod had saved AlternateEyes=1 after the baseline's live switch, so later starts began in alternation.
+- GPU per process (pmon, SM %): the game 93 to 95 %, SteamVR's compositor 12.5 % (14 % with no game). The GPU time is the
+  game's own work for its views, not the compositor.
+- CPU: the busy thread (unnamed, the game's render thread) native 10 to 11 ms a frame, alternate 7 to 7.7 ms: each view
+  costs about 3 ms of it. Where it is (sampled, native, after the cache): enshrouded.exe 36 %, NVIDIA's Vulkan driver 24 %,
+  ntdll 22 % (waits), momotori's layer 5.5 %, momotori's hooks 4.7 %, C/C++ runtime about 3 %: the mod is about 12 % of the
+  thread (about 1.2 ms a frame). Process total 2.5 to 3.4 cores of 32.
+- momotori's GPU timer (EVR_GPU_TIMING_EVERY) caught almost none of the game's command buffers (0.09 ms a frame): not usable
+  as is.
+- Fix 1, built and measured: fork/fork_fn_cache.hpp. deviceFn (every hooked draw, bind and barrier of the game) took the
+  layer's global lock and asked the next layer for the function by name each call; now cached without a lock. Render
+  thread -0.8 ms a frame; alternate eye +9 %, native +1 to 3 % when CPU bound (control EVR_FORK_FN_CACHE=0 in the same build).
+- Not measured: the flat game (no mod) at the same view size. Nothing counts its frames without the mod: PresentMon needs
+  the account in "Performance Log Users" (Steve's call). Alternate eye (one view a frame plus the 1 to 2 ms warp) is the
+  stand-in for one view.
+- RigA (Steve 13:19 run, fpsVR History_1794575966): native 52 to 55 XR fps at 3756 x 3264, DLSS Performance; fpsVR CPU
+  18.6 ms, GPU 12.6 ms a frame. RigB's render thread ceiling is about 90 fps on a similar CPU, so RigA is most likely GPU
+  bound by the same per-view cost (fpsVR's CPU figure includes waiting). Alternate eye was on for 20 s only (45 fps); on RigB
+  it is 1.6x native in every case, including at 72 Hz. Needs a controlled RigA run.
+- Steve: world scale changes the alternate eye ghosting strongly (noted, not looked at yet).
