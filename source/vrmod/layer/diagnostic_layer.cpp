@@ -137,17 +137,32 @@ bool preflightCandidate(const VkInstanceCreateInfo &info, bool &fixture)
     return std::find(names.begin(), names.end(), "VK_KHR_win32_surface") != names.end() &&
            std::find(names.begin(), names.end(), "VK_KHR_surface") != names.end();
 }
+// fork (scubasteve2365), RigA hang 2026-11-12 (FORK_NOTES.md): the next layer's GetProcAddr is called after the lock is let go.
+// Called under it, a game shader thread held this lock while it waited for the Vulkan loader's lock, and SteamVR (asking
+// for the GPU on the render thread) held the loader's lock while it waited for this one: both stood still for good.
 template <class F, class H> F deviceFn(H h, const char *name)
 {
-    std::lock_guard<std::mutex> l(mutex);
-    auto it = devices.find(key(h));
-    return it == devices.end() ? nullptr : reinterpret_cast<F>(it->second.gdpa(it->second.device, name));
+    VkDevice device{};
+    PFN_vkGetDeviceProcAddr gdpa = nullptr;
+    {
+        std::lock_guard<std::mutex> l(mutex);
+        auto it = devices.find(key(h));
+        if (it == devices.end()) return nullptr;
+        device = it->second.device;
+        gdpa = it->second.gdpa;
+    }
+    return reinterpret_cast<F>(gdpa(device, name));
 }
 template <class F> F instanceFn(VkInstance h, const char *name)
 {
-    std::lock_guard<std::mutex> l(mutex);
-    auto it = instances.find(key(h));
-    return it == instances.end() ? nullptr : reinterpret_cast<F>(it->second.gipa(h, name));
+    PFN_vkGetInstanceProcAddr gipa = nullptr;
+    {
+        std::lock_guard<std::mutex> l(mutex);
+        auto it = instances.find(key(h));
+        if (it == instances.end()) return nullptr;
+        gipa = it->second.gipa;
+    }
+    return reinterpret_cast<F>(gipa(h, name));
 }
 std::string stack()
 {

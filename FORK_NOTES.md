@@ -101,6 +101,7 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 | `source/vrmod/layer/xr_preflight.hpp` | include; one line after `xrGetInstanceProperties` | `xrstart::logInfo`: instance extensions, blend modes, Windows HDR in startup.log | 0.1.4 | RigB 2026-11-12 |
 | `source/vrmod/layer/screen_xr.hpp` | `screen_xr_failed` (session) and the present catch | VR DID NOT START when the headset session cannot be made | 0.1.4 | Static (not provoked on RigB) |
 | `source/vrmod/loader/loader.cpp` | include `fork_vr_failed.hpp`; the `VR is not started` line; the fork line before `g.session=` | VR DID NOT START on the monitor; launch history (`vrlab_logs`), runtime and add-on details | 0.1.4 | RigB 2026-11-12 |
+| `source/vrmod/layer/diagnostic_layer.cpp` | `deviceFn`, `instanceFn` (near line 140) | GetProcAddr of the next layer called after the layer lock is released (was called under it) | Fix for the RigA black screen: lock-order deadlock with the Vulkan loader's lock (RE_NOTES "RigA black screen: CAUSE FOUND"). Upstream candidate for momotori | RigB 2026-11-12; RigA pending |
 | `source/vrmod/fork/fork_auto_recenter.hpp` (fork file) | | `autoRecenterAllowed` and `worldScale` atomics | Set through the exports above | Built |
 
 ## Planned touch points: offline and update check (made 2026-11-07, see the table above)
