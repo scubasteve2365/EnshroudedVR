@@ -301,6 +301,12 @@ the game's own default is `true`).
    line 631, same pattern). Build it together with the per-element HUD panels, not before. Virtual Desktop runtime name:
    not logged in this project yet; log it from the first Quest 3 run (the mod already logs `runtime` name at start).
 
+## Test build 0.1.14 on RigA (2026-11-13)
+
+- 0.1.12 and 0.1.13 found no world on RigA (four starts); not reproduced on RigB with his ini and game settings. 0.1.14
+  logs what the game's render call hands the world detection (EnshroudedVR\logswait_world.log, fetched by riga_logs).
+- For Steve: start, load a world, wait a minute in it even if VR does not take over, then quit; tell me.
+
 ## Test build 0.1.13 on RigA (2026-11-13)
 
 - Handed off after Steve's 0.1.12 start did not start VR (no world found; RE_NOTES "RigA 0.1.12: VR did not start").

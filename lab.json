@@ -689,6 +689,10 @@
       {
         "root": "game",
         "path": "EnshroudedVR\\logs\\status.log"
+      },
+      {
+        "root": "game",
+        "path": "EnshroudedVR\\logs\\await_world.log"
       }
     ],
     "snaps": "EnshroudedVR\\snaps"

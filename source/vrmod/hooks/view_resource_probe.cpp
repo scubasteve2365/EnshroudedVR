@@ -4969,12 +4969,17 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_OnlineFlat(void* directory){
 // drawn without a gap for the asked seconds and the camera observer finds the local player's camera (it is taken off
 // again at once). Then the hook is taken off and the Scene and View are written to world-found.txt.
 // await-world.txt: EVR_AWAIT_WORLD_1 <steady seconds 1..120>; <directory>/stop.request ends the wait (result 6).
+#include "../fork/fork_await_diag.hpp"   // fork (scubasteve2365): what the render call is handed while waiting, FORK_NOTES.md
 namespace awaitWorld {
 Render nativeRender=nullptr;std::atomic<uintptr_t> view{0},scene{0};std::atomic<uint64_t> since{0},seen{0};std::atomic<int> inFlight{0};
 void* __fastcall render(void* out,void* context,void* v,void* parameters,void* target){
     struct Flight{Flight(){inFlight.fetch_add(1);}~Flight(){inFlight.fetch_sub(1);}} flight;
     const auto candidate=reinterpret_cast<uintptr_t>(v);
-    if(onlineFlat::worldLike(candidate)){
+    {bool ok=false;uint32_t f=0,wf=0;int links=-1;   // fork: await diagnostics (reads only)
+     try{const auto w=read<uintptr_t>(candidate),s=read<uintptr_t>(candidate+8);f=read<uint32_t>(candidate+0x10);wf=w?read<uint32_t>(w+0x10):0u;
+         links=s?int(read<uintptr_t>(s+layout::sceneView)==candidate):-1;ok=true;}catch(...){}
+     ::evr::fork::awaitdiag::seen(candidate,ok,f,f&~worldKnownFeatures,wf,links);}
+    if(onlineFlat::worldLike(candidate)){::evr::fork::awaitdiag::accepted();
         const auto now=GetTickCount64();
         if(view.load()!=candidate||now-seen.load()>1000){uintptr_t s=0;try{s=read<uintptr_t>(candidate+8);}catch(...){}
             scene=s;view=candidate;since=now;}
@@ -5005,11 +5010,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_AwaitWorld(void* directory){
         require(MH_CreateHook(target,reinterpret_cast<void*>(&awaitWorld::render),reinterpret_cast<void**>(&awaitWorld::nativeRender)),"await world render hook");
         require(MH_EnableHook(target),"await world render hook enable");hooked=true;
         logFile->event("await_world_enabled","\"steady_seconds\":"+std::to_string(steady)+",\"creates_or_changes_anything\":false");
+        try{::evr::fork::awaitdiag::begin(path);}catch(...){}   // fork: await_world.log
+        uint64_t forkReportAt=GetTickCount64()+5000;
         std::error_code ec;uint64_t cameraTried=0;unsigned attempts=0;DWORD result=6;uintptr_t foundView=0,foundScene=0;const auto begun=GetTickCount64();
         rootCamera::mode=1;onlineFlat::LazyCamera lazyCamera;uint64_t cameraSince=0;
         while(!std::filesystem::exists(path/"stop.request",ec)){
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
             const auto now=GetTickCount64();const auto v=awaitWorld::view.load();
+            if(now>=forkReportAt){forkReportAt=now+5000;try{::evr::fork::awaitdiag::report();}catch(...){}}   // fork
             if(!v||now-awaitWorld::seen.load()>500||now-awaitWorld::since.load()<uint64_t(steady)*1000){cameraSince=0;continue;}
             if(now-cameraTried<500)continue;
             cameraTried=now;++attempts;
@@ -5026,6 +5034,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_AwaitWorld(void* directory){
         for(unsigned n=0;n<200&&awaitWorld::inFlight.load();n++)std::this_thread::sleep_for(std::chrono::milliseconds(5));
         if(status!=MH_OK||awaitWorld::inFlight.load())result=1;
         if(result==0){std::ofstream found(path/"world-found.txt",std::ios::binary);found<<"EVR_WORLD_FOUND_1 0x"<<std::hex<<foundScene<<" 0x"<<foundView<<'\n';found.flush();if(!found)result=1;}
+        try{::evr::fork::awaitdiag::report();::evr::fork::awaitdiag::line("wait ended, result "+std::to_string(result));}catch(...){}   // fork
         logFile->event("await_world_complete","\"result\":"+std::to_string(result)+",\"scene\":"+hex(foundScene)+",\"view\":"+hex(foundView)+",\"waited_ms\":"+std::to_string(GetTickCount64()-begun)+
             ",\"camera_attempts\":"+std::to_string(attempts)+",\"render_hook_removed\":"+(status==MH_OK?"true":"false"));
         return result;

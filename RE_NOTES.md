@@ -961,3 +961,19 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
   the watcher does not send) comes along in previous_start.log at his next start.
 - 0.1.13: the function cache off by default (EVR_FORK_FN_CACHE=1 to test it); RigB with his ini: VR running, Alternate
   eye 47 to 51 XR fps, Native 31.4 to 31.7 (full eye, 144 Hz null driver). Handed off 17:13 RigB time, receipt deployed.
+- 0.1.13 on RigA (19:07, 19:09, 19:10 RigA time, Alternate eye at start, DLSS Ultra Performance): the same, no world found
+  in any start. The 19:07 start's await log (vrlab_logs\20261113-190717_previous_start.log, fetched with riga_files; lab.py
+  riga_history looks in the game root, the index is in EnshroudedVR\vrlab_logs) holds only await_world_enabled: in 2.5
+  minutes not one View passed worldLike for 2 s, so not even the first camera attempt was made.
+- Not the code: between 0.1.11 (6a4a96d) and 0.1.13 nothing in hooks/ or loader/ changed (the layer, shaders and fork
+  files only); EVR_AwaitWorld and its timing are momotori's, untouched. Not the start delay: the wait never saw a world
+  View at all, so nothing started early or late.
+- Not his settings: RigB with his ini (Alternate eye at start, world scale 2.5, Tilt 1) and his game settings (the
+  "Load best VR performance" values plus DLSS Ultra Performance, settings_perf.py steve_preset): world found, VR runs
+  (native 30.5, alternate 48.0 XR fps). Not his PC's add-ons: the Vulkan layers, OpenXR add-ons and overlays switched off
+  are the same at the working 13:19 start and at 16:26 and 19:10.
+- 0.1.14: fork/fork_await_diag.hpp, called from momotori's await render hook (reads only): EnshroudedVR\logs\await_world.log
+  (sent by the watcher, lab.json) every 5 s: render calls, how many with the world bit, how many world-like, and for the
+  last View its wrapper flags, features, unknown features and whether the scene links back. RigB: title 0x202206 features
+  (unknown 0x200000, no world bit); world 0x1cf27ff, wrapper 0xee727ff, unknown 0, found 1 m 18 s after the start; VR
+  runs, Alternate eye 47 XR fps. Handed off 19:21 RigB time, receipt deployed.

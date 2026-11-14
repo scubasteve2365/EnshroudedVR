@@ -29,6 +29,11 @@ VARIANTS = {
     "distance_low": {"distantObjects": "Low", "decoObjects": "Low", "detailScattering": "Low"},
     "all_low": LOW,
     "window_small": "small_window",
+    # Steve's RigA settings after "Load best VR performance" (13:20) and DLSS Ultra Performance (include/evr/recommended_graphics.hpp)
+    "steve_preset": {"preset": "Custom", "shadows": "Low", "contactShadows": "Disabled", "reflections": "Balance", "water": "Balance",
+                     "fog": "Medium", "ssao": "Disabled", "distantObjects": "Medium", "decoObjects": "Medium", "detailScattering": "Medium",
+                     "voxelMeshQuality": "Low", "tessellation": "Medium", "pointLightShadows": "Low", "textureAnisotropy": "High",
+                     "models": "Balance", "dynamicGi": "High", "dlss": "UltraPerformance"},
 }
 
 
