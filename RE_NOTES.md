@@ -1117,3 +1117,5 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
 (submitCommands wait) and CPU and GPU no longer overlap. Every RigB start: async true.
 - 0.1.21 (built, not yet proven on RigB, RigB busy): gpu_timing.log writes the completion policy once (async, the game's
   queue count, the mod's own queue, binding family) and the rebuild's CPU waits (last, longest, waits over 0.5 ms).
+- 0.1.21 on RigB: "completion: async yes (requested yes), the game's queues in family 0: 1, the mod's own queue no,
+  binding family 0"; rebuild CPU waits: longest 0.04 ms, none over 0.5 ms. Handed off 14:08 RigB time, deployed.
