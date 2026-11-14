@@ -1090,3 +1090,6 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
 - 0.1.20: in Alternate eye the rebuild runs 20 s on and 20 s off (the eye left out then shows its last picture at its own
   pose, momotori's plain alternate eye), each phase's XR fps in gpu_timing.log (EVR_FORK_REBUILD_OFFON=0: off); the shader
   A/B cycling is off by default now (EVR_FORK_REBUILD_AB=1). Waiting for RigB to prove it before the hand-off.
+- Steve (2026-11-14): nothing changed in Pimax Play. The eye geometry difference between his 0.1.18 start (0.00 deg,
+  fov 48.2/42.2) and 0.1.19 start (4.00 deg, fov 45/42) is taken as a reporting difference of the runtime's views
+  (one start each, the line is written from the first two rebuilt frames) unless later starts show otherwise.
