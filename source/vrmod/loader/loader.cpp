@@ -128,6 +128,7 @@ void applyRenderSettings(){
     {std::string note;if(evr::fork::seedGameSettingsIfMissing(note))say(note);}   // fork (scubasteve2365): R4, FORK_NOTES.md
     std::string text,recordBytes,out,reason;start::RenderRecord earlier,record;
     if(!readFile(settingsPath(),text)){say("render settings: the game's settings file is not there yet (first start of the game?); HDR is not turned off for this start");return;}
+    writeFile(g.logs+L"\\game_settings.log",text);   // fork (scubasteve2365) 2026-11-14: the game's settings as this start found them, for riga_logs (.json is not sent)
     const bool hadRecord=readFile(recordPath(),recordBytes)&&start::parseRecord(recordBytes,earlier);
     // HDR off and the upscaler DLSS (2026-10-25, user: "the recommended button writes every item; HDR at each start" and
     // "nothing better than FSR 3 and DLSS? then set that by itself - Quality, Performance and so on stay free"): the DLSS /

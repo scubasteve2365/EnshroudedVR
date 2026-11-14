@@ -977,3 +977,12 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
   last View its wrapper flags, features, unknown features and whether the scene links back. RigB: title 0x202206 features
   (unknown 0x200000, no world bit); world 0x1cf27ff, wrapper 0xee727ff, unknown 0, found 1 m 18 s after the start; VR
   runs, Alternate eye 47 XR fps. Handed off 19:21 RigB time, receipt deployed.
+- **0.1.14 on RigA (2026-11-14 07:53 RigA time), await_world.log**: the title View first (wrapper 0x102206, features
+  0x202206), then from 07:53:47 his world's View on every frame (about 70 a second): wrapper flags **0xea705bf, without the
+  world bit 0x40** (momotori's "world detail owner", hooks/view_resource_probe.cpp worldLike and the native diagnostic's
+  checks), features 0x14f05ff, unknown features 0, scene links back. RigB's world: wrapper 0xee727ff, features 0x1cf27ff.
+  Missing on RigA: wrapper bits 0x400000, 0x2000, 0x200, 0x40; feature bits 0x800000, 0x2000, 0x200. So Steve did reach
+  his world; it has no detail owner, worldLike refuses it, VR never starts. On 0.1.11 (13:19) it had one. Suspect: a game
+  setting changed after 13:20 ("Load best VR performance" alone, with DLSS Ultra Performance, keeps the bit on RigB).
+- 0.1.15 work: the loader copies the game's settings file to EnshroudedVR\logs\game_settings.log at each start (lab.json
+  riga logs), fork/await_settings.py tests settings for the world bit.
