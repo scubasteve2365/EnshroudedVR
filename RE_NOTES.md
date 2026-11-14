@@ -1119,3 +1119,18 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   queue count, the mod's own queue, binding family) and the rebuild's CPU waits (last, longest, waits over 0.5 ms).
 - 0.1.21 on RigB: "completion: async yes (requested yes), the game's queues in family 0: 1, the mod's own queue no,
   binding family 0"; rebuild CPU waits: longest 0.04 ms, none over 0.5 ms. Handed off 14:08 RigB time, deployed.
+
+### Steve's 0.1.21 run (2026-11-14 14:21 RigA time): the cause, the CPU wait for the last rebuild
+
+| | his PC (0.1.21) | RigB |
+|---|---|---|
+| completion policy | async yes, the game's queues 1, own queue no | the same |
+| rebuild CPU wait (waitDraw) | about 14 ms each, longest 17.2 ms, 1197 of 1200 over 0.5 ms | longest 0.04 ms, none over 0.5 ms |
+| Alternate eye XR fps, rebuild ON / OFF | 36.7 to 37.0 / 72.0 | 53.6 / 59.7 |
+
+- EyeWarp::draw (momotori) and drawMode3 (fork) always used command slot 0, so each rebuild waited for the last frame's;
+  on his PC that one still sat behind the game's next frame on the GPU, and the wait held the frame's thread. momotori had
+  already made the refresh pairs (drawPair) take a ring of slots 1..3 for this reason ("held the refresh thread, and with
+  it the game's thread, for up to 11 ms").
+- 0.1.22 (built, waiting for RigB): draw and drawMode3 take the ring too (forkUseSlot; a capture keeps slot 0;
+  EVR_FORK_REBUILD_RING=0: slot 0 as before).

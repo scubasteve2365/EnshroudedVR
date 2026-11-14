@@ -53,6 +53,13 @@ class EyeWarp {
         cmd=slotStore[slot].cmd;fence=slotStore[slot].fence;pending=slotStore[slot].pending;timed=slotStore[slot].timed;
     }
     // every slot's draw done (before a descriptor set or a kept image is changed, the self-check, the shots' read back)
+    // fork (scubasteve2365) 2026-11-14: the eye left out each frame took slot 0 and so waited for the last frame's rebuild; on
+    // Steve's RTX 5090 that one still sat behind the game's next frame: about 14 ms of CPU wait each frame (0.1.21, 1197 of 1200
+    // rebuilds), Alternate eye 37 against 72 XR fps without the rebuild. As drawPair already does: the ring of slots 1..3, so a
+    // rebuild waits only for the one three frames before. A capture keeps slot 0 (its read back). EVR_FORK_REBUILD_RING=0: slot 0.
+    void forkUseSlot(bool capture){static const bool ring=[]{char v[4]{};return !(GetEnvironmentVariableA("EVR_FORK_REBUILD_RING",v,sizeof v)==1&&v[0]=='0');}();
+        if(capture||!ring){use(0);waitDraw();return;}
+        use(1+ringNext);ringNext=(ringNext+1)%(slotCount-1);waitDraw();}
     void waitAll(){const auto was=current;for(size_t i=0;i<slotCount;++i){use(i);waitDraw();}use(was);}
     // The GPU time of each warp (2026-10-23: the speed of the colour read): two timestamps around the submission, read when
     // the next draw waits for it. gpuMs: the last; gpuSum / gpuCount the mean since the start; gpuMax the longest.
@@ -439,7 +446,7 @@ class EyeWarp {
     // walking the holes showed the world one frame of the walk away.
     std::vector<uint8_t> draw(uint32_t eye,const TransferImage& runtime,const XrView& now,uint64_t frame,bool fromOther,bool capture=false,bool wait=false,const XrPosef* keptAt=nullptr){
         if(!canWarp(eye,fromOther))throw std::logic_error("eye warp without a kept picture");
-        use(0);waitDraw();(void)frame;
+        forkUseSlot(capture);(void)frame;
         if(capture)ensureReadback();
         beginCommands();
         recordEye(cmd,eye,runtime,now,fromOther,fromOther,keptAt,nullptr,0,0,capture);

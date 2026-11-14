@@ -58,7 +58,7 @@
     std::vector<uint8_t> drawMode3(uint32_t eye, const TransferImage& runtime, const XrView& now, bool capture, bool wait,
                                    const XrPosef* keptAt, float motion) {
         if (!canWarp(eye, false)) throw std::logic_error("eye warp mode 3 without the eye's own kept picture");
-        use(0); waitDraw();
+        forkUseSlot(capture);
         if (capture) ensureReadback();
         beginCommands();
         recordEye(cmd, eye, runtime, now, false, kept[1 - eye].valid, keptAt, nullptr, motion, 0, capture);
