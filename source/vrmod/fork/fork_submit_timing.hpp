@@ -8,12 +8,26 @@
 // start (ms since the window's first GPU start), GPU duration, the number of the game's command buffers and the first one.
 // Included at the end of layer/queue_trace.hpp's helpers (FORK_NOTES.md). Off unless EVR_FORK_SUBMIT_TIMING is set.
 #include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <algorithm>
 #include <memory>
 #include <unordered_map>
 #include <vector>
 
 namespace forkSubmitTiming {
-inline unsigned everySeconds() { static const unsigned n = [] { const char* e = std::getenv("EVR_FORK_SUBMIT_TIMING"); return e ? unsigned(std::strtoul(e, nullptr, 10)) : 0u; }(); return n; }
+// 0.1.16: on by default every 10 s (a plain line in logs\gpu_timing.log for the RigA watcher); EVR_FORK_SUBMIT_TIMING=0 off
+inline unsigned everySeconds() { static const unsigned n = [] { const char* e = std::getenv("EVR_FORK_SUBMIT_TIMING"); return e ? unsigned(std::strtoul(e, nullptr, 10)) : 10u; }(); return n; }
+// <start folder>\..\gpu_timing.log (EVR_LAYER_OUTPUT is the start folder)
+inline void line(const std::string& text) {
+    static const std::string path = [] { const char* o = std::getenv("EVR_LAYER_OUTPUT"); if (!o || !*o) return std::string();
+        return (std::filesystem::path(o).parent_path() / "gpu_timing.log").string(); }();
+    if (path.empty()) return;
+    static std::mutex lm; std::lock_guard<std::mutex> l(lm);
+    std::ofstream f(path, std::ios::app); SYSTEMTIME t{}; GetLocalTime(&t);
+    char stamp[16]; std::snprintf(stamp, sizeof stamp, "%02u:%02u:%02u  ", t.wHour, t.wMinute, t.wSecond);
+    f << stamp << text << std::endl;
+}
 constexpr uint32_t kQueries = 8192, kCmds = 4096;
 struct Family { VkCommandPool pool{}; std::vector<VkCommandBuffer> cmds; uint32_t next = 0; };
 struct Batch { uint32_t family = 0; double cpuMs = 0; uint32_t query = 0; uint32_t commands = 0; uint64_t first = 0; };
@@ -93,6 +107,17 @@ inline void harvest() {
     }
     o << ']';
     note("fork_submit_timing", o.str());
+    {   // the plain summary: the union of the batches' GPU time over the window, and its share of the window
+        std::vector<std::pair<double, double>> iv; double lo = 1e18, hi = 0, sum = 0, biggest = 0;
+        for (const auto& b : s.pending) { const size_t a = size_t(b.query) * 2, e = size_t(b.query + 1) * 2;
+            if (!data[a + 1] || !data[e + 1]) continue; const double st = double(data[a] - base) * s.period / 1e6, ms = double(data[e] - data[a]) * s.period / 1e6;
+            iv.push_back({st, st + ms}); lo = std::min(lo, st); hi = std::max(hi, st + ms); sum += ms; biggest = std::max(biggest, ms); }
+        std::sort(iv.begin(), iv.end()); double busy = 0, end = -1e18;
+        for (const auto& [a, z] : iv) { if (z <= end) continue; busy += z - std::max(a, end); end = z; }
+        char text[200]; std::snprintf(text, sizeof text, "game GPU: %zu batches over %.0f ms, busy %.1f ms (%.0f %%), largest batch %.2f ms",
+            iv.size(), hi > lo ? hi - lo : 0.0, busy, hi > lo ? 100.0 * busy / (hi - lo) : 0.0, biggest);
+        line(text);
+    }
     s.pending.clear();
 }
 

@@ -998,3 +998,25 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
   EVR_FORK_WORLD_WITHOUT_DETAIL=0 found no world (as RigA: world-like 0, VR never started); 0.1.15's rule found it
   (world-like 623, world bit 0), VR ran native 31.8, Alternate eye 53.6, native 31.9 XR fps, no crash (`2026-11-14\nodetail`).
   Not tested on RigB: a world that really has no owner (the eye setup without it). Handed off 08:37 RigB time, deployed.
+
+## Steve's 0.1.15 run on RigA (2026-11-14 08:40): VR starts; the setting found; Alternate eye slower there
+
+- VR started (await_world.log: world-like 227, world bit 0, wrapper 0xea705bf). His game settings (game_settings.log,
+  `2026-11-14\riga_20261114_084714_*`): useDefaultRenderSettings false, preset Custom, DLSS Ultra Performance, shadows Low,
+  contact shadows Disabled, GI Performance, reflections Performance, water Performance, fog Low, SSAO Disabled, distant
+  objects Disabled, deco objects Disabled, **detail scattering Disabled**, voxel mesh Low, tessellation Disabled, point-light
+  shadows Lowest, texture filtering Off, models Performance; windowed 1920 x 1080.
+- RigB with all of them: the world View exactly as RigA's (wrapper 0xea705bf, features 0x14f05ff), 0.1.15 starts VR.
+  One at a time (useDefaultRenderSettings false and **preset Custom**: with the preset High the game ignores the single
+  values; that is why every earlier RigB settings test changed nothing): **detail scattering Disabled removes the detail
+  owner** (wrapper 0xee727bf); deco objects Disabled, distant objects Disabled, tessellation Disabled do not; the
+  DLSS/shadows/GI/reflections/water half removes wrapper and feature bit 0x2000, the fog/SSAO/voxel/point-light/texture/
+  models half bit 0x200.
+- His frame rates (game_speed.log, fpsVR History_1794645634, Pimax 72 Hz): Alternate eye 08:41 to 08:43 38.4 to 39.0 XR fps,
+  fpsVR GPU about 25 ms, GPU 97 %; Native from 08:43:24 65.5 to 66.9, GPU about 14 ms, 94 %. RigB with his settings: native
+  66.2 to 68.4, Alternate eye 96.4 to 98.9 (also with the null driver at 72 Hz): not reproduced. His 0.1.6 run (Alternate
+  eye faster, 50 to 52 against 37) also had AfwPacing 0, so the parked pacing is not the difference.
+- 0.1.16: fork_submit_timing on by default every 10 s (EVR_FORK_SUBMIT_TIMING=0 off) writing logs\gpu_timing.log (game GPU
+  busy per 1 s window, largest batch) and the eye rebuild's GPU time every 600 rebuilt frames. RigB with his settings:
+  native largest batch about 16 ms, 95 % busy; Alternate eye about 10 ms, rebuild 1.87 ms; native 66.8, Alternate eye 97.3.
+  Handed off 09:18 RigB time, deployed.

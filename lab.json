@@ -697,6 +697,10 @@
       {
         "root": "game",
         "path": "EnshroudedVR\\logs\\game_settings.log"
+      },
+      {
+        "root": "game",
+        "path": "EnshroudedVR\\logs\\gpu_timing.log"
       }
     ],
     "snaps": "EnshroudedVR\\snaps"
