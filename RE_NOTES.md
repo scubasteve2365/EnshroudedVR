@@ -1062,3 +1062,19 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
   12 history off plus bilinear reads, 60 all. RigB 250 %: 2.17, 1.90, 2.15, 1.88, 1.26, 0.74 ms. gpu_timing.log also
   writes the eye geometry once (image size, fov per eye, angle and distance between the eyes, world scale). Handed off
   10:31 RigB time, deployed.
+
+### Steve's 0.1.18 run (2026-11-14 11:09 RigA time): the rebuild loops are not the cost; 0.1.19
+
+- Alternate eye 11:09:35 to 11:10:57 (world scale 100 %, then 250 % from 11:10:38), Native after: XR fps 34.9 to 37.4
+  against 68.6 to 69.1. Rebuild GPU per variant: 0 20.18, 16 (ray walk capped at 12) 19.85, 32 (hole walk off) 19.74,
+  48 both 19.82, 12 (history off, bilinear) 18.51, 60 all 18.41 ms. RigB the same variants: 2.17 to 0.74 ms. Steve: the
+  ghosting above 100 % now looks like 100 % (the 0.1.18 fix works); 100 % still not good enough.
+- Eye geometry (gpu_timing.log): image 3756 x 3264, each eye -48.2 48.2 -42.2 42.2 deg (symmetric), eyes turned 0.00 deg
+  apart, 64.0 mm apart. Nothing unusual: not the geometry.
+- Reading: on his PC the rebuild's GPU span stays about 18 ms whatever its shader does, so the span is not its own work but
+  time it shares with other work on the GPU. With his settings the game's largest batch in Alternate eye is 17.2 to 17.9 ms
+  on RigA (as native, 16.8 to 18.4) against about 10 ms on RigB (native 16): on his PC the game may still draw both eyes
+  in Alternate eye.
+- 0.1.19: gpu_timing.log counts frames by the eyes the game drew (stereo_frame eyeMask) every 10 s
+  (fork/fork_eye_counts.hpp). RigB: native both eyes 272 to 318 per 10 s; Alternate eye left 268, right 269, both 0.
+  Handed off 11:18 RigB time, deployed.

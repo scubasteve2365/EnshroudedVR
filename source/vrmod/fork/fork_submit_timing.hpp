@@ -8,6 +8,7 @@
 // start (ms since the window's first GPU start), GPU duration, the number of the game's command buffers and the first one.
 // Included at the end of layer/queue_trace.hpp's helpers (FORK_NOTES.md). Off unless EVR_FORK_SUBMIT_TIMING is set.
 #include <chrono>
+#include "fork_eye_counts.hpp"
 #include <filesystem>
 #include <fstream>
 #include <algorithm>
@@ -117,6 +118,10 @@ inline void harvest() {
         char text[200]; std::snprintf(text, sizeof text, "game GPU: %zu batches over %.0f ms, busy %.1f ms (%.0f %%), largest batch %.2f ms",
             iv.size(), hi > lo ? hi - lo : 0.0, busy, hi > lo ? 100.0 * busy / (hi - lo) : 0.0, biggest);
         line(text);
+        static uint64_t last[4]{};uint64_t now[4];for(int i=0;i<4;++i)now[i]=::evr::fork::eyecount::frames[i].load();
+        char eyes[160];std::snprintf(eyes,sizeof eyes,"frames since the last line: left eye only %llu, right eye only %llu, both eyes %llu",
+            (unsigned long long)(now[1]-last[1]),(unsigned long long)(now[2]-last[2]),(unsigned long long)(now[3]-last[3]));
+        for(int i=0;i<4;++i)last[i]=now[i];line(eyes);
     }
     s.pending.clear();
 }

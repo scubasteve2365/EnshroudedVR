@@ -1,4 +1,5 @@
 #pragma once
+#include "../../fork/fork_eye_counts.hpp"   // fork (scubasteve2365)
 #include <iomanip>
 #include <atomic>
 #include <chrono>
@@ -1701,14 +1702,14 @@ class OpenXrClient : private OpenXrDispatch
                 ",\"position\":["+std::to_string(quad.pose.position.x)+","+std::to_string(quad.pose.position.y)+","+std::to_string(quad.pose.position.z)+"]");
             if(snapshot.screenOnly)log.event("screen_frame","\"frame\":"+std::to_string(snapshot.frame)+
                 ",\"predicted_time\":"+std::to_string(snapshot.predictedDisplayTime)+",\"layers\":1,\"world_eyes_rendered\":0");
-            else
+            else{::evr::fork::eyecount::note(snapshot.eyeMask);   // fork (scubasteve2365): fork/fork_eye_counts.hpp
             log.event("stereo_frame",
                       "\"frame\":" + std::to_string(frames) +
                           ",\"predicted_time\":" + std::to_string(snapshot.predictedDisplayTime) +
                           ",\"left_draws\":" + std::to_string(draws[0]) +
                           ",\"right_draws\":" + std::to_string(draws[1]) +
                           ",\"eyes\":" + std::to_string(snapshot.eyeMask),
-                      true);
+                      true);}
             pending = {};
         }
         catch (...)
