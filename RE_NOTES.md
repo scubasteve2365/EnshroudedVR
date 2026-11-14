@@ -1093,3 +1093,8 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
 - Steve (2026-11-14): nothing changed in Pimax Play. The eye geometry difference between his 0.1.18 start (0.00 deg,
   fov 48.2/42.2) and 0.1.19 start (4.00 deg, fov 45/42) is taken as a reporting difference of the runtime's views
   (one start each, the line is written from the first two rebuilt frames) unless later starts show otherwise.
+- Steve lowered SteamVR's per-game resolution for Enshrouded on 2026-11-13. Every RigA start since the 2026-11-13 13:19
+  one (0.1.11) has the same eye size, 3756 x 3264 (startup.log "eye size", also in both "eyes:" lines; 0.1.6 at 20:44 on
+  2026-11-12 had 4116 x 3580). So the resolution change came before all the Alternate eye comparisons of 0.1.11 to
+  0.1.19, does not differ between them, and cannot explain the 0 / 4 deg and 48.2 / 45 deg fov readings (same size, other
+  fov).
