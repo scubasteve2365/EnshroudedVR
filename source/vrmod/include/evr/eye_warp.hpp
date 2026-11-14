@@ -390,7 +390,7 @@ class EyeWarp {
     // fork (scubasteve2365) 2026-11-14: the rebuild's A/B inside one start (shaders/eye_warp.frag forkMask): every 12 s the next of
     // none, 1 no flat-ray fix, 2 no moving rule, 4 no own history, 8 bilinear colour reads, 15 all of them; the GPU time per
     // variant (forkSummary) goes to logs\gpu_timing.log. EVR_FORK_REBUILD_AB=0: always none.
-    static float forkMaskNow(){static const bool ab=[]{char c[4]{};return !(GetEnvironmentVariableA("EVR_FORK_REBUILD_AB",c,sizeof c)==1&&c[0]=='0');}();
+    static float forkMaskNow(){static const bool ab=[]{char c[4]{};return GetEnvironmentVariableA("EVR_FORK_REBUILD_AB",c,sizeof c)==1&&c[0]=='1';}();   /* 0.1.20: off by default */
         if(!ab)return 0.f;static const int masks[6]{0,16,32,48,12,60};return float(masks[(GetTickCount64()/12000)%6]);}
     int forkPendingMask=-1,forkSubmittedMask=-1;double forkSum[64]{};uint64_t forkCnt[64]{};
     public:std::string forkSummary()const{std::string s;char t[64];for(int m:{0,16,32,48,12,60})if(forkCnt[m]){std::snprintf(t,sizeof t,"%s%d: %.2f ms (%llu)",s.empty()?"":", ",m,forkSum[m]/double(forkCnt[m]),(unsigned long long)forkCnt[m]);s+=t;}return s;}

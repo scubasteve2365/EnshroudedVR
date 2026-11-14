@@ -1078,3 +1078,15 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
 - 0.1.19: gpu_timing.log counts frames by the eyes the game drew (stereo_frame eyeMask) every 10 s
   (fork/fork_eye_counts.hpp). RigB: native both eyes 272 to 318 per 10 s; Alternate eye left 268, right 269, both 0.
   Handed off 11:18 RigB time, deployed.
+
+### Steve's 0.1.19 run (2026-11-14 13:15 RigA time): one eye per frame confirmed; 0.1.20 built
+
+- gpu_timing.log (`2026-11-14\riga_20261114_131755_*`): Native 13:15:37, frames per 10 s: both eyes 714 to 718, XR 71.5 to
+  71.8 fps, game's largest batch 15.7 to 16.0 ms, busy 89 to 94 %. Alternate eye from 13:16:39: left only 187 to 189 and
+  right only 187 to 189 per 10 s, both 0, XR 37.3 to 37.8 fps, largest batch 19.9 to 20.8 ms, busy 96 %, rebuild span
+  18.7 ms. **Ruled out: the game drawing both eyes.** A one-eye frame (with the rebuild beside it) costs his GPU more than a
+  native two-eye frame. Eye geometry this start: fov -45 45 -42 42 deg, eyes turned 4.00 deg apart (earlier 0.00, 48.2):
+  a Pimax setting may have changed.
+- 0.1.20: in Alternate eye the rebuild runs 20 s on and 20 s off (the eye left out then shows its last picture at its own
+  pose, momotori's plain alternate eye), each phase's XR fps in gpu_timing.log (EVR_FORK_REBUILD_OFFON=0: off); the shader
+  A/B cycling is off by default now (EVR_FORK_REBUILD_AB=1). Waiting for RigB to prove it before the hand-off.
