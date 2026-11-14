@@ -1098,3 +1098,5 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
   2026-11-12 had 4116 x 3580). So the resolution change came before all the Alternate eye comparisons of 0.1.11 to
   0.1.19, does not differ between them, and cannot explain the 0 / 4 deg and 48.2 / 45 deg fov readings (same size, other
   fov).
+- 0.1.20 on RigB (lab ini, full eye, High settings): Alternate eye phases, rebuild ON 53.5 / 53.7 XR fps, OFF 59.0 to 59.8:
+  the rebuild costs about 10 % there. Handed off 13:33 RigB time, deployed.
