@@ -1,3 +1,4 @@
+#include "../fork/fork_await_diag.hpp"   // fork (scubasteve2365): what the render call is handed while waiting, FORK_NOTES.md
 #include "../fork/fork_alt_env.hpp"   // fork (scubasteve2365): mode 3 switches, FORK_NOTES.md
 #include "../fork/fork_auto_recenter.hpp"   // fork (scubasteve2365): R5, FORK_NOTES.md
 #include "../fork/fork_game_speed.hpp"   // fork (scubasteve2365): game speed log, FORK_NOTES.md
@@ -2522,7 +2523,7 @@ void probe(void *viewPointer,void* context,void* parameters,void* target) noexce
             ",\"unknown_features\":"+std::to_string(read<uint32_t>(view+0x10)&~worldKnownFeatures)+
             ",\"wrapper_flags\":"+std::to_string(read<uint32_t>(wrapper+0x10)));
         if(worldNativeDiagnostic&&(!liveXr||!renderCalibration||(!worldSession&&calibrationFrames>(worldEndurance?diagnostic::maximumNativeDiagnosticFrames:300))||(calibrationFrames!=1&&!worldSharedStages::once)||scene!=provenWorldScene||view!=provenWorldView||
-            !(read<uint32_t>(wrapper+0x10)&0x40u)))
+            (!(read<uint32_t>(wrapper+0x10)&0x40u)&&!::evr::fork::awaitdiag::worldWithoutDetail())))   // fork: a world without detail scattering has no detail owner
             throw std::runtime_error("world native diagnostic requires bounded frames, shared-update policy and the proven world View");
         if(worldResourceStage&&(renderCalibration||liveXr||!(read<uint32_t>(wrapper+0x10)&0x40u)))
             throw std::runtime_error("unused world resource diagnostic requires a world detail owner and no rendering");
@@ -4757,7 +4758,11 @@ Render nativeRender=nullptr;std::atomic<bool> stopRequested{false},retired{false
 uint64_t serial=0;bool fakeBody=false,findWorld=false;unsigned logs=0,worlds=0;std::atomic<uint64_t> provenSeen{0};std::atomic<bool> cameraReady{false};
 bool worldLike(uintptr_t view) noexcept {
     try{const auto wrapper=read<uintptr_t>(view),scene=read<uintptr_t>(view+8);
-        return wrapper&&scene&&(read<uint32_t>(wrapper+0x10)&0x40u)&&!(read<uint32_t>(view+0x10)&~worldKnownFeatures)&&read<uintptr_t>(scene+layout::sceneView)==view;}
+        // fork (scubasteve2365) 2026-11-14: the wrapper's 0x40 is the world's detail-scattering owner; with the game's detail
+        // scattering off (Steve's RigA, lowered for performance) the world has none and VR never started. The other tests
+        // (no unknown feature, the Scene's selected View) tell the world from the title (its 0x200000 is unknown).
+        // EVR_FORK_WORLD_WITHOUT_DETAIL=0: momotori's test. FORK_NOTES.md
+        return wrapper&&scene&&((read<uint32_t>(wrapper+0x10)&0x40u)||::evr::fork::awaitdiag::worldWithoutDetail())&&!(read<uint32_t>(view+0x10)&~worldKnownFeatures)&&read<uintptr_t>(scene+layout::sceneView)==view;}
     catch(...){return false;}
 }
 // The camera observer wants a camera within three seconds of its installation; in a world that is still loading
@@ -4969,7 +4974,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_OnlineFlat(void* directory){
 // drawn without a gap for the asked seconds and the camera observer finds the local player's camera (it is taken off
 // again at once). Then the hook is taken off and the Scene and View are written to world-found.txt.
 // await-world.txt: EVR_AWAIT_WORLD_1 <steady seconds 1..120>; <directory>/stop.request ends the wait (result 6).
-#include "../fork/fork_await_diag.hpp"   // fork (scubasteve2365): what the render call is handed while waiting, FORK_NOTES.md
 namespace awaitWorld {
 Render nativeRender=nullptr;std::atomic<uintptr_t> view{0},scene{0};std::atomic<uint64_t> since{0},seen{0};std::atomic<int> inFlight{0};
 void* __fastcall render(void* out,void* context,void* v,void* parameters,void* target){

@@ -4,13 +4,17 @@
 // handed while the mod waits, as plain text the RigA watcher sends (EnshroudedVR\logs\await_world.log, lab.json riga logs):
 // every 5 s the render calls, the last View, and which of worldLike's tests it failed. Included in
 // hooks/view_resource_probe.cpp after onlineFlat::worldLike (FORK_NOTES.md). Reads only, changes nothing.
+#include <windows.h>
 #include <atomic>
+#include <cstdlib>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <string>
 
 namespace evr::fork::awaitdiag {
+// 0.1.15: a world View without the detail-scattering owner (wrapper flag 0x40) counts as a world; EVR_FORK_WORLD_WITHOUT_DETAIL=0 off
+inline bool worldWithoutDetail() { static const bool v = [] { const char* e = std::getenv("EVR_FORK_WORLD_WITHOUT_DETAIL"); return !(e && e[0] == '0' && !e[1]); }(); return v; }
 inline std::atomic<uint64_t> calls{0}, worldLikeCalls{0}, worldBitCalls{0};
 inline std::atomic<uintptr_t> lastView{0};
 inline std::atomic<uint32_t> lastFeatures{0}, lastWrapperFlags{0}, lastUnknown{0};
