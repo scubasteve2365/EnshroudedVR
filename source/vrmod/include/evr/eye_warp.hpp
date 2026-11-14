@@ -120,7 +120,8 @@ class EyeWarp {
         vkCheck(v.vkWaitForFences(v.device,1,&fence,VK_TRUE,5000000000),"previous eye warp completion");pending=false;
         waitMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();waitMaxMs=std::max(waitMaxMs,waitMs);if(waitMs>0.5)++waitsHeld;
         if(timed){timed=false;uint64_t t[2]{};if(vkGetQueryPoolResults(v.device,timing,uint32_t(2*current),2,sizeof t,t,sizeof(uint64_t),VK_QUERY_RESULT_64_BIT)==VK_SUCCESS&&t[1]>t[0]){
-            gpuMs=double(t[1]-t[0])*timestampPeriod/1e6;gpuSum+=gpuMs;++gpuCount;gpuMax=std::max(gpuMax,gpuMs);}}}}
+            gpuMs=double(t[1]-t[0])*timestampPeriod/1e6;gpuSum+=gpuMs;++gpuCount;gpuMax=std::max(gpuMax,gpuMs);
+            if(forkSubmittedMask>=0&&forkSubmittedMask<16){forkSum[forkSubmittedMask]+=gpuMs;++forkCnt[forkSubmittedMask];}}}}}
     void destroyKept(Kept& k) noexcept {
         if(k.depthFramebuffer)v.vkDestroyFramebuffer(v.device,k.depthFramebuffer,nullptr);if(k.gameDepthView)v.vkDestroyImageView(v.device,k.gameDepthView,nullptr);
         if(k.colourView)v.vkDestroyImageView(v.device,k.colourView,nullptr);if(k.depthView)v.vkDestroyImageView(v.device,k.depthView,nullptr);
@@ -385,6 +386,13 @@ class EyeWarp {
     // fork (scubasteve2365) 2026-11-13: mode 3's own-picture pass leaves a hole where its picture moves by itself (pixels a frame,
     // EVR_FORK_MODE3_MOVING_OUT, default 0 = off, no gain measured); the other eye's picture of this frame fills it (the guide's step 8).
     static float forkOwnMovingOut(){static const float f=[]{char c[16]{};const auto n=GetEnvironmentVariableA("EVR_FORK_MODE3_MOVING_OUT",c,sizeof c);const float v=n&&n<sizeof c?std::strtof(c,nullptr):0.f;return std::isfinite(v)&&v>=0.f&&v<=100.f?v:0.f;}();return f;}
+    // fork (scubasteve2365) 2026-11-14: the rebuild's A/B inside one start (shaders/eye_warp.frag forkMask): every 12 s the next of
+    // none, 1 no flat-ray fix, 2 no moving rule, 4 no own history, 8 bilinear colour reads, 15 all of them; the GPU time per
+    // variant (forkSummary) goes to logs\gpu_timing.log. EVR_FORK_REBUILD_AB=0: always none.
+    static float forkMaskNow(){static const bool ab=[]{char c[4]{};return !(GetEnvironmentVariableA("EVR_FORK_REBUILD_AB",c,sizeof c)==1&&c[0]=='0');}();
+        if(!ab)return 0.f;static const int masks[6]{0,1,2,4,8,15};return float(masks[(GetTickCount64()/12000)%6]);}
+    int forkPendingMask=-1,forkSubmittedMask=-1;double forkSum[16]{};uint64_t forkCnt[16]{};
+    public:std::string forkSummary()const{std::string s;char t[64];for(int m:{0,1,2,4,8,15})if(forkCnt[m]){std::snprintf(t,sizeof t,"%s%d: %.2f ms (%llu)",s.empty()?"":", ",m,forkSum[m]/double(forkCnt[m]),(unsigned long long)forkCnt[m]);s+=t;}return s;}
     bool keptMotion(uint32_t eye)const{return eye<2&&kept[eye].valid&&kept[eye].motionValid;}
     // old eye's view space -> new eye's view space, as the shader's column-major mat4
     static std::array<float,16> oldToNew(const XrPosef& oldPose,const XrPosef& newPose){
@@ -481,7 +489,7 @@ class EyeWarp {
             v.vkCmdCopyImageToBuffer(cmd,shots[i].image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,buffer,1,&r);}
         VkMemoryBarrier host{VK_STRUCTURE_TYPE_MEMORY_BARRIER};host.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;host.dstAccessMask=VK_ACCESS_HOST_READ_BIT;
         v.vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,1,&host,0,nullptr,0,nullptr);
-        vkCheck(v.vkEndCommandBuffer(cmd),"eye warp end");vkCheck(v.vkResetFences(v.device,1,&fence),"eye warp fence reset");
+        forkSubmittedMask=forkPendingMask;forkPendingMask=-1;vkCheck(v.vkEndCommandBuffer(cmd),"eye warp end");vkCheck(v.vkResetFences(v.device,1,&fence),"eye warp fence reset");
         VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};submit.commandBufferCount=1;submit.pCommandBuffers=&cmd;
         vkCheck(v.vkQueueSubmit(v.queue,1,&submit,fence),"eye warp shots submit");vkCheck(v.vkWaitForFences(v.device,1,&fence,VK_TRUE,5000000000),"eye warp shots");
         void* mapped{};vkCheck(v.vkMapMemory(v.device,memory,0,each*shots.size(),0,&mapped),"eye warp shots map");
@@ -531,7 +539,7 @@ class EyeWarp {
             v.vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,1,&host,0,nullptr,0,nullptr);
         }
         if(timing){vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,timing,uint32_t(2*current+1));timed=true;}
-        vkCheck(v.vkEndCommandBuffer(cmd),"eye warp end");vkCheck(v.vkResetFences(v.device,1,&fence),"eye warp fence reset");
+        forkSubmittedMask=forkPendingMask;forkPendingMask=-1;vkCheck(v.vkEndCommandBuffer(cmd),"eye warp end");vkCheck(v.vkResetFences(v.device,1,&fence),"eye warp fence reset");
         VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};submit.commandBufferCount=1;submit.pCommandBuffers=&cmd;
         vkCheck(v.vkQueueSubmit(v.queue,1,&submit,fence),"eye warp submit");pending=true;++draws;
         if(wait){vkCheck(v.vkWaitForFences(v.device,1,&fence,VK_TRUE,5000000000),"eye warp GPU completion");pending=false;}
@@ -582,7 +590,7 @@ class EyeWarp {
             static const float historyBox=[]{char v[16]{};const auto n=GetEnvironmentVariableA("EVR_EYE_WARP_HISTORY_BOX",v,sizeof v);if(!n||n>=sizeof v)return -1.f;
                 const float f=std::strtof(v,nullptr);return std::isfinite(f)&&f>=0.f&&f<=1000.f?f:-1.f;}();
             e[41]=historyBox;
-            e[42]=first==eye?forkOwnMovingOut():0.f;e[43]=0.f;   // fork (scubasteve2365): mode 3, what moves by itself from the other eye (eye_warp.frag)
+            e[42]=first==eye?forkOwnMovingOut():0.f;e[43]=forkMaskNow();forkPendingMask=int(e[43]);   // fork (scubasteve2365): mode 3, what moves by itself from the other eye (eye_warp.frag)
             drawPass(c,first,firstPush,0,region);if(first!=eye)++drawsFromOther;
             // without the depth test (the painter's order, pipeline): they lie before the world wherever they are found, and a world
             // cell over their edge carries a depth blended between its corners - with the test it won over them along the edge (the

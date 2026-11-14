@@ -79,8 +79,11 @@ vec3 lanczosAt(sampler2D tex, vec2 at) {
     }
     return max(sum / weight, vec3(0.0));
 }
+// fork (scubasteve2365) 2026-11-14: a rebuild A/B inside one start (extra.history.w, bits: 1 no flat-ray fix, 2 no moving rule,
+// 4 no own history, 8 bilinear colour reads); EyeWarp::forkMask, logs\gpu_timing.log per variant.
+int forkMask() { return int(extra.history.w + 0.5); }
 vec3 colourAt(sampler2D tex, vec2 at) {
-    if (sharpRead == 0) return texture(tex, at).rgb;
+    if (sharpRead == 0 || (forkMask() & 8) != 0) return texture(tex, at).rgb;
     // fork (scubasteve2365) 2026-11-13, EVR_EYE_WARP_SHARP=4: the nearest texel, no blend (Rift Apart guide step 9: a still
     // scene comes back pixel for pixel, so the rebuilt eye does not shimmer against the drawn one at every edge).
     if (sharpRead == 4) { ivec2 size4 = textureSize(tex, 0); return texelFetch(tex, clamp(ivec2(floor(at * vec2(size4))), ivec2(0), size4 - 1), 0).rgb; }
@@ -173,10 +176,11 @@ bool forkMovingNearAt(sampler2D motion, vec2 at, float limit) {
 }
 bool forkMovingNear(sampler2D motion, vec2 at) { return forkMovingNearAt(motion, at, forkMoving); }
 vec3 withHistory(vec3 p, vec2 at, vec3 made) {
+    if ((forkMask() & 4) != 0) return made;
     // fork (scubasteve2365) 2026-11-13, Rift Apart guide step 8: what moves by itself (the third-person character, which
     // stands beyond ownNear) takes no history: its old picture left outlines of where it was (Steve: heavy ghosting
     // around the character). Here: this frame's picture moving at `at`.
-    if (forkMoving > 0.0 && forkMovingNear(motionTex, at)) return made;
+    if (forkMoving > 0.0 && (forkMask() & 2) == 0 && forkMovingNear(motionTex, at)) return made;
     vec3 n = (warp.oldToNew * vec4(p, 1.0)).xyz;
     mat4 ownTo = separationOf() == 2 ? extra.ownToNewStill : extra.ownToNew;   // the player's own things: uncarried
     mat3 Rh = mat3(ownTo);
@@ -186,7 +190,7 @@ vec3 withHistory(vec3 p, vec2 at, vec3 made) {
     vec2 h = placeIn(o, extra.ownTan);
     if (!inside(h)) return made;
     // fork: and the own picture's place moving by itself (where the character was)
-    if (forkMoving > 0.0 && forkMovingNear(otherMotion, h)) return made;
+    if (forkMoving > 0.0 && (forkMask() & 2) == 0 && forkMovingNear(otherMotion, h)) return made;
     // the own picture's player's own things (carried with the world here, so not where they now are)
     if (separationOf() == 1 && ownIn(otherDepth, otherMotion, h)) return made;
     if (separationOf() == 2 && !ownIn(otherDepth, otherMotion, h)) return made;
@@ -363,7 +367,7 @@ void main() {
         // the own picture of the frame before: modes 1 and 3) the character's outline came out in cell-sized blocks, the
         // hair and the shoulders pulled over the wall (mode 3 standing bright flicker 7 to 9 against native 0.8). The ray's
         // own place at the surface's distance there instead.
-        if (forkFlatRay != 0 && stepped && a.z < -1e-3) {
+        if (forkFlatRay != 0 && (forkMask() & 1) == 0 && stepped && a.z < -1e-3) {
             float s = distanceAt(walkPlace(along(a, b, dist), dist));
             s = distanceAt(walkPlace(along(a, b, s), s));
             vec2 at = walkPlace(along(a, b, s), s);

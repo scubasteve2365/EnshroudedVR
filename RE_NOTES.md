@@ -1020,3 +1020,23 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
   busy per 1 s window, largest batch) and the eye rebuild's GPU time every 600 rebuilt frames. RigB with his settings:
   native largest batch about 16 ms, 95 % busy; Alternate eye about 10 ms, rebuild 1.87 ms; native 66.8, Alternate eye 97.3.
   Handed off 09:18 RigB time, deployed.
+
+### Steve's 0.1.16 run (2026-11-14 09:36 RigA time): the eye rebuild costs 15.8 ms there
+
+- mod_menu: Native 09:36:45, Alternate eye 09:37:31, Native 09:38:26. gpu_timing.log (`2026-11-14\riga_20261114_094051_*`):
+
+  | RigA 09:36 to 09:39 | Native | Alternate eye |
+  |---|---|---|
+  | game GPU busy per 1 s window | 93 % | 96 % |
+  | game's largest batch (its frame) | 16.8 to 18.4 ms | 17.2 to 17.9 ms |
+  | batches per second | about 1080 | about 700 |
+  | eye rebuild GPU per rebuilt frame | | **15.8 ms mean (max 18.2)** |
+
+- RigB, his ini (world scale 2.5) and his game settings: rebuild 1.85 to 1.95 ms, also while turning and walking;
+  Alternate eye 100 against native 69.5 XR fps. So the rebuild costs about 8 times as much on his PC (RTX 5090, Pimax
+  Dream Air), and in Alternate eye the game's own frame does not shrink there (it shares the GPU with the rebuild).
+  Not the world scale, not the game settings, not movement.
+- 0.1.17: an A/B inside one start: in Alternate eye the rebuild cycles every 12 s through 0 (as is), 1 (no flat-ray fix),
+  2 (no moving rule), 4 (no own history), 8 (bilinear colour reads instead of Lanczos), 15 (all four); gpu_timing.log
+  writes the mean per variant every 600 rebuilt frames (EVR_FORK_REBUILD_AB=0: off). RigB with his settings: 0: 1.87,
+  1: 1.87, 2: 1.70, 4: 1.12, 8: 1.10, 15: 0.79 ms. Handed off 09:55 RigB time, deployed.
