@@ -1134,3 +1134,6 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   it the game's thread, for up to 11 ms").
 - 0.1.22 (built, waiting for RigB): draw and drawMode3 take the ring too (forkUseSlot; a capture keeps slot 0;
   EVR_FORK_REBUILD_RING=0: slot 0 as before).
+- 0.1.22 on RigB (15:31): rebuild CPU waits longest 0.03 to 0.05 ms, none over 0.5 ms; Alternate eye ON / OFF phases
+  48.0 / 48.0 XR fps (a pacing step of the 144 Hz null driver: the rebuild costs nothing measurable here now); standing
+  bright flicker 0.95 against native 0.79 (0.1.18: 0.97). Handed off 15:35 RigB time, deployed.

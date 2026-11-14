@@ -301,6 +301,14 @@ the game's own default is `true`).
    line 631, same pattern). Build it together with the per-element HUD panels, not before. Virtual Desktop runtime name:
    not logged in this project yet; log it from the first Quest 3 run (the mod already logs `runtime` name at start).
 
+## Test build 0.1.22 on RigA (2026-11-14)
+
+- Alternate eye on RigA ran at 37 against 72 XR fps without the rebuild (0.1.20, 0.1.21): each rebuild waited on the CPU
+  for the last frame's, which sat behind the game's next frame (about 14 ms a frame there). 0.1.22 rotates the rebuild's
+  command slots as momotori's refresh pairs do. Also in since 0.1.16: gpu_timing.log, the world-scale rebuild fix (0.1.18),
+  the rebuild on/off phases in Alternate eye (0.1.20), the completion and CPU wait lines (0.1.21).
+- For Steve: 1 min 30 s Alternate eye (the rebuild switches off and on every 20 s, the picture changes), then 1 min Native.
+
 ## Test build 0.1.15 on RigA (2026-11-14)
 
 - Cause of VR not starting since 0.1.12 on RigA: his world's View has no detail-scattering owner (0.1.14 await_world.log);
