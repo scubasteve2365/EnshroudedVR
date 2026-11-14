@@ -2523,7 +2523,7 @@ void probe(void *viewPointer,void* context,void* parameters,void* target) noexce
             ",\"unknown_features\":"+std::to_string(read<uint32_t>(view+0x10)&~worldKnownFeatures)+
             ",\"wrapper_flags\":"+std::to_string(read<uint32_t>(wrapper+0x10)));
         if(worldNativeDiagnostic&&(!liveXr||!renderCalibration||(!worldSession&&calibrationFrames>(worldEndurance?diagnostic::maximumNativeDiagnosticFrames:300))||(calibrationFrames!=1&&!worldSharedStages::once)||scene!=provenWorldScene||view!=provenWorldView||
-            (!(read<uint32_t>(wrapper+0x10)&0x40u)&&!::evr::fork::awaitdiag::worldWithoutDetail())))   // fork: a world without detail scattering has no detail owner
+            (!(::evr::fork::awaitdiag::wrapperFlags(read<uint32_t>(wrapper+0x10))&0x40u)&&!::evr::fork::awaitdiag::worldWithoutDetail())))   // fork: a world without detail scattering has no detail owner
             throw std::runtime_error("world native diagnostic requires bounded frames, shared-update policy and the proven world View");
         if(worldResourceStage&&(renderCalibration||liveXr||!(read<uint32_t>(wrapper+0x10)&0x40u)))
             throw std::runtime_error("unused world resource diagnostic requires a world detail owner and no rendering");
@@ -4762,7 +4762,7 @@ bool worldLike(uintptr_t view) noexcept {
         // scattering off (Steve's RigA, lowered for performance) the world has none and VR never started. The other tests
         // (no unknown feature, the Scene's selected View) tell the world from the title (its 0x200000 is unknown).
         // EVR_FORK_WORLD_WITHOUT_DETAIL=0: momotori's test. FORK_NOTES.md
-        return wrapper&&scene&&((read<uint32_t>(wrapper+0x10)&0x40u)||::evr::fork::awaitdiag::worldWithoutDetail())&&!(read<uint32_t>(view+0x10)&~worldKnownFeatures)&&read<uintptr_t>(scene+layout::sceneView)==view;}
+        return wrapper&&scene&&((::evr::fork::awaitdiag::wrapperFlags(read<uint32_t>(wrapper+0x10))&0x40u)||::evr::fork::awaitdiag::worldWithoutDetail())&&!(read<uint32_t>(view+0x10)&~worldKnownFeatures)&&read<uintptr_t>(scene+layout::sceneView)==view;}
     catch(...){return false;}
 }
 // The camera observer wants a camera within three seconds of its installation; in a world that is still loading
@@ -4980,7 +4980,7 @@ void* __fastcall render(void* out,void* context,void* v,void* parameters,void* t
     struct Flight{Flight(){inFlight.fetch_add(1);}~Flight(){inFlight.fetch_sub(1);}} flight;
     const auto candidate=reinterpret_cast<uintptr_t>(v);
     {bool ok=false;uint32_t f=0,wf=0;int links=-1;   // fork: await diagnostics (reads only)
-     try{const auto w=read<uintptr_t>(candidate),s=read<uintptr_t>(candidate+8);f=read<uint32_t>(candidate+0x10);wf=w?read<uint32_t>(w+0x10):0u;
+     try{const auto w=read<uintptr_t>(candidate),s=read<uintptr_t>(candidate+8);f=read<uint32_t>(candidate+0x10);wf=w?::evr::fork::awaitdiag::wrapperFlags(read<uint32_t>(w+0x10)):0u;
          links=s?int(read<uintptr_t>(s+layout::sceneView)==candidate):-1;ok=true;}catch(...){}
      ::evr::fork::awaitdiag::seen(candidate,ok,f,f&~worldKnownFeatures,wf,links);}
     if(onlineFlat::worldLike(candidate)){::evr::fork::awaitdiag::accepted();

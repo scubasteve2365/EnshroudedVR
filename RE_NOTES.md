@@ -986,3 +986,15 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
   setting changed after 13:20 ("Load best VR performance" alone, with DLSS Ultra Performance, keeps the bit on RigB).
 - 0.1.15 work: the loader copies the game's settings file to EnshroudedVR\logs\game_settings.log at each start (lab.json
   riga logs), fork/await_settings.py tests settings for the world bit.
+- **0.1.15 (2026-11-14)**: worldLike and the native diagnostic's check accept a world View whose wrapper has no
+  detail-scattering owner (0x40), the other tests unchanged (no unknown feature, the Scene's selected View, then the
+  camera); momotori's per-eye setup already treats the owner as optional (detail_scattering_owner_check only with 0x40).
+  EVR_FORK_WORLD_WITHOUT_DETAIL=0 restores his test.
+- What removes the owner is not found on RigB: detailScattering Disabled / Off / Low, decoObjects, all items lowest with
+  useDefaultRenderSettings false, preset Low: the world View's wrapper (0xee727ff) and features (0x1cf27ff) never changed.
+  So the RigA world's flags (wrapper 0xea705bf, features 0x14f05ff) come from something else (his world or where the
+  character is, his hardware); "Load best VR performance" sets detail, deco and distance to Medium, not off.
+- Proof on RigB with EVR_FORK_TEST_NO_DETAIL_BIT=1 (lab: every View read as if it had no owner): control with
+  EVR_FORK_WORLD_WITHOUT_DETAIL=0 found no world (as RigA: world-like 0, VR never started); 0.1.15's rule found it
+  (world-like 623, world bit 0), VR ran native 31.8, Alternate eye 53.6, native 31.9 XR fps, no crash (`2026-11-14\nodetail`).
+  Not tested on RigB: a world that really has no owner (the eye setup without it). Handed off 08:37 RigB time, deployed.

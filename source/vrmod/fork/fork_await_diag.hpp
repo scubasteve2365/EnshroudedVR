@@ -14,6 +14,9 @@
 
 namespace evr::fork::awaitdiag {
 // 0.1.15: a world View without the detail-scattering owner (wrapper flag 0x40) counts as a world; EVR_FORK_WORLD_WITHOUT_DETAIL=0 off
+// lab only: EVR_FORK_TEST_NO_DETAIL_BIT=1 treats every View as if its wrapper had no detail owner (RigB's worlds all have one)
+inline bool testNoDetailBit() { static const bool v = [] { const char* e = std::getenv("EVR_FORK_TEST_NO_DETAIL_BIT"); return e && e[0] == '1' && !e[1]; }(); return v; }
+inline uint32_t wrapperFlags(uint32_t f) { return testNoDetailBit() ? (f & ~0x40u) : f; }
 inline bool worldWithoutDetail() { static const bool v = [] { const char* e = std::getenv("EVR_FORK_WORLD_WITHOUT_DETAIL"); return !(e && e[0] == '0' && !e[1]); }(); return v; }
 inline std::atomic<uint64_t> calls{0}, worldLikeCalls{0}, worldBitCalls{0};
 inline std::atomic<uintptr_t> lastView{0};

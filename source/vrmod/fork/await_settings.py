@@ -19,6 +19,11 @@ AWAIT = os.path.join(f.LOGS, "await_world.log")
 
 def apply(text, pairs):
     for k, v in pairs:
+        if v in ("true", "false"):
+            text, n = re.subn(r'("%s"\s*:\s*)(true|false)' % k, r"\g<1>%s" % v, text)
+            if not n:
+                raise SystemExit("no key " + k)
+            continue
         text, n = re.subn(r'("%s"\s*:\s*")[^"]*(")' % k, r"\g<1>%s\g<2>" % v, text)
         if not n:
             raise SystemExit("no key " + k)

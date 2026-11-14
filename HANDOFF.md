@@ -301,6 +301,13 @@ the game's own default is `true`).
    line 631, same pattern). Build it together with the per-element HUD panels, not before. Virtual Desktop runtime name:
    not logged in this project yet; log it from the first Quest 3 run (the mod already logs `runtime` name at start).
 
+## Test build 0.1.15 on RigA (2026-11-14)
+
+- Cause of VR not starting since 0.1.12 on RigA: his world's View has no detail-scattering owner (0.1.14 await_world.log);
+  momotori's world detection required one. 0.1.15 accepts the world without it. Also logs\game_settings.log (the game's
+  settings at each start).
+- For Steve: start, load the world, check VR takes over; then 1 minute Alternate eye, 1 minute Native.
+
 ## Test build 0.1.14 on RigA (2026-11-13)
 
 - 0.1.12 and 0.1.13 found no world on RigA (four starts); not reproduced on RigB with his ini and game settings. 0.1.14
