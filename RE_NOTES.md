@@ -1137,3 +1137,17 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
 - 0.1.22 on RigB (15:31): rebuild CPU waits longest 0.03 to 0.05 ms, none over 0.5 ms; Alternate eye ON / OFF phases
   48.0 / 48.0 XR fps (a pacing step of the 144 Hz null driver: the rebuild costs nothing measurable here now); standing
   bright flicker 0.95 against native 0.79 (0.1.18: 0.97). Handed off 15:35 RigB time, deployed.
+
+### Steve's 0.1.22 run (2026-11-14 17:19 RigA time): the waits are gone, the cost is GPU work of the rebuild
+
+- gpu_timing.log: rebuild CPU waits longest 0.03 to 0.04 ms, none over 0.5 ms (0.1.21: 14 ms each). Phases: ON 37.2 to
+  37.7, OFF 71.4 to 72.0 XR fps. The ring removed the wait but not the cost.
+- fpsVR History_1794676758 per second (Pimax 72 Hz, RTX 5090): ON GPU frame 23 to 25 ms, GPU 97 %, CPU frame 40 to 43 ms;
+  OFF GPU 8.2 to 8.4 ms, GPU 59 to 63 %, CPU 9 to 15 ms. fpsVR's "CPU" includes waiting for the GPU: the rebuild adds about
+  16 ms of real GPU work a frame there. VRAM 54 to 55 % of 32 GB (fpsVR histogram): not memory.
+- Steve: lowering the game's Render Resolution gave 72 Hz at once, back to slow after a few seconds of walking. 0.1.22
+  still switches the rebuild off for 20 s and on for 20 s in Alternate eye; his 72 Hz moments may be those OFF phases.
+- 0.1.23 (built, waiting for RigB): GPU timestamps between the rebuild's steps (first picture, own things, hole fill,
+  render pass end, edge tint, rest), means in gpu_timing.log ("eye rebuild GPU per step").
+- fpsVR: yes, RigA's fpsVR session files (Documents\fpsVR, .json and .bin) are fetched after each run by riga_fpsvr and
+  read in every report.
