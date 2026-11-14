@@ -9,6 +9,7 @@
 #include <fstream>
 #include <functional>
 #include <cstring>
+#include "../../fork/fork_warp_scale.hpp"   // fork (scubasteve2365): forkWarpWorldScale
 namespace evr {
 // Alternate-eye rendering, second stage (2026-10-15; user 2026-10-14: "try the PureDark way" = PureDark's Alternate
 // Frame Warping). The first stage draws one eye a frame and shows the other eye's last picture at the pose it was
@@ -121,7 +122,7 @@ class EyeWarp {
         waitMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();waitMaxMs=std::max(waitMaxMs,waitMs);if(waitMs>0.5)++waitsHeld;
         if(timed){timed=false;uint64_t t[2]{};if(vkGetQueryPoolResults(v.device,timing,uint32_t(2*current),2,sizeof t,t,sizeof(uint64_t),VK_QUERY_RESULT_64_BIT)==VK_SUCCESS&&t[1]>t[0]){
             gpuMs=double(t[1]-t[0])*timestampPeriod/1e6;gpuSum+=gpuMs;++gpuCount;gpuMax=std::max(gpuMax,gpuMs);
-            if(forkSubmittedMask>=0&&forkSubmittedMask<16){forkSum[forkSubmittedMask]+=gpuMs;++forkCnt[forkSubmittedMask];}}}}}
+            if(forkSubmittedMask>=0&&forkSubmittedMask<64){forkSum[forkSubmittedMask]+=gpuMs;++forkCnt[forkSubmittedMask];}}}}}
     void destroyKept(Kept& k) noexcept {
         if(k.depthFramebuffer)v.vkDestroyFramebuffer(v.device,k.depthFramebuffer,nullptr);if(k.gameDepthView)v.vkDestroyImageView(v.device,k.gameDepthView,nullptr);
         if(k.colourView)v.vkDestroyImageView(v.device,k.colourView,nullptr);if(k.depthView)v.vkDestroyImageView(v.device,k.depthView,nullptr);
@@ -390,15 +391,16 @@ class EyeWarp {
     // none, 1 no flat-ray fix, 2 no moving rule, 4 no own history, 8 bilinear colour reads, 15 all of them; the GPU time per
     // variant (forkSummary) goes to logs\gpu_timing.log. EVR_FORK_REBUILD_AB=0: always none.
     static float forkMaskNow(){static const bool ab=[]{char c[4]{};return !(GetEnvironmentVariableA("EVR_FORK_REBUILD_AB",c,sizeof c)==1&&c[0]=='0');}();
-        if(!ab)return 0.f;static const int masks[6]{0,1,2,4,8,15};return float(masks[(GetTickCount64()/12000)%6]);}
-    int forkPendingMask=-1,forkSubmittedMask=-1;double forkSum[16]{};uint64_t forkCnt[16]{};
-    public:std::string forkSummary()const{std::string s;char t[64];for(int m:{0,1,2,4,8,15})if(forkCnt[m]){std::snprintf(t,sizeof t,"%s%d: %.2f ms (%llu)",s.empty()?"":", ",m,forkSum[m]/double(forkCnt[m]),(unsigned long long)forkCnt[m]);s+=t;}return s;}
+        if(!ab)return 0.f;static const int masks[6]{0,16,32,48,12,60};return float(masks[(GetTickCount64()/12000)%6]);}
+    int forkPendingMask=-1,forkSubmittedMask=-1;double forkSum[64]{};uint64_t forkCnt[64]{};
+    public:std::string forkSummary()const{std::string s;char t[64];for(int m:{0,16,32,48,12,60})if(forkCnt[m]){std::snprintf(t,sizeof t,"%s%d: %.2f ms (%llu)",s.empty()?"":", ",m,forkSum[m]/double(forkCnt[m]),(unsigned long long)forkCnt[m]);s+=t;}return s;}
     bool keptMotion(uint32_t eye)const{return eye<2&&kept[eye].valid&&kept[eye].motionValid;}
     // old eye's view space -> new eye's view space, as the shader's column-major mat4
     static std::array<float,16> oldToNew(const XrPosef& oldPose,const XrPosef& newPose){
         const Quat qo{oldPose.orientation.x,oldPose.orientation.y,oldPose.orientation.z,oldPose.orientation.w},qn{newPose.orientation.x,newPose.orientation.y,newPose.orientation.z,newPose.orientation.w};
         const Quat r=normalized(multiply(inverse(qn),qo));
-        const Vec3 t=rotate(inverse(qn),Vec3{oldPose.position.x-newPose.position.x,oldPose.position.y-newPose.position.y,oldPose.position.z-newPose.position.z});
+        const float ws=forkWarpScale();   // fork: game units = tracked metres times the world scale
+        const Vec3 t=rotate(inverse(qn),Vec3{(oldPose.position.x-newPose.position.x)*ws,(oldPose.position.y-newPose.position.y)*ws,(oldPose.position.z-newPose.position.z)*ws});
         const Vec3 c0=rotate(r,{1,0,0}),c1=rotate(r,{0,1,0}),c2=rotate(r,{0,0,1});
         return {c0.x,c0.y,c0.z,0,c1.x,c1.y,c1.z,0,c2.x,c2.y,c2.z,0,t.x,t.y,t.z,1};
     }

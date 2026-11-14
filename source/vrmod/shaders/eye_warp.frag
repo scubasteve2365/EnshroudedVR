@@ -80,7 +80,7 @@ vec3 lanczosAt(sampler2D tex, vec2 at) {
     return max(sum / weight, vec3(0.0));
 }
 // fork (scubasteve2365) 2026-11-14: a rebuild A/B inside one start (extra.history.w, bits: 1 no flat-ray fix, 2 no moving rule,
-// 4 no own history, 8 bilinear colour reads); EyeWarp::forkMask, logs\gpu_timing.log per variant.
+// 4 no own history, 8 bilinear colour reads, 16 ray walk capped at 12 steps, 32 hole filler's walk off); EyeWarp::forkMask, logs\gpu_timing.log per variant.
 int forkMask() { return int(extra.history.w + 0.5); }
 vec3 colourAt(sampler2D tex, vec2 at) {
     if (sharpRead == 0 || (forkMask() & 8) != 0) return texture(tex, at).rgb;
@@ -301,6 +301,7 @@ bool hiddenFromOther(vec3 p) {
 // than the ray's point) and comes out again, the colour there is taken - the background smeared across the hole,
 // never a ghost of the weapon. A ray that was never behind anything (a hole at the picture's edge) keeps the fallback.
 vec4 beyondTheOccluder(vec3 rn, vec4 fallback) {
+    if ((forkMask() & 32) != 0) return fallback;   // fork A/B: the hole filler's walk off
     mat3 R2 = mat3(extra.otherToNew);
     vec3 a2 = rn * R2, b2 = -(extra.otherToNew[3].xyz * R2);
     if (a2.z >= -1e-3) return fallback;
@@ -340,7 +341,7 @@ void main() {
             outColor = hiddenFromOther(p) && wanted(place(p)) ? vec4(colourAt(colorTex, place(p)), 1.0) : beyondTheOccluder(rn, plain);
             return;
         }
-        int steps = clamp(int(ceil(gap)), 2, 128);
+        int steps = clamp(int(ceil(gap)), 2, (forkMask() & 16) != 0 ? 12 : 128);   // fork A/B: walk capped
         float iNear = 1.0 / sNear, iFar = 1.0 / sFar;
         int i = 0;
         bool front = false;
@@ -382,7 +383,7 @@ void main() {
         outColor = vec4(ownHistory() ? withHistory(pointAt(uv, dist), uv, c) : c, 1.0);
         return;
     }
-    int steps = clamp(int(ceil(gap)), 2, 128);
+    int steps = clamp(int(ceil(gap)), 2, (forkMask() & 16) != 0 ? 12 : 128);   // fork A/B: walk capped
     float iNear = 1.0 / sNear, iFar = 1.0 / sFar;
     int i = 0;
     bool front = false;

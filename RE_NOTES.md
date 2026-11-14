@@ -1040,3 +1040,25 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
   2 (no moving rule), 4 (no own history), 8 (bilinear colour reads instead of Lanczos), 15 (all four); gpu_timing.log
   writes the mean per variant every 600 rebuilt frames (EVR_FORK_REBUILD_AB=0: off). RigB with his settings: 0: 1.87,
   1: 1.87, 2: 1.70, 4: 1.12, 8: 1.10, 15: 0.79 ms. Handed off 09:55 RigB time, deployed.
+
+### Steve's 0.1.17 run (2026-11-14 10:08 RigA time) and 0.1.18
+
+- mod_menu: Native 10:08:40, Alternate eye 10:10:10 (world scale 250 %), Native 10:11:01, world scale 100 % at 10:11:10,
+  Alternate eye 10:11:52. XR fps: native 66.9 to 67.8, Alternate eye 35.4 to 37.8 at both scales. Rebuild GPU per variant
+  (gpu_timing.log): 0 19.63, 1 19.33, 2 18.73, 4 18.48, 8 19.55, 15 18.42 ms: none of the fork's steps (flat-ray fix, moving
+  rule, own history) nor the Lanczos reads is the cost; momotori's base rebuild takes about 18 ms on his PC against 0.8 ms on
+  RigB with everything off. World scale does not change the cost there.
+- **World scale bug (found and fixed)**: the game places each eye at the tracked position times the world scale (hooks
+  cameraPosition with anchor.worldUnitsPerMeter = the menu's scale); the rebuild's oldToNew used the tracked metres. At 250 %
+  the other eye's picture was moved by 40 % of the real separation. Fix: fork/fork_warp_scale.hpp, oldToNew's translation
+  times the scale the menu hands to the hooks (EVR_FORK_WARP_WORLD_SCALE=0: as before). RigB at 250 %:
+
+  | 250 % world scale | same-moment mode 2 mean / off>24 / bright | standing bright flicker (native 0.79 to 0.84) |
+  |---|---|---|
+  | before | 3.27 / 1.75 % / 15.7 | 12.23 |
+  | 0.1.18 | 0.37 / 0.03 % / 1.55 | 0.97 |
+
+- 0.1.18 A/B (every 12 s in Alternate eye): 0 as is, 16 ray walk capped at 12 steps, 32 the hole filler's walk off, 48 both,
+  12 history off plus bilinear reads, 60 all. RigB 250 %: 2.17, 1.90, 2.15, 1.88, 1.26, 0.74 ms. gpu_timing.log also
+  writes the eye geometry once (image size, fov per eye, angle and distance between the eyes, world scale). Handed off
+  10:31 RigB time, deployed.

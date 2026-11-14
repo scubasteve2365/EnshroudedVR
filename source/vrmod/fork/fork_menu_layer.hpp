@@ -10,6 +10,7 @@
 // The picture is drawn on the CPU (fork_menu_draw.hpp) and copied into the swapchain only when it changed, on the game
 // thread with the client's queue lock. Plain log: EnshroudedVR\logs\mod_menu.log. Settings: EVR_SETTINGS_INI, saved at
 // every change. [Environment] EVR_FORK_MENU=0 turns the whole menu off.
+#include "fork_warp_scale.hpp"   // the eye rebuild's world scale
 #include "fork_menu.hpp"
 #include "fork_menu_draw.hpp"
 #include "fork_menu_sound.hpp"
@@ -573,7 +574,9 @@ private:
                 if (const auto set = hooks ? reinterpret_cast<Fn>(GetProcAddress(hooks, "evrForkSetAutoRecenter")) : nullptr) set(a->choice);
             using Scale = void(*)(double);
             if (const Row* w = menu_.find("world_scale"))
-                if (const auto set = hooks ? reinterpret_cast<Scale>(GetProcAddress(hooks, "evrForkSetWorldScale")) : nullptr) set(w->number);
+            {   if (const auto set = hooks ? reinterpret_cast<Scale>(GetProcAddress(hooks, "evrForkSetWorldScale")) : nullptr) set(w->number);
+                if (w->number >= 0.25 && w->number <= 4.0) evr::forkWarpWorldScale.store(float(w->number));   // the eye rebuild's separation (include/evr/eye_warp.hpp)
+            }
         }
     }
 
