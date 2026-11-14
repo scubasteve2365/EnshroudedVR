@@ -1100,3 +1100,20 @@ pmon per process). Evidence `C:\VRLab\evidence\EnshroudedVR\2026-11-13\perf\`. I
   fov).
 - 0.1.20 on RigB (lab ini, full eye, High settings): Alternate eye phases, rebuild ON 53.5 / 53.7 XR fps, OFF 59.0 to 59.8:
   the rebuild costs about 10 % there. Handed off 13:33 RigB time, deployed.
+
+### Steve's 0.1.20 run (2026-11-14 13:48 RigA time): the rebuild is the cost on his PC
+
+| Alternate eye, 20 s phases | rebuild OFF | rebuild ON |
+|---|---|---|
+| XR fps | 72.0, 72.0 (the headset's rate) | 34.1, 34.4 |
+| game's largest batch | 11.2 to 12.1 ms | 22.0 to 22.4 ms |
+| game GPU busy | 61 to 62 % | 95 to 96 % |
+| rebuild GPU span | | 20.6 to 20.7 ms |
+
+Native after 13:51: 676 to 678 frames per 10 s both eyes, largest batch 16.3 to 17.5 ms. With the rebuild, the game's own
+one-eye frame doubles; the rebuild's span is about 20 ms whatever its shader does (0.1.18). So the rebuild running beside
+the game slows both, not its own work. Suspect: momotori's completion policy (native_xr.hpp: async only when the game made
+one queue in its family or the mod's own queue exists); without async the CPU waits for each rebuild on the GPU
+(submitCommands wait) and CPU and GPU no longer overlap. Every RigB start: async true.
+- 0.1.21 (built, not yet proven on RigB, RigB busy): gpu_timing.log writes the completion policy once (async, the game's
+  queue count, the mod's own queue, binding family) and the rebuild's CPU waits (last, longest, waits over 0.5 ms).
