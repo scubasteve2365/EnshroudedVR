@@ -1,0 +1,6 @@
+16:55:20  Stereo: this world started without the eye-skip policy; it applies at the next start
+16:55:31  Stereo: this world started without the eye-skip policy; it applies at the next start
+16:55:31  set stereo = 1 (next start)
+16:55:40  Stereo now Alternate eye (during play)
+16:56:15  Stereo now Native (during play)
+16:56:15  set stereo = 0

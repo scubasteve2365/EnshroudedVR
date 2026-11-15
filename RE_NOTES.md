@@ -1284,3 +1284,11 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
 - Flicker ratio (rebuilt / drawn) 1.00 to 1.01 median for every variant, but the scene was dark (mean grey 3): weak test.
   Not done: walking flicker, scene 2a, the neck square, a lit 2d. The 1.5 ms target was met only with CAP 48.
 - Handed to RigA as 0.1.29 at Steve's request before the proof (steady: guide on, walk 3, cap 128, no phases, no cycle).
+
+### Steve's 0.1.29 run on RigA (2026-11-15 16:55): the walk fix barely moves RigA; Native beats Alternate eye
+
+- docs/riga_runs/0.1.29/README.md. Alternate eye 35 s: 52.5 to 53.6 XR fps, triangle ("its draw") 9.70 / 9.90 ms (0.1.28:
+  10.5), hole fill 0.44 to 0.55, whole rebuild 10.4 ms, fpsVR 18.1 ms at 94 to 96 %. Native in the same start: 66 to 69
+  XR fps, fpsVR 14.5 ms at 93 %.
+- The walk fix saved about 0.7 ms on RigA against 1.4 ms (43 %) on RigB in foliage. RigA's cost still does not follow the
+  walk length (as 0.1.18's walk caps). Not settled why; his spot is unknown.
