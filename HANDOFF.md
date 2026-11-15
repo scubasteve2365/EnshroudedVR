@@ -7,7 +7,7 @@
 - **Now: Steve's own world.** His RigA save (world "My World 1", character Leica, saved 2026-11-15 17:07) is placed in
   RigB's lab account; it loads at his Flame Altar, outdoors in daylight (docs/riga_runs/0.1.29/steve_spot/spawn.png).
   `source/vrmod/fork/steve_spot.py` puts the untouched copy back before and after each start
-  (`C:\VRLab\evidence\EnshroudedVR\steve_save61115_1724`), so every start begins there. Use his ini and game
+  (`C:\VRLab\evidence\EnshroudedVR\steve_save\20261115_1724`), so every start begins there. Use his ini and game
   settings (`repro.py`) and the null driver at 72 Hz. Fetch a newer save from him when he moves his spot.
 - Older fallback, before his save:
 
