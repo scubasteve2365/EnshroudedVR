@@ -60,16 +60,17 @@ class EyeWarp {
     // fork (scubasteve2365) 2026-11-14: GPU time per step of the rebuild (RigA: the rebuild adds about 16 ms of GPU a frame and
     // none of its shader branches changed that): marks 0 start, 1 first picture pass, 2 own things pass, 3 hole fill, 4 render
     // pass ended, 5 edge tint, 6 end; read with the slot's draw (waitDraw), means in logs\gpu_timing.log (forkStepSummary).
-    VkQueryPool forkMarks{};bool forkMarked[4]{};double forkStepSum[6]{};uint64_t forkStepCnt=0;
+    VkQueryPool forkMarks{};bool forkMarked[4]{};double forkStepSum[6]{},forkBeginSum=0,forkDrawSum=0;uint64_t forkStepCnt=0;
     void forkMark(VkCommandBuffer c,int i){if(!forkMarks)return;const uint32_t q=uint32_t(8*current+i);
         if(i==0){vkCmdResetQueryPool(c,forkMarks,uint32_t(8*current),8);forkMarked[current]=true;}
-        vkCmdWriteTimestamp(c,i==0?VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT:VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,forkMarks,q);}
-    void forkReadMarks(){if(!forkMarks||!forkMarked[current])return;forkMarked[current]=false;uint64_t t[14]{};
-        if(vkGetQueryPoolResults(v.device,forkMarks,uint32_t(8*current),7,sizeof t,t,2*sizeof(uint64_t),VK_QUERY_RESULT_64_BIT|VK_QUERY_RESULT_WITH_AVAILABILITY_BIT)<0)return;
-        for(int i=0;i<7;++i)if(!t[2*i+1])return;for(int i=0;i<6;++i)forkStepSum[i]+=double(t[2*(i+1)]-t[2*i])*timestampPeriod/1e6;++forkStepCnt;}
-    public:std::string forkStepSummary()const{if(!forkStepCnt)return "no marks";char s[240];const double n=double(forkStepCnt);
-        std::snprintf(s,sizeof s,"first picture %.2f, own things %.2f, hole fill %.2f, pass end %.2f, edge tint %.2f, rest %.2f ms (%llu rebuilds)",
-            forkStepSum[0]/n,forkStepSum[1]/n,forkStepSum[2]/n,forkStepSum[3]/n,forkStepSum[4]/n,forkStepSum[5]/n,(unsigned long long)forkStepCnt);return s;}
+        vkCmdWriteTimestamp(c,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,forkMarks,q);}   // 0.1.24: mark 0 too after all earlier work in the queue
+    void forkReadMarks(){if(!forkMarks||!forkMarked[current])return;forkMarked[current]=false;uint64_t t[16]{};
+        if(vkGetQueryPoolResults(v.device,forkMarks,uint32_t(8*current),8,sizeof t,t,2*sizeof(uint64_t),VK_QUERY_RESULT_64_BIT|VK_QUERY_RESULT_WITH_AVAILABILITY_BIT)<0)return;
+        for(int i=0;i<8;++i)if(!t[2*i+1])return;for(int i=0;i<6;++i)forkStepSum[i]+=double(t[2*(i+1)]-t[2*i])*timestampPeriod/1e6;
+        forkBeginSum+=double(t[14]-t[0])*timestampPeriod/1e6;forkDrawSum+=double(t[2]-t[14])*timestampPeriod/1e6;++forkStepCnt;}
+    public:std::string forkStepSummary()const{if(!forkStepCnt)return "no marks";char s[320];const double n=double(forkStepCnt);
+        std::snprintf(s,sizeof s,"first picture %.2f (pass start and clear %.2f, its draw %.2f), own things %.2f, hole fill %.2f, pass end %.2f, edge tint %.2f, rest %.2f ms (%llu rebuilds)",
+            forkStepSum[0]/n,forkBeginSum/n,forkDrawSum/n,forkStepSum[1]/n,forkStepSum[2]/n,forkStepSum[3]/n,forkStepSum[4]/n,forkStepSum[5]/n,(unsigned long long)forkStepCnt);return s;}
     void forkUseSlot(bool capture){static const bool ring=[]{char v[4]{};return !(GetEnvironmentVariableA("EVR_FORK_REBUILD_RING",v,sizeof v)==1&&v[0]=='0');}();
         if(capture||!ring){use(0);waitDraw();return;}
         use(1+ringNext);ringNext=(ringNext+1)%(slotCount-1);waitDraw();}
@@ -588,7 +589,7 @@ class EyeWarp {
         VkRenderPassBeginInfo r{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};r.renderPass=pass;r.framebuffer=t.framebuffer;r.renderArea={{0,0},{width,height}};r.clearValueCount=2;r.pClearValues=clear.data();
         v.vkCmdBeginRenderPass(c,&r,VK_SUBPASS_CONTENTS_INLINE);v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,depthTested?pipelineTested:pipeline);
         VkViewport viewport{0,0,float(width),float(height),0,1};VkRect2D scissor{{0,0},{width,height}};
-        v.vkCmdSetViewport(c,0,1,&viewport);v.vkCmdSetScissor(c,0,1,&scissor);
+        v.vkCmdSetViewport(c,0,1,&viewport);v.vkCmdSetScissor(c,0,1,&scissor);forkMark(c,7);
         if(filled){
             // the player's own things (ownSettings): a kept picture carried on by the walk leaves them out (separation 1, or 3 by the
             // distance alone when its frame gave no motion), and the first's are drawn after it, uncarried (separation 2 / 4)

@@ -1153,3 +1153,20 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   read in every report.
 - 0.1.23 on RigB (19:06): per step, first picture 1.62, own things 0.00, hole fill 0.06, pass end 0.00, edge tint 0.20,
   rest 0.00 ms: sum 1.88 against the whole rebuild's 1.88. Handed off 19:08 RigB time, deployed.
+
+### Steve's 0.1.23 run (2026-11-15 08:22 RigA time): the first picture step holds the cost
+
+| per rebuilt frame | his PC | RigB |
+|---|---|---|
+| first picture (mark 0 TOP_OF_PIPE to after the first drawPass) | 17.45 to 17.48 ms | 1.62 ms |
+| own things | 0.00 | 0.00 |
+| hole fill | 0.20 | 0.06 |
+| pass end, edge tint, rest | 0.01 | 0.20 |
+| Alternate eye XR fps ON / OFF | 38.6 to 38.8 / 72.0 | 48 / 48 |
+
+- The first segment holds the render pass begin (clear of the headset's swapchain image and the depth buffer, the layout
+  change) and the first draw. Its start mark was TOP_OF_PIPE, which the GPU can write while the game's frame queued before it
+  still runs: the 17 ms may be waiting behind the game's work, not the rebuild's.
+- 0.1.24 (diagnostics only): mark 0 at BOTTOM_OF_PIPE (after all earlier work in the queue), a new mark after the render
+  pass begin: "first picture (pass start and clear X, its draw Y)". RigB busy with another game; 0.1.24 differs from the
+  RigB-tested 0.1.23 only in these two timestamps (a timestamp inside a render pass is allowed). Handed off 08:30 RigB time.
