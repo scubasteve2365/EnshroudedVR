@@ -1273,3 +1273,14 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   capped at 12 steps, 16.1 hole walk off, 15.2 history off and bilinear, 3.1 with all four. On RigB the ray walk's length
   in foliage is the cost. RigA's 0.1.17 masks did not show this (its spot unknown); not settled that it is the same.
 - So the 4090 against 5090 gap was most likely the scene: RigB's earlier tests were all in the vault.
+
+### 0.1.29, the walk fix (review a5e28c3, 2026-11-15), partial RigB proof, handed off unproven at Steve's request
+
+- Builds unchanged; lab-only EVR_FORK_WALK_CYCLE=1 (commit 3e6b3cf) cycles the guide triangle through six walk settings,
+  15 s each, in one start. RigB 16:47 to 16:54, Steve's ini and game settings, eye 3486 x 3031, 72 Hz, world scale 2.50,
+  outdoors at night, camera inside dense bushes (docs/riga_runs/0.1.29/lab/). Its draw (two cycles each):
+  WALK 0 (as 0.1.28) 3.19 to 3.22 ms, 87 XR fps; WALK 3 (default) 1.84; WALK 1 1.88; WALK 2 3.12 to 3.14; WALK 3 CAP 48
+  1.51; WALK 3 CAP 24 1.26 (all 100 fps). Vault, same start: 0.84 to 1.06 for all.
+- Flicker ratio (rebuilt / drawn) 1.00 to 1.01 median for every variant, but the scene was dark (mean grey 3): weak test.
+  Not done: walking flicker, scene 2a, the neck square, a lit 2d. The 1.5 ms target was met only with CAP 48.
+- Handed to RigA as 0.1.29 at Steve's request before the proof (steady: guide on, walk 3, cap 128, no phases, no cycle).
