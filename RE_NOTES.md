@@ -1292,3 +1292,13 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   XR fps, fpsVR 14.5 ms at 93 %.
 - The walk fix saved about 0.7 ms on RigA against 1.4 ms (43 %) on RigB in foliage. RigA's cost still does not follow the
   walk length (as 0.1.18's walk caps). Not settled why; his spot is unknown.
+- RigB, second start 17:11 to 17:19 (lit, sunrise; a ledge with the character, ruins and forest below; not dense:
+  docs/riga_runs/0.1.29/lab/scene_lit.png). Its draw 0.86 to 1.28 ms for every walk setting. Flicker ratio median 0.995 to
+  1.02 for all six settings, standing and walking (flicker_captures_lit.json). Pictures (lit_heads_by_variant.png,
+  lit_character_by_variant.png): no neck square at 320 cells, character edges alike for WALK 0, 3, CAP 48, CAP 24. A lit,
+  dense foliage spot was not reached in this start; the dense numbers are the night-bush ones above.
+- RigA questions: fpsVR keeps VRAM only as a whole-session histogram (vramusage, % of 32 GB): 0.1.29's session (12 min,
+  35 s of it Alternate eye) sat at 46 to 47 %; no per-second or dedicated / shared split, so Alternate eye vs Native
+  cannot be told apart. The eye image format is only in the .jsonl (`eye_warp_enabled` format 43 = R8G8B8A8_SRGB on RigB),
+  which the RigA watcher does not send: RigA's format is not verified. RigA startup.log: eye 3496 x 3040, "the headset
+  software asks for 3496 x 3040, Resolution 100%"; game screen format 37, same as RigB.
