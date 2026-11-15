@@ -1,0 +1,178 @@
+18:14:14  completion: async yes (requested yes), the game's queues in family 0: 1, the mod's own queue no, binding family 0
+18:14:22  game GPU: 27 batches over 905 ms, busy 0.1 ms (0 %), largest batch 0.01 ms
+18:14:22  frames since the last line: left eye only 0, right eye only 0, both eyes 0
+18:14:32  game GPU: 1102 batches over 1002 ms, busy 230.7 ms (23 %), largest batch 2.89 ms
+18:14:32  frames since the last line: left eye only 0, right eye only 0, both eyes 0
+18:14:42  game GPU: 1111 batches over 1001 ms, busy 239.9 ms (24 %), largest batch 2.56 ms
+18:14:42  frames since the last line: left eye only 0, right eye only 0, both eyes 0
+18:14:52  game GPU: 1100 batches over 1000 ms, busy 239.9 ms (24 %), largest batch 2.80 ms
+18:14:52  frames since the last line: left eye only 0, right eye only 0, both eyes 0
+18:15:02  game GPU: 1128 batches over 1004 ms, busy 239.7 ms (24 %), largest batch 2.66 ms
+18:15:02  frames since the last line: left eye only 0, right eye only 0, both eyes 0
+18:15:12  game GPU: 1106 batches over 998 ms, busy 246.6 ms (25 %), largest batch 2.73 ms
+18:15:12  frames since the last line: left eye only 0, right eye only 0, both eyes 0
+18:15:22  game GPU: 660 batches over 987 ms, busy 158.9 ms (16 %), largest batch 3.90 ms
+18:15:22  frames since the last line: left eye only 0, right eye only 0, both eyes 0
+18:15:32  game GPU: 803 batches over 999 ms, busy 327.3 ms (33 %), largest batch 5.08 ms
+18:15:32  frames since the last line: left eye only 0, right eye only 0, both eyes 468
+18:15:36  eyes: image 3486 x 3031; left fov -45.0 45.0 -45.0 45.0 deg, right fov -45.0 45.0 -45.0 45.0 deg (left right down up); eyes turned 0.00 deg apart, 63.0 mm apart; world scale 2.50
+18:15:36  eyes: image 3486 x 3031; left fov -45.0 45.0 -45.0 45.0 deg, right fov -45.0 45.0 -45.0 45.0 deg (left right down up); eyes turned 0.00 deg apart, 63.0 mm apart; world scale 2.50
+18:15:42  game GPU: 1168 batches over 1004 ms, busy 955.4 ms (95 %), largest batch 15.14 ms
+18:15:42  frames since the last line: left eye only 200, right eye only 201, both eyes 437
+18:15:52  game GPU: 1170 batches over 1010 ms, busy 961.3 ms (95 %), largest batch 15.78 ms
+18:15:52  frames since the last line: left eye only 0, right eye only 0, both eyes 731
+18:16:02  game GPU: 1170 batches over 1008 ms, busy 956.9 ms (95 %), largest batch 15.93 ms
+18:16:02  frames since the last line: left eye only 0, right eye only 0, both eyes 738
+18:16:12  game GPU: 1187 batches over 999 ms, busy 958.2 ms (96 %), largest batch 25.39 ms
+18:16:12  frames since the last line: left eye only 0, right eye only 0, both eyes 733
+18:16:22  game GPU: 1198 batches over 999 ms, busy 953.0 ms (95 %), largest batch 15.61 ms
+18:16:22  frames since the last line: left eye only 0, right eye only 0, both eyes 733
+18:16:32  game GPU: 1182 batches over 1001 ms, busy 958.4 ms (96 %), largest batch 22.29 ms
+18:16:32  frames since the last line: left eye only 0, right eye only 0, both eyes 727
+18:16:42  game GPU: 1134 batches over 997 ms, busy 955.3 ms (96 %), largest batch 22.56 ms
+18:16:42  frames since the last line: left eye only 0, right eye only 0, both eyes 729
+18:16:52  game GPU: 1102 batches over 999 ms, busy 959.8 ms (96 %), largest batch 21.00 ms
+18:16:52  frames since the last line: left eye only 0, right eye only 0, both eyes 729
+18:17:02  game GPU: 1114 batches over 1001 ms, busy 958.1 ms (96 %), largest batch 18.56 ms
+18:17:02  frames since the last line: left eye only 0, right eye only 0, both eyes 732
+18:17:06  eye rebuild GPU: last 0.77 ms, mean 0.66 ms, max 1.06 ms (600 rebuilt frames)
+18:17:06  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.66 ms (597)
+18:17:06  eye rebuild GPU per step: first picture 0.57 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.07, rest 0.00 ms (597 rebuilds)
+18:17:06  pixels drawn per rebuild: first picture 10566065 (1.00 times the eye image), hole fill 1 (0.00 times); eye image 3486x3031
+18:17:06  eye rebuild CPU waits: last 0.00 ms, longest 0.04 ms, waits over 0.5 ms 0; async completion yes
+18:17:12  eye rebuild GPU: last 0.78 ms, mean 0.73 ms, max 1.12 ms (1200 rebuilt frames)
+18:17:12  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.73 ms (1197)
+18:17:12  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.14, rest 0.00 ms (1197 rebuilds)
+18:17:12  pixels drawn per rebuild: first picture 10566064 (1.00 times the eye image), hole fill 2 (0.00 times); eye image 3486x3031
+18:17:12  eye rebuild CPU waits: last 0.00 ms, longest 0.04 ms, waits over 0.5 ms 0; async completion yes
+18:17:12  game GPU: 1120 batches over 1004 ms, busy 962.8 ms (96 %), largest batch 18.59 ms
+18:17:12  frames since the last line: left eye only 423, right eye only 422, both eyes 115
+18:17:18  eye rebuild GPU: last 0.90 ms, mean 0.75 ms, max 1.12 ms (1800 rebuilt frames)
+18:17:18  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.75 ms (1797)
+18:17:18  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.16, rest 0.00 ms (1797 rebuilds)
+18:17:18  pixels drawn per rebuild: first picture 10566063 (1.00 times the eye image), hole fill 3 (0.00 times); eye image 3486x3031
+18:17:18  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:17:22  game GPU: 1692 batches over 1002 ms, busy 773.6 ms (77 %), largest batch 19.66 ms
+18:17:22  frames since the last line: left eye only 501, right eye only 501, both eyes 0
+18:17:24  eye rebuild GPU: last 0.77 ms, mean 0.76 ms, max 1.12 ms (2400 rebuilt frames)
+18:17:24  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.76 ms (2397)
+18:17:24  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.17, rest 0.00 ms (2397 rebuilds)
+18:17:24  pixels drawn per rebuild: first picture 10566063 (1.00 times the eye image), hole fill 3 (0.00 times); eye image 3486x3031
+18:17:24  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:17:30  eye rebuild GPU: last 0.77 ms, mean 0.77 ms, max 1.20 ms (3000 rebuilt frames)
+18:17:30  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.77 ms (2997)
+18:17:30  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.17, rest 0.00 ms (2997 rebuilds)
+18:17:30  pixels drawn per rebuild: first picture 10566063 (1.00 times the eye image), hole fill 3 (0.00 times); eye image 3486x3031
+18:17:30  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:17:32  game GPU: 1717 batches over 1000 ms, busy 775.1 ms (78 %), largest batch 9.79 ms
+18:17:32  frames since the last line: left eye only 501, right eye only 502, both eyes 0
+18:17:36  eye rebuild GPU: last 0.77 ms, mean 0.77 ms, max 1.20 ms (3600 rebuilt frames)
+18:17:36  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.77 ms (3597)
+18:17:36  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.18, rest 0.00 ms (3597 rebuilds)
+18:17:36  pixels drawn per rebuild: first picture 10566063 (1.00 times the eye image), hole fill 3 (0.00 times); eye image 3486x3031
+18:17:36  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:17:42  eye rebuild GPU: last 0.78 ms, mean 0.77 ms, max 1.20 ms (4200 rebuilt frames)
+18:17:42  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.77 ms (4197)
+18:17:42  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.18, rest 0.00 ms (4197 rebuilds)
+18:17:42  pixels drawn per rebuild: first picture 10566063 (1.00 times the eye image), hole fill 3 (0.00 times); eye image 3486x3031
+18:17:42  eye rebuild CPU waits: last 0.01 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:17:42  game GPU: 1717 batches over 1003 ms, busy 775.8 ms (77 %), largest batch 9.77 ms
+18:17:42  frames since the last line: left eye only 503, right eye only 503, both eyes 0
+18:17:48  eye rebuild GPU: last 0.77 ms, mean 0.78 ms, max 1.20 ms (4800 rebuilt frames)
+18:17:48  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.78 ms (4797)
+18:17:48  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.18, rest 0.00 ms (4797 rebuilds)
+18:17:48  pixels drawn per rebuild: first picture 10566063 (1.00 times the eye image), hole fill 3 (0.00 times); eye image 3486x3031
+18:17:48  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:17:52  game GPU: 1717 batches over 1000 ms, busy 775.2 ms (78 %), largest batch 10.28 ms
+18:17:52  frames since the last line: left eye only 502, right eye only 502, both eyes 0
+18:17:54  eye rebuild GPU: last 0.77 ms, mean 0.78 ms, max 1.20 ms (5400 rebuilt frames)
+18:17:54  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.78 ms (5397)
+18:17:54  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.18, rest 0.00 ms (5397 rebuilds)
+18:17:54  pixels drawn per rebuild: first picture 10566062 (1.00 times the eye image), hole fill 4 (0.00 times); eye image 3486x3031
+18:17:54  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:18:00  eye rebuild GPU: last 0.86 ms, mean 0.78 ms, max 1.21 ms (6000 rebuilt frames)
+18:18:00  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.78 ms (5997)
+18:18:00  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.19, rest 0.00 ms (5997 rebuilds)
+18:18:00  pixels drawn per rebuild: first picture 10566062 (1.00 times the eye image), hole fill 4 (0.00 times); eye image 3486x3031
+18:18:00  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:18:02  game GPU: 1715 batches over 999 ms, busy 771.7 ms (77 %), largest batch 9.78 ms
+18:18:02  frames since the last line: left eye only 502, right eye only 502, both eyes 0
+18:18:06  eye rebuild GPU: last 0.79 ms, mean 0.78 ms, max 1.22 ms (6600 rebuilt frames)
+18:18:06  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.78 ms (6597)
+18:18:06  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.19, rest 0.00 ms (6597 rebuilds)
+18:18:06  pixels drawn per rebuild: first picture 10566061 (1.00 times the eye image), hole fill 5 (0.00 times); eye image 3486x3031
+18:18:06  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:18:12  eye rebuild GPU: last 0.78 ms, mean 0.78 ms, max 1.22 ms (7200 rebuilt frames)
+18:18:12  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.78 ms (7197)
+18:18:12  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.19, rest 0.00 ms (7197 rebuilds)
+18:18:12  pixels drawn per rebuild: first picture 10566061 (1.00 times the eye image), hole fill 5 (0.00 times); eye image 3486x3031
+18:18:12  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:18:12  game GPU: 1717 batches over 1003 ms, busy 780.2 ms (78 %), largest batch 9.77 ms
+18:18:12  frames since the last line: left eye only 502, right eye only 502, both eyes 0
+18:18:18  eye rebuild GPU: last 0.77 ms, mean 0.78 ms, max 1.26 ms (7800 rebuilt frames)
+18:18:18  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.78 ms (7797)
+18:18:18  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.19, rest 0.00 ms (7797 rebuilds)
+18:18:18  pixels drawn per rebuild: first picture 10566061 (1.00 times the eye image), hole fill 5 (0.00 times); eye image 3486x3031
+18:18:18  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:18:22  game GPU: 1700 batches over 1004 ms, busy 779.8 ms (78 %), largest batch 19.67 ms
+18:18:22  frames since the last line: left eye only 500, right eye only 499, both eyes 0
+18:18:24  eye rebuild GPU: last 0.77 ms, mean 0.79 ms, max 1.26 ms (8400 rebuilt frames)
+18:18:24  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.79 ms (8397)
+18:18:24  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.19, rest 0.00 ms (8397 rebuilds)
+18:18:24  pixels drawn per rebuild: first picture 10566061 (1.00 times the eye image), hole fill 5 (0.00 times); eye image 3486x3031
+18:18:24  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:18:30  eye rebuild GPU: last 0.77 ms, mean 0.79 ms, max 1.26 ms (9000 rebuilt frames)
+18:18:30  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.79 ms (8997)
+18:18:30  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.19, rest 0.00 ms (8997 rebuilds)
+18:18:30  pixels drawn per rebuild: first picture 10566061 (1.00 times the eye image), hole fill 5 (0.00 times); eye image 3486x3031
+18:18:30  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:18:32  game GPU: 1716 batches over 999 ms, busy 774.0 ms (77 %), largest batch 9.81 ms
+18:18:32  frames since the last line: left eye only 503, right eye only 503, both eyes 0
+18:18:36  eye rebuild GPU: last 0.77 ms, mean 0.79 ms, max 1.26 ms (9600 rebuilt frames)
+18:18:36  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.79 ms (9597)
+18:18:36  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.19, rest 0.00 ms (9597 rebuilds)
+18:18:36  pixels drawn per rebuild: first picture 10566061 (1.00 times the eye image), hole fill 5 (0.00 times); eye image 3486x3031
+18:18:36  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:18:42  eye rebuild GPU: last 0.60 ms, mean 0.78 ms, max 1.53 ms (10200 rebuilt frames)
+18:18:42  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.78 ms (10197)
+18:18:42  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.01, pass end 0.00, edge tint 0.19, rest 0.00 ms (10197 rebuilds)
+18:18:42  pixels drawn per rebuild: first picture 10566059 (1.00 times the eye image), hole fill 7 (0.00 times); eye image 3486x3031
+18:18:42  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:18:42  game GPU: 1711 batches over 1001 ms, busy 780.7 ms (78 %), largest batch 9.77 ms
+18:18:42  frames since the last line: left eye only 500, right eye only 500, both eyes 0
+18:18:48  eye rebuild GPU: last 0.64 ms, mean 0.78 ms, max 1.53 ms (10800 rebuilt frames)
+18:18:48  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.78 ms (10797)
+18:18:48  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.02, pass end 0.00, edge tint 0.18, rest 0.00 ms (10797 rebuilds)
+18:18:48  pixels drawn per rebuild: first picture 10566080 (1.00 times the eye image), hole fill 9 (0.00 times); eye image 3486x3031
+18:18:48  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:18:52  game GPU: 1727 batches over 1003 ms, busy 765.5 ms (76 %), largest batch 9.90 ms
+18:18:52  frames since the last line: left eye only 501, right eye only 502, both eyes 0
+18:18:54  eye rebuild GPU: last 0.66 ms, mean 0.77 ms, max 1.53 ms (11400 rebuilt frames)
+18:18:54  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.77 ms (11397)
+18:18:54  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.02, pass end 0.00, edge tint 0.17, rest 0.00 ms (11397 rebuilds)
+18:18:54  pixels drawn per rebuild: first picture 10566090 (1.00 times the eye image), hole fill 12 (0.00 times); eye image 3486x3031
+18:18:54  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:19:00  eye rebuild GPU: last 0.60 ms, mean 0.76 ms, max 1.53 ms (12000 rebuilt frames)
+18:19:00  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.76 ms (11997)
+18:19:00  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.02, pass end 0.00, edge tint 0.16, rest 0.00 ms (11997 rebuilds)
+18:19:00  pixels drawn per rebuild: first picture 10566092 (1.00 times the eye image), hole fill 14 (0.00 times); eye image 3486x3031
+18:19:00  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:19:02  game GPU: 1741 batches over 1005 ms, busy 772.5 ms (77 %), largest batch 10.24 ms
+18:19:02  frames since the last line: left eye only 499, right eye only 498, both eyes 0
+18:19:06  eye rebuild GPU: last 0.64 ms, mean 0.76 ms, max 1.53 ms (12600 rebuilt frames)
+18:19:06  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.76 ms (12597)
+18:19:06  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.02, pass end 0.00, edge tint 0.15, rest 0.00 ms (12597 rebuilds)
+18:19:06  pixels drawn per rebuild: first picture 10566109 (1.00 times the eye image), hole fill 16 (0.00 times); eye image 3486x3031
+18:19:06  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:19:12  eye rebuild GPU: last 0.66 ms, mean 0.75 ms, max 1.53 ms (13200 rebuilt frames)
+18:19:12  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.75 ms (13197)
+18:19:12  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.02, pass end 0.00, edge tint 0.15, rest 0.00 ms (13197 rebuilds)
+18:19:12  pixels drawn per rebuild: first picture 10566118 (1.00 times the eye image), hole fill 18 (0.00 times); eye image 3486x3031
+18:19:12  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes
+18:19:12  game GPU: 1748 batches over 1004 ms, busy 766.4 ms (76 %), largest batch 10.21 ms
+18:19:12  frames since the last line: left eye only 502, right eye only 503, both eyes 0
+18:19:18  eye rebuild GPU: last 0.66 ms, mean 0.75 ms, max 1.53 ms (13800 rebuilt frames)
+18:19:18  eye rebuild GPU per variant (mask: mean ms, frames): 0: 0.75 ms (13797)
+18:19:18  eye rebuild GPU per step: first picture 0.58 (pass start and clear 0.02, its draw 0.56), own things 0.00, hole fill 0.02, pass end 0.00, edge tint 0.14, rest 0.00 ms (13797 rebuilds)
+18:19:18  pixels drawn per rebuild: first picture 10566120 (1.00 times the eye image), hole fill 20 (0.00 times); eye image 3486x3031
+18:19:18  eye rebuild CPU waits: last 0.00 ms, longest 0.07 ms, waits over 0.5 ms 0; async completion yes

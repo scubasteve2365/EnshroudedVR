@@ -4,6 +4,13 @@
 
 ## Standard RigB test spot (Steve's rule, 2026-11-15: test near where he plays)
 
+- **Now: Steve's own world.** His RigA save (world "My World 1", character Leica, saved 2026-11-15 17:07) is placed in
+  RigB's lab account; it loads at his Flame Altar, outdoors in daylight (docs/riga_runs/0.1.29/steve_spot/spawn.png).
+  `source/vrmod/fork/steve_spot.py` puts the untouched copy back before and after each start
+  (`C:\VRLab\evidence\EnshroudedVR\steve_save61115_1724`), so every start begins there. Use his ini and game
+  settings (`repro.py`) and the null driver at 72 Hz. Fetch a newer save from him when he moves his spot.
+- Older fallback, before his save:
+
 - Until his save can come to RigB: outdoors in foliage, world scale 2.50, his RigA EnshroudedVR.ini (RenderScale set so the
   eye is about 3496 x 3040) and his game settings from game_settings.log (`source/vrmod/fork/repro.py start`), null driver
   at 72 Hz. The vault is not representative: the rebuild there is 1 ms, in foliage 8 to 16 ms (docs/riga_runs/0.1.28/lab).

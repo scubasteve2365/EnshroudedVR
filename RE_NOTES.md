@@ -1302,3 +1302,11 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   cannot be told apart. The eye image format is only in the .jsonl (`eye_warp_enabled` format 43 = R8G8B8A8_SRGB on RigB),
   which the RigA watcher does not send: RigA's format is not verified. RigA startup.log: eye 3496 x 3040, "the headset
   software asks for 3496 x 3040, Resolution 100%"; game screen format 37, same as RigB.
+
+### 0.1.29 at Steve's own spawn on RigB (2026-11-15 18:00 to 18:20): the gap is his PC
+
+- docs/riga_runs/0.1.29/steve_spot/README.md. His save in RigB's lab account loads at his Flame Altar (outdoors, daylight).
+  Mode 2: triangle 0.91 ms, whole rebuild 1.36, about 100 XR fps (Native 74). On RigA at the same spot: 9.7 to 9.9 ms.
+  Walk 0 1.02 / walk 3 0.91; masks 0.71 to 1.39 ms. Mode 3: 0.56 ms draw, 0.75 whole, same 100 fps. Flicker ratio 1.00
+  standing and walking in both modes.
+- Verdict by the review's test: under 2 ms everywhere, so RigA's 10 ms is his PC, not the scene.
