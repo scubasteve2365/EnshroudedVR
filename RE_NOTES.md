@@ -1219,3 +1219,12 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
 - No eye_warp failure, every Vulkan call checked (vkCheck throws on a failed pipeline). **Not verified with the Khronos
   validation layer**: the Vulkan SDK is not installed on RigB (installing it is Steve's call).
 - Handed off to RigA as 0.1.27: Steve stands still about 2 minutes in Alternate eye (8 phases).
+
+### Steve's 0.1.27 run on RigA (2026-11-15 15:15): the grid draw is slow at every cell count, with or without depth
+
+- Table and files: docs/riga_runs/0.1.27/ (README.md). Its draw: GRID 320 17.6 ms, GRID 160 15.5, GRID 80 13.0, NO DEPTH 320
+  17.1; the fill over the whole picture (NO DEPTH, drawn first) 3.0 ms. XR fps 37.7 / 41.0 / 45.5 / 34.8. Steve: none of
+  the four performed well.
+- So a 16 x smaller grid saves only about 4.6 ms of 17.6, and depth state and draw order save nothing. About 12.5 ms of the
+  grid draw does not depend on vertex count, pixels, depth or the target; the same shader's fill mode over the whole
+  picture costs 3.0 ms. Next step is the review thread's call; no new probe built.
