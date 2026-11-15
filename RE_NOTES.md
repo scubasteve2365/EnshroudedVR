@@ -1195,3 +1195,27 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   own image of the same size, then vkCmdCopyImage into the headset's image); fps per phase in gpu_timing.log. RigB: DIRECT
   53.4 to 53.6, OFF 59.4, PRIVATE 53.4 XR fps, no eye_warp_failed. Not verified by picture on RigB: the PRIVATE phase's eye.
   Handed off 14:03 RigB time.
+
+### 0.1.27, the review build (docs/ALT_EYE_REVIEW.md, 2026-11-15)
+
+- From the independent review (branch claude/project-thread-irm0lo, 8cbc599, merged fast-forward). In Alternate eye four
+  15 s phases, each a whole picture: GRID 320, GRID 160, GRID 80, NO DEPTH 320 (fill first over the whole picture, then the
+  grid with no depth test or write, `forkNoDepthPipeline`). Each phase end writes its XR rate, GPU per step and pixel counts
+  to gpu_timing.log. Built on RigB with no compile changes needed; version 0.1.27.
+- RigB (RTX 4090, null driver, eye 4200 x 3652, lab ini), one start, 14:36 to 14:38, evidence
+  C:\VRLab\evidence\EnshroudedVR\2026-11-15\review027:
+
+  | Phase | XR fps | grid draw ms | first picture ms | hole fill ms | pixels first / fill |
+  |---|---|---|---|---|---|
+  | GRID 320 | 53.2 to 53.3 | 1.58 to 1.59 | 1.61 to 1.63 | 0.06 | 0.99 / 0.01 |
+  | GRID 160 | 53.9 to 54.1 | 1.37 to 1.38 | 1.40 to 1.41 | 0.06 | 0.99 / 0.01 |
+  | GRID 80 | 54.3 to 54.5 | 1.27 | 1.29 to 1.30 | 0.05 | 0.99 / 0.01 |
+  | NO DEPTH 320 | 46.6 | 1.54 | 4.23 (fill first 2.69) | in "clear" | 0.99 / 1.00 |
+
+  On RigB the grid's vertex count is only about 0.3 ms of the draw (320 to 80 cells: 1.58 to 1.27 ms).
+- Pictures (seq capture, rebuilt right eye, `phases_sheet.png`, `edges_sheet.png`): a whole picture in every phase; NO DEPTH
+  looks like GRID 320; the edge band beside the character's head and shoulder looks about the same at 320, 160 and 80 cells.
+  Flicker scores per capture (flicker_test.score, captures.json) vary more within a phase than between phases.
+- No eye_warp failure, every Vulkan call checked (vkCheck throws on a failed pipeline). **Not verified with the Khronos
+  validation layer**: the Vulkan SDK is not installed on RigB (installing it is Steve's call).
+- Handed off to RigA as 0.1.27: Steve stands still about 2 minutes in Alternate eye (8 phases).

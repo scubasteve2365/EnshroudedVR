@@ -2,6 +2,16 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
+## Test build 0.1.27 (2026-11-15): the review build
+
+- What it is: the independent review's test (docs/ALT_EYE_REVIEW.md). In Alternate eye the rebuild cycles four 15 s
+  phases: GRID 320 (as before), GRID 160, GRID 80, NO DEPTH 320. Each is a whole picture. gpu_timing.log gets the frame
+  rate, GPU per step and pixels of each phase.
+- RigB: builds clean, all four phases whole, RigB table in RE_NOTES.md "0.1.27, the review build".
+- For Steve: Alternate eye, stand still about 2 minutes (two rounds of the four phases). Say if any 15 s stretch looks
+  worse at the edges of the character.
+- Held, not sent: "Alternate eye (fast)" (local branch held/alt-eye-fast and a stash on RigB).
+
 Where Enshrouded VR stands right now. Update at the end of every work block.
 
 Last updated: 2026-11-07, RigB first launch block (three launches, native stereo in controller VR TPS proven).
