@@ -1170,3 +1170,14 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
 - 0.1.24 (diagnostics only): mark 0 at BOTTOM_OF_PIPE (after all earlier work in the queue), a new mark after the render
   pass begin: "first picture (pass start and clear X, its draw Y)". RigB busy with another game; 0.1.24 differs from the
   RigB-tested 0.1.23 only in these two timestamps (a timestamp inside a render pass is allowed). Handed off 08:30 RigB time.
+
+### Steve's 0.1.24 run (2026-11-15 13:42 RigA time): the first picture's draw itself
+
+- Per step (mark 0 now after earlier queue work): first picture 16.26 ms = pass start and clear 0.01 + its draw 16.25;
+  hole fill 0.39; the rest 0.00 to 0.01. Alternate eye ON 40.5, OFF 72.0 XR fps. RigB: the draw 1.69 ms.
+- Not waiting, not the clear: the first drawPass costs about 10 times RigB's on his PC, and none of the shader branches
+  (0.1.17, 0.1.18) changed it. Suspect: far more fragments than the eye image (overdraw, e.g. cells with a vertex behind
+  the eye placed at clip (10, 10) and stretched over the picture).
+- 0.1.25: occlusion queries around the first picture and the hole fill, "pixels drawn per rebuild" in gpu_timing.log.
+  RigB (his ini and settings): first picture 15.06 M samples, 0.98 times the eye image (4200 x 3652), hole fill 0.02 times;
+  the draw 1.69 ms. Handed off 13:52 RigB time.
