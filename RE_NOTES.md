@@ -1151,3 +1151,5 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   render pass end, edge tint, rest), means in gpu_timing.log ("eye rebuild GPU per step").
 - fpsVR: yes, RigA's fpsVR session files (Documents\fpsVR, .json and .bin) are fetched after each run by riga_fpsvr and
   read in every report.
+- 0.1.23 on RigB (19:06): per step, first picture 1.62, own things 0.00, hole fill 0.06, pass end 0.00, edge tint 0.20,
+  rest 0.00 ms: sum 1.88 against the whole rebuild's 1.88. Handed off 19:08 RigB time, deployed.
