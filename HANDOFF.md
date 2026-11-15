@@ -2,6 +2,17 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
+## Standard RigB test spot (Steve's rule, 2026-11-15: test near where he plays)
+
+- Until his save can come to RigB: outdoors in foliage, world scale 2.50, his RigA EnshroudedVR.ini (RenderScale set so the
+  eye is about 3496 x 3040) and his game settings from game_settings.log (`source/vrmod/fork/repro.py start`), null driver
+  at 72 Hz. The vault is not representative: the rebuild there is 1 ms, in foliage 8 to 16 ms (docs/riga_runs/0.1.28/lab).
+- Walk-out from the vault: through the door with the blue seal, the Cinder Vault, the doorway behind the altar between two
+  braziers (jump the ledge), then left into the bushes. Scene shots in docs/riga_runs/0.1.28/lab/scenes.
+- His save: RigA `C:\Program Files (x86)\Steam\userdata\<his id>\1203620\remote\` (world0.ksd, character0.ksd,
+  global.ksd). The watcher cannot fetch it (path and .ksd not allowed): needs Steve to copy it to the drop share, or a
+  watcher change. RigB's lab saves are backed up in C:\VRLab\backup\enshrouded_saves_2026-11-15.
+
 ## Test build 0.1.27 (2026-11-15): the review build
 
 - What it is: the independent review's test (docs/ALT_EYE_REVIEW.md). In Alternate eye the rebuild cycles four 15 s
