@@ -50,6 +50,15 @@ layout(constant_id = 3) const float ownNear = 2.0;     // the player's own thing
 layout(constant_id = 4) const float ownMotion = 1.5;   // EVR_AFW_OWN_MOTION
 layout(constant_id = 7) const int forkFlatRay = 1;      // fork (scubasteve2365): EVR_FORK_FLAT_FROM_RAY, 0 off
 layout(constant_id = 6) const float forkMoving = 1.5;  // fork (scubasteve2365): EVR_FORK_MOVING_NO_HISTORY, pixels a frame; 0 off
+// fork (scubasteve2365) 2026-11-15, the guide (docs/ALT_EYE_REVIEW.md "Second round"): on RigA the grid's draw over the whole
+// picture costs 13 to 18 ms whatever its cells, its depth state and its fragments' work, while one triangle over the whole
+// picture with this shader costs 3 ms. forkGuide 1: the grid writes, into a small image (a quarter of the picture a side), what
+// a fragment takes from its cell: the cell's nearest and farthest distance and the distance at the place. forkGuide 2: one
+// triangle over the whole picture; each fragment reads the guide's 3 x 3 texels around its place (the cells that reach it),
+// takes their nearest and farthest distance as its cell's, and finds its own place along its ray as a grid fragment does.
+// No guide texel there: a hole, as where no cell reached.
+layout(constant_id = 8) const int forkGuide = 0;
+layout(set = 0, binding = 4) uniform sampler2D forkGuideTex;
 // sharpRead = 3 (the default since 2026-10-23): Lanczos-3 over 6 x 6 texels, never below 0. The six weights of an axis
 // from three sines: sin(pi (i - f)) = -(-1)^i sin(pi f), sin(pi (i - f) / 3) by the angle difference (the first form, with
 // two sines a tap, cost the Mock about 5 frames a second).
@@ -355,32 +364,61 @@ void main() {
         outColor = beyondTheOccluder(rn, plain);
         return;
     }
+    // fork: what the fragment takes from its cell: the grid's own (uv, dist, cellRange), or the guide's (forkGuide 2)
+    vec2 gUv = uv, gRange = cellRange;
+    float gDist = dist;
+    if (forkGuide == 1) { outColor = vec4(cellRange, dist, 1.0); return; }
+    if (forkGuide == 2) {
+        ivec2 guideSize = textureSize(forkGuideTex, 0);
+        ivec2 guideAt = clamp(ivec2(f * vec2(guideSize)), ivec2(0), guideSize - 1);
+        float guideNear = 1e30, guideFar = 0.0, guideSeed = -1.0, guideBest = 1e9;
+        for (int j = -1; j <= 1; ++j)
+            for (int i = -1; i <= 1; ++i) {
+                vec4 g = texelFetch(forkGuideTex, clamp(guideAt + ivec2(i, j), ivec2(0), guideSize - 1), 0);
+                if (g.a < 0.5) continue;
+                guideNear = min(guideNear, g.x);
+                guideFar = max(guideFar, g.y);
+                float away = float(i * i + j * j);
+                if (away < guideBest) { guideBest = away; guideSeed = g.z; }
+            }
+        if (guideSeed < 0.0) discard;   // no cell reached here: a hole
+        gRange = vec2(guideNear, guideFar);
+        gDist = clamp(guideSeed, guideNear, guideFar);
+        gUv = f;
+        if (a.z < -1e-3) {
+            // the fragment's own place: its ray's place at the distance the kept picture has there, from the guide's distance
+            float s = gDist;
+            for (int k = 0; k < 3; ++k) s = distanceAt(walkPlace(along(a, b, s), s));
+            vec2 at = walkPlace(along(a, b, s), s);
+            if (inside(at)) { gUv = at; gDist = s; }
+        }
+    }
     // fork (scubasteve2365) 2026-11-13: mode 3's own picture first; where it moves by itself (the running character's arms,
     // carried a frame on by its own motion, cell by cell: blocky edges), a hole: the other eye's picture of this frame fills it.
-    if (extra.history.z > 0.0 && modeOf() > 0.5 && modeOf() < 1.5 && forkMovingNearAt(motionTex, uv, extra.history.z)) discard;
-    bool stepped = a.z < -1e-3 && cellRange.y > cellRange.x * 1.002 + 0.001;
-    float sNear = cellRange.x * 0.98, sFar = min(cellRange.y * 1.02, warp.params.z);
+    if (extra.history.z > 0.0 && modeOf() > 0.5 && modeOf() < 1.5 && forkMovingNearAt(motionTex, gUv, extra.history.z)) discard;
+    bool stepped = a.z < -1e-3 && gRange.y > gRange.x * 1.002 + 0.001;
+    float sNear = gRange.x * 0.98, sFar = min(gRange.y * 1.02, warp.params.z);
     float gap = 0.0;
     if (stepped) gap = length((walkPlace(along(a, b, sFar), sFar) - walkPlace(along(a, b, sNear), sNear)) * size);   // how far the ray's places in the kept picture lie apart
     if (gap < flatPixels) {   // one surface: the stretched place is the right one
         // fork (scubasteve2365) 2026-11-13: not in a cell over a depth step. Its corners lie at very different distances, so
-        // the perspective-correct uv inside it is not the fragment's own place: with the warp the identity (a still scene,
+        // the perspective-correct gUv inside it is not the fragment's own place: with the warp the identity (a still scene,
         // the own picture of the frame before: modes 1 and 3) the character's outline came out in cell-sized blocks, the
         // hair and the shoulders pulled over the wall (mode 3 standing bright flicker 7 to 9 against native 0.8). The ray's
         // own place at the surface's distance there instead.
         if (forkFlatRay != 0 && (forkMask() & 1) == 0 && stepped && a.z < -1e-3) {
-            float s = distanceAt(walkPlace(along(a, b, dist), dist));
+            float s = distanceAt(walkPlace(along(a, b, gDist), gDist));
             s = distanceAt(walkPlace(along(a, b, s), s));
             vec2 at = walkPlace(along(a, b, s), s);
-            if (!inside(at)) at = uv;
+            if (!inside(at)) at = gUv;
             if (!wanted(at)) discard;
             vec3 c = colourAt(colorTex, at);
             outColor = vec4(ownHistory() ? withHistory(pointAt(at, s), at, c) : c, 1.0);
             return;
         }
-        if (!wanted(uv)) discard;
-        vec3 c = colourAt(colorTex, uv);
-        outColor = vec4(ownHistory() ? withHistory(pointAt(uv, dist), uv, c) : c, 1.0);
+        if (!wanted(gUv)) discard;
+        vec3 c = colourAt(colorTex, gUv);
+        outColor = vec4(ownHistory() ? withHistory(pointAt(gUv, gDist), gUv, c) : c, 1.0);
         return;
     }
     int steps = clamp(int(ceil(gap)), 2, (forkMask() & 16) != 0 ? 12 : 128);   // fork A/B: walk capped
@@ -399,6 +437,6 @@ void main() {
     // a walk below the old tolerance (0.75 pixel) that found no surface keeps the stretched place, as before 2026-10-23,
     // instead of a hole: only the places the walk finds are taken more exactly (EVR_EYE_WARP_FLAT)
     if (modeOf() > 0.5 && gap >= max(0.75, warp.motion.z)) discard;
-    if (!wanted(uv)) discard;
-    outColor = vec4(colourAt(colorTex, uv), 1.0);
+    if (!wanted(gUv)) discard;
+    outColor = vec4(colourAt(colorTex, gUv), 1.0);
 }

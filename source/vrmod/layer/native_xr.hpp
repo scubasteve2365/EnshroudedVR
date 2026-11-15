@@ -1553,11 +1553,14 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
         // place, shaders/eye_warp.frag), NO DEPTH 320 (EyeWarp::forkNoDepth: fill first, then the grid without depth test or write).
         // Each phase's XR rate, GPU time per step and pixel counts go to logs\gpu_timing.log when it ends. EVR_FORK_REBUILD_OFFON=0:
         // no phases. EVR_EYE_WARP_CELLS set: the cells stay as set (the NO DEPTH phase still comes).
+        // 0.1.28 (docs/ALT_EYE_REVIEW.md "Second round"): all four of those were slow on RigA. The phases now: GRID 320 (as before, the
+        // reference), then GUIDE 320 / 160 / 80 (EyeWarp::forkGuide: the grid into a small image, the picture by one triangle).
+        // In a GUIDE phase "pass start and clear" holds the grid into the guide and "its draw" the triangle over the picture.
         const bool forkAlt=eyes==1||eyes==2;static int forkPhase=-1;static uint64_t forkPhaseAt=0,forkPhaseFrames=0;
-        const uint64_t forkNow=GetTickCount64();static const char* const forkPhaseName[4]{"GRID 320","GRID 160","GRID 80","NO DEPTH 320"};
-        static const unsigned forkPhaseCells[4]{320,160,80,320};static const bool forkCellsPinned=std::getenv("EVR_EYE_WARP_CELLS")!=nullptr;
+        const uint64_t forkNow=GetTickCount64();static const char* const forkPhaseName[4]{"GRID 320","GUIDE 320","GUIDE 160","GUIDE 80"};
+        static const unsigned forkPhaseCells[4]{320,320,160,80};static const bool forkCellsPinned=std::getenv("EVR_EYE_WARP_CELLS")!=nullptr;
         if(forkOffOn&&forkAlt){++forkPhaseFrames;const int ph=int((forkNow/15000)%4);
-            if(!forkPhaseAt){forkPhaseAt=forkNow;forkPhase=ph;forkPhaseFrames=0;if(state.warp)state.warp->forkStepReset();}
+            if(!forkPhaseAt){forkPhaseAt=forkNow;forkPhase=ph;forkPhaseFrames=0;if(state.warp){state.warp->forkStepReset();static bool forkGpuSaid=false;if(!forkGpuSaid){forkGpuSaid=true;forkSubmitTiming::line(std::string("GPU: ")+state.warp->forkGpu);}}}
             else if(ph!=forkPhase){char t[160];std::snprintf(t,sizeof t,"Alternate eye, rebuild %s for %.1f s: %llu XR frames, %.1f XR frames/s",forkPhaseName[forkPhase],(forkNow-forkPhaseAt)/1000.0,
                 (unsigned long long)forkPhaseFrames,forkPhaseFrames*1000.0/double(std::max<uint64_t>(1,forkNow-forkPhaseAt)));forkSubmitTiming::line(t);
                 if(state.warp){forkSubmitTiming::line(std::string("  that phase, GPU per step: ")+state.warp->forkStepSummary());forkSubmitTiming::line(std::string("  that phase, ")+state.warp->forkOccSummary());state.warp->forkStepReset();}
@@ -1565,7 +1568,7 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
         else forkPhaseAt=0;
         const bool forkSkipRebuild=false;
         if(state.warp){state.warp->forkUsePrivate=false;const bool phased=forkOffOn&&forkAlt&&forkPhaseAt&&state.warpFromOther;
-            state.warp->forkNoDepth=phased&&forkPhase==3;if(phased&&!forkCellsPinned)state.warp->cells=forkPhaseCells[forkPhase];}
+            state.warp->forkNoDepth=false;state.warp->forkGuide=phased&&forkPhase>=1;if(phased&&!forkCellsPinned)state.warp->cells=forkPhaseCells[forkPhase];}
         for(uint32_t eye=0;eye<2;++eye){
             if(forkSkipRebuild||(eyes>>eye&1)||!xr.eyeWarpable(eye)||!state.warp||state.warpFailed)continue;
             try{

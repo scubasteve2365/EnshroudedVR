@@ -69,3 +69,64 @@ verified** and needs Steve's eyes in the same run.
 Then the cost is in what all four share: writing colour from a grid of small triangles, or the vertex shader's reads at
 any count. The next step is then one phase with the grid's vertices sent off the picture after their depth reads
 (vertex work only, the whole eye from the fill), which needs one line in `eye_warp.vert`.
+
+## Second round (2026-11-15, after 0.1.27 on RigA)
+
+All four phases were slow on RigA (`docs/riga_runs/0.1.27/`):
+
+| Phase | Grid draw ms, RigA | RigB | What it rules out |
+|---|---|---|---|
+| GRID 320 | 17.6 | 1.58 | |
+| GRID 160 | 15.5 | 1.37 | |
+| GRID 80 | 13.0 | 1.27 | The vertex count: a sixteenth of the vertices saves a quarter of the time, and not in step with the count |
+| NO DEPTH 320 | 17.1 | 1.54 | Depth test, depth writes, being the first draw |
+| The hole fill over the whole picture (NO DEPTH) | 3.0 | 2.69 | A slow target, slow pictures to read, or this shader being slow as such |
+
+Put together with the earlier shader variants (0.1.18: history off, plain colour reads and the walk capped save 1.8 of
+20 ms on RigA): the grid's draw over the whole picture costs about 13 ms there that follow neither its vertices, its
+depth state nor the work of its fragments, and one triangle over the same pixels with the same shader and heavier reads
+does not have that cost. **The mechanism is still not known.** It is something in how RigA's card or driver draws a
+picture-sized grid of small triangles with this shader. The driver versions of RigA and RigB were never recorded; the
+next build writes the GPU and driver into `gpu_timing.log` ("GPU: ..."). If they differ, RigB with RigA's driver may
+show the slow draw in the lab (Steve's call: a driver install).
+
+### What the next build does (0.1.28): the guide
+
+It stops asking the grid to draw the picture. The grid is drawn into a small image, a quarter of the picture a side
+(a sixteenth of the pixels), and only writes what a fragment used to take from its cell: the cell's nearest and
+farthest distance and the distance at the place. The picture itself is drawn by one triangle. Each of its fragments
+reads the guide's 3 x 3 texels around its place, takes their nearest and farthest distance as its cell's range and then
+does what a grid fragment does today: finds its own place along its ray (momotori's walk and the flat-ray fix,
+unchanged), reads the colour, takes the history. No guide texel: a hole, filled as today.
+
+| Phase (15 s each) | Grid | Picture |
+|---|---|---|
+| GRID 320 | 320 cells, whole picture (reference) | by the grid |
+| GUIDE 320 | 320 cells into the guide | one triangle |
+| GUIDE 160 | 160 cells into the guide | one triangle |
+| GUIDE 80 | 80 cells into the guide | one triangle |
+
+In a GUIDE phase the log's "pass start and clear" is the grid into the guide and "its draw" is the triangle.
+
+What the result means:
+
+| RigA result | Meaning | Next |
+|---|---|---|
+| Guide grid about 1 ms, triangle 3 to 5 ms | The cost followed the grid's pixels. Fixed: ship the guide | pick the cells by picture |
+| Guide grid still 10 ms or more | The cost is per draw of this grid, whatever its pixels | drop the grid: ranges from a depth pyramid, no small triangles at all |
+| Triangle 13 ms or more | The grid fragments' code path itself is slow on RigA, not the grid | split that path into its own shader |
+
+Not the same picture as the grid, by design, in three places (to check on RigB by flicker score and by eye):
+
+- A fragment's range comes from 3 x 3 guide texels (about 12 pixels a side), not from its one cell, so more fragments
+  walk their ray and fewer take the stretched place. The place found is the ray's own in both cases.
+- A fragment on one surface takes its ray's own place after three steps from the guide's distance, where the grid gave
+  the interpolated place.
+- A cell squeezed thinner than 4 pixels in the new picture can miss the guide. Its neighbours within one texel still
+  bring its range.
+
+The guide is used for the plain rebuild only (not the refresh pair with the depth test, not the pass of the player's
+own things, not with carried motion). The guide image is bound in both sets while the grid draws into it; the grid's
+pipeline never reads it (shader constant 8 = 1), which drivers accept and the validation layer may remark on.
+
+**Not built, not tested.** The two shaders compile with glslangValidator 15.1; the C++ was written without a build PC.
