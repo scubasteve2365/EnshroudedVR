@@ -92,7 +92,8 @@ class EyeWarp {
     // costs 13 to 18 ms whatever its cells, depth state and fragment work; one triangle over the whole picture costs 3 ms there.
     // Plain rebuild only (as forkNoDepth). Set per frame by native_xr's phases. forkGpu: the GPU's name and driver, for the log.
     public:bool forkGuide=false;std::string forkGpu;
-    private:VkPipeline forkGuidePipeline{},forkCompositePipeline{};VkRenderPass forkGuidePass{};VkImage forkGuideImage{};VkDeviceMemory forkGuideMemory{};VkImageView forkGuideView{};VkFramebuffer forkGuideFramebuffer{};uint32_t forkGuideW=0,forkGuideH=0;
+    public:int forkWalkVariant=-1;   // fork lab (EVR_FORK_WALK_CYCLE=1): which of forkWalkPipes the picture's triangle uses, set by native_xr
+    private:VkPipeline forkGuidePipeline{},forkCompositePipeline{};VkPipeline forkWalkPipes[6]{};VkRenderPass forkGuidePass{};VkImage forkGuideImage{};VkDeviceMemory forkGuideMemory{};VkImageView forkGuideView{};VkFramebuffer forkGuideFramebuffer{};uint32_t forkGuideW=0,forkGuideH=0;
     VkImage forkPriv{};VkDeviceMemory forkPrivMem{};bool forkPrivFresh=true;
     TransferImage forkPrivateTarget(VkCommandBuffer c,const TransferImage& runtime){
         if(!forkPriv)makeImage(forkPriv,forkPrivMem,width,height,format,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT,"fork private rebuild image");
@@ -198,7 +199,7 @@ class EyeWarp {
         if(scratchFramebuffer)v.vkDestroyFramebuffer(v.device,scratchFramebuffer,nullptr);if(scratchView)v.vkDestroyImageView(v.device,scratchView,nullptr);
         if(scratch)v.vkDestroyImage(v.device,scratch,nullptr);if(scratchMemory)v.vkFreeMemory(v.device,scratchMemory,nullptr);
         for(unsigned i=0;i<2;++i){if(checkReadback[i])v.vkDestroyBuffer(v.device,checkReadback[i],nullptr);if(checkReadbackMemory[i])v.vkFreeMemory(v.device,checkReadbackMemory[i],nullptr);}
-        if(forkGuidePipeline)v.vkDestroyPipeline(v.device,forkGuidePipeline,nullptr);if(forkCompositePipeline)v.vkDestroyPipeline(v.device,forkCompositePipeline,nullptr);
+        for(auto& wp:forkWalkPipes)if(wp)v.vkDestroyPipeline(v.device,wp,nullptr);if(forkGuidePipeline)v.vkDestroyPipeline(v.device,forkGuidePipeline,nullptr);if(forkCompositePipeline)v.vkDestroyPipeline(v.device,forkCompositePipeline,nullptr);
         if(forkGuideFramebuffer)v.vkDestroyFramebuffer(v.device,forkGuideFramebuffer,nullptr);if(forkGuideView)v.vkDestroyImageView(v.device,forkGuideView,nullptr);if(forkGuideImage)v.vkDestroyImage(v.device,forkGuideImage,nullptr);
         if(forkGuideMemory)v.vkFreeMemory(v.device,forkGuideMemory,nullptr);if(forkGuidePass)v.vkDestroyRenderPass(v.device,forkGuidePass,nullptr);
         if(forkNoDepthPipeline)v.vkDestroyPipeline(v.device,forkNoDepthPipeline,nullptr);if(fillPipeline)v.vkDestroyPipeline(v.device,fillPipeline,nullptr);if(pipelineTested)v.vkDestroyPipeline(v.device,pipelineTested,nullptr);if(depthBufferView)v.vkDestroyImageView(v.device,depthBufferView,nullptr);if(depthBuffer)v.vkDestroyImage(v.device,depthBuffer,nullptr);if(depthBufferMemory)v.vkFreeMemory(v.device,depthBufferMemory,nullptr);
@@ -329,6 +330,14 @@ class EyeWarp {
                 Special guideSpecial=special;guideSpecial.forkGuide=2;VkSpecializationInfo guideInfo{11,specialEntries,sizeof(Special),&guideSpecial};stages[0].pSpecializationInfo=&guideInfo;stages[1].pSpecializationInfo=&guideInfo;
                 dss.depthTestEnable=VK_TRUE;dss.depthWriteEnable=VK_TRUE;dss.depthCompareOp=VK_COMPARE_OP_ALWAYS;
                 vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&forkCompositePipeline),"eye warp guide composite pipeline");
+                // fork lab (EVR_FORK_WALK_CYCLE=1): the triangle's pipeline for six walk settings, cycled by native_xr in one start
+                // (walk 0, 3, 1, 2 with 128 steps; walk 3 with 48 and 24 steps): the spec constants are fixed per pipeline
+                if([]{char w[4]{};return GetEnvironmentVariableA("EVR_FORK_WALK_CYCLE",w,sizeof w)==1&&w[0]=='1';}()){
+                    static const int32_t walks[6]{0,3,1,2,3,3},caps[6]{128,128,128,128,48,24};
+                    for(int i=0;i<6;++i){Special ws=guideSpecial;ws.forkWalk=walks[i];ws.forkWalkCap=caps[i];VkSpecializationInfo wi{11,specialEntries,sizeof(Special),&ws};
+                        stages[0].pSpecializationInfo=&wi;stages[1].pSpecializationInfo=&wi;
+                        vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&forkWalkPipes[i]),"eye warp walk variant pipeline");}
+                    stages[0].pSpecializationInfo=&guideInfo;stages[1].pSpecializationInfo=&guideInfo;}
                 guideSpecial.forkGuide=1;dss.depthTestEnable=VK_FALSE;dss.depthWriteEnable=VK_FALSE;gp.renderPass=forkGuidePass;
                 vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&forkGuidePipeline),"eye warp guide pipeline");
                 gp.renderPass=pass;stages[0].pSpecializationInfo=&sharpInfo;stages[1].pSpecializationInfo=&sharpInfo;
@@ -713,7 +722,7 @@ class EyeWarp {
                 if(forkOcc)vkCmdBeginQuery(c,forkOcc,uint32_t(2*current),0);drawPass(c,first,firstPush,0,region);if(forkOcc)vkCmdEndQuery(c,forkOcc,uint32_t(2*current));if(first!=eye)++drawsFromOther;forkMark(c,1);forkMark(c,2);forkMark(c,3);
             }else{
             if(forkGuideNow){   // fork: the picture by one triangle that reads the guide ("its draw"); the hole fill after it as ever
-                v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,forkCompositePipeline);
+                v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,forkWalkVariant>=0&&forkWalkVariant<6&&forkWalkPipes[forkWalkVariant]?forkWalkPipes[forkWalkVariant]:forkCompositePipeline);
                 if(forkOcc)vkCmdBeginQuery(c,forkOcc,uint32_t(2*current),0);drawPass(c,first,firstPush,3,region);if(forkOcc)vkCmdEndQuery(c,forkOcc,uint32_t(2*current));if(first!=eye)++drawsFromOther;forkMark(c,1);
             }else{
             if(forkOcc)vkCmdBeginQuery(c,forkOcc,uint32_t(2*current),0);drawPass(c,first,firstPush,0,region);if(forkOcc)vkCmdEndQuery(c,forkOcc,uint32_t(2*current));if(first!=eye)++drawsFromOther;forkMark(c,1);

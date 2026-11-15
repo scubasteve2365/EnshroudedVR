@@ -1570,7 +1570,20 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
         else forkPhaseAt=0;
         const bool forkSkipRebuild=false;
         if(state.warp){state.warp->forkUsePrivate=false;const bool phased=forkOffOn&&forkAlt&&forkPhaseAt&&state.warpFromOther;
-            state.warp->forkNoDepth=false;state.warp->forkGuide=phased?forkPhase>=1:(forkGuideOn&&forkAlt&&state.warpFromOther);if(phased&&!forkCellsPinned)state.warp->cells=forkPhaseCells[forkPhase];}
+            state.warp->forkNoDepth=false;state.warp->forkGuide=phased?forkPhase>=1:(forkGuideOn&&forkAlt&&state.warpFromOther);
+            {   // fork lab (EVR_FORK_WALK_CYCLE=1): the guide's triangle cycles six walk settings, 15 s each; each one's XR rate, GPU per step
+                // and pixels go to gpu_timing.log when it ends (EyeWarp::forkWalkPipes)
+                static const bool cyc=[]{char w[4]{};return GetEnvironmentVariableA("EVR_FORK_WALK_CYCLE",w,sizeof w)==1&&w[0]=='1';}();
+                static const char* const names[6]{"WALK 0","WALK 3","WALK 1","WALK 2","WALK 3 CAP 48","WALK 3 CAP 24"};
+                static int vi=-1;static uint64_t at=0,frames=0;
+                if(cyc&&forkAlt&&!phased){const int now=int((forkNow/15000)%6);++frames;
+                    if(vi<0){vi=now;at=forkNow;frames=0;state.warp->forkStepReset();}
+                    else if(now!=vi){char t[160];std::snprintf(t,sizeof t,"Alternate eye, %s for %.1f s: %llu XR frames, %.1f XR frames/s",names[vi],(forkNow-at)/1000.0,(unsigned long long)frames,frames*1000.0/double(std::max<uint64_t>(1,forkNow-at)));
+                        forkSubmitTiming::line(t);forkSubmitTiming::line(std::string("  that phase, GPU per step: ")+state.warp->forkStepSummary());forkSubmitTiming::line(std::string("  that phase, ")+state.warp->forkOccSummary());
+                        state.warp->forkStepReset();vi=now;at=forkNow;frames=0;}
+                    state.warp->forkWalkVariant=vi;}
+                else{vi=-1;state.warp->forkWalkVariant=-1;}
+            }if(phased&&!forkCellsPinned)state.warp->cells=forkPhaseCells[forkPhase];}
         for(uint32_t eye=0;eye<2;++eye){
             if(forkSkipRebuild||(eyes>>eye&1)||!xr.eyeWarpable(eye)||!state.warp||state.warpFailed)continue;
             try{
