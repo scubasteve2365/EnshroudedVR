@@ -1,0 +1,8 @@
+fpsVR per phase, 0.1.28 on RigA (History_1794757493, lag -1 s, mean fps mismatch 1.1)
+  phase ending 15:45:34 GUIDE 320  log  51.6 XR fps | fpsVR 12 s: fps 53.0 gpu  18.3 ms cpu  32.8 ms gpu  96%
+  phase ending 15:45:49 GUIDE 160  log  51.9 XR fps | fpsVR 13 s: fps 53.0 gpu  18.1 ms cpu  32.5 ms gpu  96%
+  phase ending 15:46:04 GUIDE 80   log  51.9 XR fps | fpsVR 13 s: fps 53.0 gpu  18.1 ms cpu  32.8 ms gpu  96%
+  phase ending 15:46:19 GRID 320   log  38.1 XR fps | fpsVR 13 s: fps 38.9 gpu  26.2 ms cpu  40.6 ms gpu  97%
+  phase ending 15:46:34 GUIDE 320  log  51.9 XR fps | fpsVR 13 s: fps 53.0 gpu  18.4 ms cpu  32.5 ms gpu  96%
+  phase ending 15:46:49 GUIDE 160  log  51.9 XR fps | fpsVR 13 s: fps 53.0 gpu  18.2 ms cpu  32.6 ms gpu  96%
+  phase ending 15:47:04 GUIDE 80   log  51.7 XR fps | fpsVR 13 s: fps 52.8 gpu  18.2 ms cpu  32.9 ms gpu  96%

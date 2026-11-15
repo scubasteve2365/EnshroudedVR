@@ -1253,3 +1253,11 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   320 or 80. GUIDE 80 edges look about as stepped as GRID 320. Not checked: held staff and grass (the lab spot is indoors,
   nothing in hand).
 - Handed to RigA as 0.1.28.
+
+### Steve's 0.1.28 run on RigA (2026-11-15 15:45): the guide helps, the fragment path is the cost
+
+- docs/riga_runs/0.1.28/README.md. RigA `GPU: NVIDIA GeForce RTX 5090, driver 621.14 (raw 2604892160), Vulkan 1.4.357`
+  (RigB 621.01). GUIDE 320 / 160 / 80: 51.6 to 51.9 XR fps, guide grid 0.02 to 0.05 ms, the triangle 10.5 ms, fpsVR GPU
+  18.1 to 18.4 ms at 96 %. GRID 320: 38.1 XR fps, its draw 17.6 ms, fpsVR 26.2 ms. Steve: no phase fixed the performance.
+- The grid itself costs almost nothing on RigA; the grid-mode fragment path over the picture costs 10.5 ms there against
+  1.28 on RigB. No new build; the review thread decides.
