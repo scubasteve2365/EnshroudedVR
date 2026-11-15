@@ -1228,3 +1228,28 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
 - So a 16 x smaller grid saves only about 4.6 ms of 17.6, and depth state and draw order save nothing. About 12.5 ms of the
   grid draw does not depend on vertex count, pixels, depth or the target; the same shader's fill mode over the whole
   picture costs 3.0 ms. Next step is the review thread's call; no new probe built.
+
+### 0.1.28, the guide (docs/ALT_EYE_REVIEW.md "Second round", 2026-11-15)
+
+- From the review branch (2bef5a2, merged fast-forward); built on RigB with no changes; version 0.1.28. Phases in Alternate
+  eye, 15 s each: GRID 320 (reference), GUIDE 320, GUIDE 160, GUIDE 80. In GUIDE phases "pass start and clear" is the grid
+  into the quarter-size guide image, "its draw" the one triangle over the picture. gpu_timing.log now has a "GPU:" line.
+- RigB: `GPU: NVIDIA GeForce RTX 4090, driver 621.01 (raw 2604679168), Vulkan 1.4.357` (nvidia-smi: 621.01). RigA was
+  32.0.16.2114 (about 621.14) on 2026-11-12, from the deadlock report; 0.1.28 will log it.
+- RigB, one start 15:35 to 15:38 (lab ini, eye 4200 x 3652), evidence C:\VRLab\evidence\EnshroudedVR\2026-11-15\guide028:
+
+  | Phase | XR fps | guide grid ("clear") ms | its draw ms | hole fill ms | pixels first / fill |
+  |---|---|---|---|---|---|
+  | GRID 320 | 52.9 to 53.1 | 0.02 (plain clear) | 1.57 to 1.59 | 0.06 to 0.11 | 0.99 / 0.01 |
+  | GUIDE 320 | 53.8 to 53.9 | 0.05 to 0.06 | 1.28 to 1.29 | 0.05 to 0.10 | 0.99 / 0.01 |
+  | GUIDE 160 | 53.5 to 53.8 | 0.04 | 1.28 to 1.29 | 0.05 to 0.11 | 0.99 / 0.01 |
+  | GUIDE 80 | 53.6 to 53.7 | 0.04 | 1.28 | 0.05 to 0.13 | 0.99 / 0.01 |
+
+- Flicker (rebuilt / drawn flip ratio, 8-frame seq captures, captures.json): about 1.0 in every phase, standing and
+  walking (0.87 to 1.14 away from phase boundaries); no phase stands out.
+- Pictures (stand_full.png, stand_edges.png, walk_edges.png, neck_all.png): whole in every GUIDE phase; character present
+  and whole; GUIDE 320 looks like GRID 320. Defect: GUIDE 160 capture stand01_153551 shows a dark square (about 20 x 15 px
+  in the 1400 px crop) on the character's neck in both rebuilt frames; not in the other GUIDE 160 capture, nor in GUIDE
+  320 or 80. GUIDE 80 edges look about as stepped as GRID 320. Not checked: held staff and grass (the lab spot is indoors,
+  nothing in hand).
+- Handed to RigA as 0.1.28.
