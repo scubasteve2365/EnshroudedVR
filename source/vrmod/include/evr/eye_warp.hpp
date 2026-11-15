@@ -79,6 +79,13 @@ class EyeWarp {
     // image (RigA: the first picture's draw costs about 16.5 ms whatever its pixels or shader; suspect: its first write into the
     // runtime's image waits). forkUsePrivate is set per frame by native_xr's phases.
     public:bool forkUsePrivate=false;private:
+    // fork (scubasteve2365) 2026-11-15, review build: the three things that set the slow grid draw apart from the hole fill of the
+    // same pass (fast on RigA with the same pictures and target) are its vertex count, its depth writes and its place as the
+    // pass's first draw. forkNoDepth: the hole fill drawn first over the whole picture, then the grid with no depth test and no
+    // depth write (same picture: the fill shows where the grid's fragments are left out). Set per frame by native_xr's phases.
+    public:bool forkNoDepth=false;
+    void forkStepReset(){for(auto& x:forkStepSum)x=0;forkBeginSum=forkDrawSum=0;forkStepCnt=0;forkOccSum[0]=forkOccSum[1]=0;forkOccCnt=0;}
+    private:VkPipeline forkNoDepthPipeline{};
     VkImage forkPriv{};VkDeviceMemory forkPrivMem{};bool forkPrivFresh=true;
     TransferImage forkPrivateTarget(VkCommandBuffer c,const TransferImage& runtime){
         if(!forkPriv)makeImage(forkPriv,forkPrivMem,width,height,format,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT,"fork private rebuild image");
@@ -184,7 +191,7 @@ class EyeWarp {
         if(scratchFramebuffer)v.vkDestroyFramebuffer(v.device,scratchFramebuffer,nullptr);if(scratchView)v.vkDestroyImageView(v.device,scratchView,nullptr);
         if(scratch)v.vkDestroyImage(v.device,scratch,nullptr);if(scratchMemory)v.vkFreeMemory(v.device,scratchMemory,nullptr);
         for(unsigned i=0;i<2;++i){if(checkReadback[i])v.vkDestroyBuffer(v.device,checkReadback[i],nullptr);if(checkReadbackMemory[i])v.vkFreeMemory(v.device,checkReadbackMemory[i],nullptr);}
-        if(fillPipeline)v.vkDestroyPipeline(v.device,fillPipeline,nullptr);if(pipelineTested)v.vkDestroyPipeline(v.device,pipelineTested,nullptr);if(depthBufferView)v.vkDestroyImageView(v.device,depthBufferView,nullptr);if(depthBuffer)v.vkDestroyImage(v.device,depthBuffer,nullptr);if(depthBufferMemory)v.vkFreeMemory(v.device,depthBufferMemory,nullptr);
+        if(forkNoDepthPipeline)v.vkDestroyPipeline(v.device,forkNoDepthPipeline,nullptr);if(fillPipeline)v.vkDestroyPipeline(v.device,fillPipeline,nullptr);if(pipelineTested)v.vkDestroyPipeline(v.device,pipelineTested,nullptr);if(depthBufferView)v.vkDestroyImageView(v.device,depthBufferView,nullptr);if(depthBuffer)v.vkDestroyImage(v.device,depthBuffer,nullptr);if(depthBufferMemory)v.vkFreeMemory(v.device,depthBufferMemory,nullptr);
         if(extrasMapped)v.vkUnmapMemory(v.device,extrasMemory);if(extras)v.vkDestroyBuffer(v.device,extras,nullptr);if(extrasMemory)v.vkFreeMemory(v.device,extrasMemory,nullptr);
         if(pipeline)v.vkDestroyPipeline(v.device,pipeline,nullptr);if(layout)v.vkDestroyPipelineLayout(v.device,layout,nullptr);if(pass)v.vkDestroyRenderPass(v.device,pass,nullptr);
         if(depthPipeline)v.vkDestroyPipeline(v.device,depthPipeline,nullptr);if(depthCopyLayout)v.vkDestroyPipelineLayout(v.device,depthCopyLayout,nullptr);if(depthPass)v.vkDestroyRenderPass(v.device,depthPass,nullptr);
@@ -279,6 +286,8 @@ class EyeWarp {
             vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&pipelineTested),"eye warp tested pipeline");
             dss.depthWriteEnable=VK_FALSE;dss.depthCompareOp=VK_COMPARE_OP_LESS;   // the hole fill at depth 0.5: only where the grid drew nothing
             vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&fillPipeline),"eye warp fill pipeline");
+            dss.depthTestEnable=VK_FALSE;dss.depthWriteEnable=VK_FALSE;dss.depthCompareOp=VK_COMPARE_OP_ALWAYS;   // fork: the grid with no depth test or write (forkNoDepth)
+            vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&forkNoDepthPipeline),"eye warp grid pipeline without depth");
         }catch(...){for(auto m:modules)if(m)v.vkDestroyShaderModule(v.device,m,nullptr);throw;}
         for(auto m:modules)v.vkDestroyShaderModule(v.device,m,nullptr);
         // The depth copy pass: R32 colour attachment, left in SHADER_READ_ONLY for the warp.
@@ -611,7 +620,10 @@ class EyeWarp {
         VkRenderPassBeginInfo r{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};r.renderPass=pass;r.framebuffer=t.framebuffer;r.renderArea={{0,0},{width,height}};r.clearValueCount=2;r.pClearValues=clear.data();
         v.vkCmdBeginRenderPass(c,&r,VK_SUBPASS_CONTENTS_INLINE);v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,depthTested?pipelineTested:pipeline);
         VkViewport viewport{0,0,float(width),float(height),0,1};VkRect2D scissor{{0,0},{width,height}};
-        v.vkCmdSetViewport(c,0,1,&viewport);v.vkCmdSetScissor(c,0,1,&scissor);forkMark(c,7);
+        v.vkCmdSetViewport(c,0,1,&viewport);v.vkCmdSetScissor(c,0,1,&scissor);
+        // fork: forkNoDepth applies to the plain rebuild only (no depth-tested refresh pair, no pass of the player's own things)
+        const bool forkNoDepthNow=forkNoDepth&&filled&&!depthTested&&forkNoDepthPipeline&&!(ownSettings().within>0.f&&firstAt);
+        if(!forkNoDepthNow)forkMark(c,7);
         if(filled){
             // the player's own things (ownSettings): a kept picture carried on by the walk leaves them out (separation 1, or 3 by the
             // distance alone when its frame gave no motion), and the first's are drawn after it, uncarried (separation 2 / 4)
@@ -638,6 +650,13 @@ class EyeWarp {
                 const float f=std::strtof(v,nullptr);return std::isfinite(f)&&f>=0.f&&f<=1000.f?f:-1.f;}();
             e[41]=historyBox;
             e[42]=first==eye?forkOwnMovingOut():0.f;e[43]=forkMaskNow();forkPendingMask=int(e[43]);   // fork (scubasteve2365): mode 3, what moves by itself from the other eye (eye_warp.frag)
+            if(forkNoDepthNow){
+                // the hole fill first, over the whole picture (the cleared depth 1 lets its 0.5 through everywhere); mark 7 after it, so
+                // "pass start and clear" holds the clears and the fill, and "its draw" the grid alone
+                v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,fillPipeline);if(forkOcc)vkCmdBeginQuery(c,forkOcc,uint32_t(2*current+1),0);drawPass(c,second,secondPush,3,region);if(forkOcc)vkCmdEndQuery(c,forkOcc,uint32_t(2*current+1));++fills;forkMark(c,7);
+                v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,forkNoDepthPipeline);
+                if(forkOcc)vkCmdBeginQuery(c,forkOcc,uint32_t(2*current),0);drawPass(c,first,firstPush,0,region);if(forkOcc)vkCmdEndQuery(c,forkOcc,uint32_t(2*current));if(first!=eye)++drawsFromOther;forkMark(c,1);forkMark(c,2);forkMark(c,3);
+            }else{
             if(forkOcc)vkCmdBeginQuery(c,forkOcc,uint32_t(2*current),0);drawPass(c,first,firstPush,0,region);if(forkOcc)vkCmdEndQuery(c,forkOcc,uint32_t(2*current));if(first!=eye)++drawsFromOther;forkMark(c,1);
             // without the depth test (the painter's order, pipeline): they lie before the world wherever they are found, and a world
             // cell over their edge carries a depth blended between its corners - with the test it won over them along the edge (the
@@ -655,6 +674,7 @@ class EyeWarp {
             forkMark(c,2);
             // the holes: the other kept picture, each hole's ray checked against the first (mode 2, shaders/eye_warp.frag)
             v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,fillPipeline);if(forkOcc)vkCmdBeginQuery(c,forkOcc,uint32_t(2*current+1),0);drawPass(c,second,secondPush,3,region);if(forkOcc)vkCmdEndQuery(c,forkOcc,uint32_t(2*current+1));++fills;forkMark(c,3);
+            }   // fork: forkNoDepthNow
         }else if(kept[first].valid){{auto* e0=static_cast<float*>(extrasMapped)+size_t(2*current+eye)*64;e0[42]=0.f;}   // fork: no stale mode 3 flag
             drawPass(c,first,constants(kept[first],now,0,firstAt,firstMotion),0,uint32_t(2*current+eye));if(first!=eye)++drawsFromOther;}
         v.vkCmdEndRenderPass(c);forkMark(c,4);

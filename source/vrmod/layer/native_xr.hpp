@@ -1546,16 +1546,26 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
         // out shows its last picture at its own pose, momotori's plain alternate eye); each phase's XR frame rate goes to
         // logs\gpu_timing.log. EVR_FORK_REBUILD_OFFON=0: always rebuilt.
         static const bool forkOffOn=[]{char v[4]{};return !(GetEnvironmentVariableA("EVR_FORK_REBUILD_OFFON",v,sizeof v)==1&&v[0]=='0');}();
-        // 0.1.26: three 20 s phases: rebuilt into the headset's image (DIRECT), OFF, rebuilt into a private image and copied (PRIVATE)
+        // Review build (2026-11-15): four 15 s phases, each a whole picture. The slow thing on RigA is the grid draw of the rebuild's
+        // first picture; the hole fill of the same pass is fast there with the same pictures and target. What sets the grid apart:
+        // its vertex count (320 x 320 cells, 614,400 vertices with depth reads), its depth writes, its place as the first draw.
+        // GRID 320 (as before), GRID 160 and GRID 80 (a quarter and a sixteenth of the vertices; the fragments still find their own
+        // place, shaders/eye_warp.frag), NO DEPTH 320 (EyeWarp::forkNoDepth: fill first, then the grid without depth test or write).
+        // Each phase's XR rate, GPU time per step and pixel counts go to logs\gpu_timing.log when it ends. EVR_FORK_REBUILD_OFFON=0:
+        // no phases. EVR_EYE_WARP_CELLS set: the cells stay as set (the NO DEPTH phase still comes).
         const bool forkAlt=eyes==1||eyes==2;static int forkPhase=-1;static uint64_t forkPhaseAt=0,forkPhaseFrames=0;
-        const uint64_t forkNow=GetTickCount64();static const char* const forkPhaseName[3]{"DIRECT","OFF","PRIVATE"};
-        if(forkOffOn&&forkAlt){++forkPhaseFrames;const int ph=int((forkNow/20000)%3);
-            if(!forkPhaseAt){forkPhaseAt=forkNow;forkPhase=ph;forkPhaseFrames=0;}
+        const uint64_t forkNow=GetTickCount64();static const char* const forkPhaseName[4]{"GRID 320","GRID 160","GRID 80","NO DEPTH 320"};
+        static const unsigned forkPhaseCells[4]{320,160,80,320};static const bool forkCellsPinned=std::getenv("EVR_EYE_WARP_CELLS")!=nullptr;
+        if(forkOffOn&&forkAlt){++forkPhaseFrames;const int ph=int((forkNow/15000)%4);
+            if(!forkPhaseAt){forkPhaseAt=forkNow;forkPhase=ph;forkPhaseFrames=0;if(state.warp)state.warp->forkStepReset();}
             else if(ph!=forkPhase){char t[160];std::snprintf(t,sizeof t,"Alternate eye, rebuild %s for %.1f s: %llu XR frames, %.1f XR frames/s",forkPhaseName[forkPhase],(forkNow-forkPhaseAt)/1000.0,
-                (unsigned long long)forkPhaseFrames,forkPhaseFrames*1000.0/double(std::max<uint64_t>(1,forkNow-forkPhaseAt)));forkSubmitTiming::line(t);forkPhaseAt=forkNow;forkPhase=ph;forkPhaseFrames=0;}}
+                (unsigned long long)forkPhaseFrames,forkPhaseFrames*1000.0/double(std::max<uint64_t>(1,forkNow-forkPhaseAt)));forkSubmitTiming::line(t);
+                if(state.warp){forkSubmitTiming::line(std::string("  that phase, GPU per step: ")+state.warp->forkStepSummary());forkSubmitTiming::line(std::string("  that phase, ")+state.warp->forkOccSummary());state.warp->forkStepReset();}
+                forkPhaseAt=forkNow;forkPhase=ph;forkPhaseFrames=0;}}
         else forkPhaseAt=0;
-        const bool forkSkipRebuild=forkOffOn&&forkAlt&&forkPhaseAt&&forkPhase==1;
-        if(state.warp)state.warp->forkUsePrivate=forkOffOn&&forkAlt&&forkPhaseAt&&forkPhase==2;
+        const bool forkSkipRebuild=false;
+        if(state.warp){state.warp->forkUsePrivate=false;const bool phased=forkOffOn&&forkAlt&&forkPhaseAt&&state.warpFromOther;
+            state.warp->forkNoDepth=phased&&forkPhase==3;if(phased&&!forkCellsPinned)state.warp->cells=forkPhaseCells[forkPhase];}
         for(uint32_t eye=0;eye<2;++eye){
             if(forkSkipRebuild||(eyes>>eye&1)||!xr.eyeWarpable(eye)||!state.warp||state.warpFailed)continue;
             try{
