@@ -61,7 +61,8 @@
         forkUseSlot(capture);
         if (capture) ensureReadback();
         beginCommands();
-        recordEye(cmd, eye, runtime, now, false, kept[1 - eye].valid, keptAt, nullptr, motion, 0, capture);
+        if (forkUsePrivate && !capture) { const auto t = forkPrivateTarget(cmd, runtime); recordEye(cmd, eye, t, now, false, kept[1 - eye].valid, keptAt, nullptr, motion, 0, false); forkCopyPrivate(cmd, runtime); }
+        else recordEye(cmd, eye, runtime, now, false, kept[1 - eye].valid, keptAt, nullptr, motion, 0, capture);
         return submitCommands(capture || wait, capture);
     }
 

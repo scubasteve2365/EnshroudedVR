@@ -1181,3 +1181,15 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
 - 0.1.25: occlusion queries around the first picture and the hole fill, "pixels drawn per rebuild" in gpu_timing.log.
   RigB (his ini and settings): first picture 15.06 M samples, 0.98 times the eye image (4200 x 3652), hole fill 0.02 times;
   the draw 1.69 ms. Handed off 13:52 RigB time.
+
+### Steve's 0.1.25 run (2026-11-15 13:54 RigA time): not overdraw; a near-constant cost
+
+- Pixels drawn per rebuild (occlusion queries): first picture 9.32 to 9.34 M, 0.88 times the eye image (now 3496 x 3040),
+  hole fill 0.13 times; per step: first picture's draw 16.80 ms. Alternate eye ON 35.9 to 38.2, OFF 72.0 XR fps.
+- 0.1.24 (eye 3756 x 3264, 12.3 M px): the draw 16.25 ms; 0.1.25 (10.6 M px, 14 % fewer): 16.80 ms. With 0.1.17/0.1.18 the
+  shader's work changed nothing either. So the draw costs about one 60 Hz period whatever its pixels and shader: it stalls.
+  Suspect: its first write into the runtime's (SteamVR's, shared with the compositor) image waits.
+- 0.1.26: in Alternate eye three 20 s phases: DIRECT (rebuilt into the headset's image), OFF, PRIVATE (rebuilt into the mod's
+  own image of the same size, then vkCmdCopyImage into the headset's image); fps per phase in gpu_timing.log. RigB: DIRECT
+  53.4 to 53.6, OFF 59.4, PRIVATE 53.4 XR fps, no eye_warp_failed. Not verified by picture on RigB: the PRIVATE phase's eye.
+  Handed off 14:03 RigB time.

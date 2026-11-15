@@ -1546,14 +1546,16 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
         // out shows its last picture at its own pose, momotori's plain alternate eye); each phase's XR frame rate goes to
         // logs\gpu_timing.log. EVR_FORK_REBUILD_OFFON=0: always rebuilt.
         static const bool forkOffOn=[]{char v[4]{};return !(GetEnvironmentVariableA("EVR_FORK_REBUILD_OFFON",v,sizeof v)==1&&v[0]=='0');}();
-        const bool forkAlt=eyes==1||eyes==2;static bool forkPhaseOff=false;static uint64_t forkPhaseAt=0,forkPhaseFrames=0;
-        const uint64_t forkNow=GetTickCount64();
-        if(forkOffOn&&forkAlt){++forkPhaseFrames;const bool off=(forkNow/20000)%2==1;
-            if(!forkPhaseAt){forkPhaseAt=forkNow;forkPhaseOff=off;forkPhaseFrames=0;}
-            else if(off!=forkPhaseOff){char t[160];std::snprintf(t,sizeof t,"Alternate eye, rebuild %s for %.1f s: %llu XR frames, %.1f XR frames/s",forkPhaseOff?"OFF":"ON",(forkNow-forkPhaseAt)/1000.0,
-                (unsigned long long)forkPhaseFrames,forkPhaseFrames*1000.0/double(std::max<uint64_t>(1,forkNow-forkPhaseAt)));forkSubmitTiming::line(t);forkPhaseAt=forkNow;forkPhaseOff=off;forkPhaseFrames=0;}}
+        // 0.1.26: three 20 s phases: rebuilt into the headset's image (DIRECT), OFF, rebuilt into a private image and copied (PRIVATE)
+        const bool forkAlt=eyes==1||eyes==2;static int forkPhase=-1;static uint64_t forkPhaseAt=0,forkPhaseFrames=0;
+        const uint64_t forkNow=GetTickCount64();static const char* const forkPhaseName[3]{"DIRECT","OFF","PRIVATE"};
+        if(forkOffOn&&forkAlt){++forkPhaseFrames;const int ph=int((forkNow/20000)%3);
+            if(!forkPhaseAt){forkPhaseAt=forkNow;forkPhase=ph;forkPhaseFrames=0;}
+            else if(ph!=forkPhase){char t[160];std::snprintf(t,sizeof t,"Alternate eye, rebuild %s for %.1f s: %llu XR frames, %.1f XR frames/s",forkPhaseName[forkPhase],(forkNow-forkPhaseAt)/1000.0,
+                (unsigned long long)forkPhaseFrames,forkPhaseFrames*1000.0/double(std::max<uint64_t>(1,forkNow-forkPhaseAt)));forkSubmitTiming::line(t);forkPhaseAt=forkNow;forkPhase=ph;forkPhaseFrames=0;}}
         else forkPhaseAt=0;
-        const bool forkSkipRebuild=forkOffOn&&forkAlt&&forkPhaseAt&&forkPhaseOff;
+        const bool forkSkipRebuild=forkOffOn&&forkAlt&&forkPhaseAt&&forkPhase==1;
+        if(state.warp)state.warp->forkUsePrivate=forkOffOn&&forkAlt&&forkPhaseAt&&forkPhase==2;
         for(uint32_t eye=0;eye<2;++eye){
             if(forkSkipRebuild||(eyes>>eye&1)||!xr.eyeWarpable(eye)||!state.warp||state.warpFailed)continue;
             try{

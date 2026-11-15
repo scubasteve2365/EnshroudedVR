@@ -75,6 +75,22 @@ class EyeWarp {
     std::string forkStepSummary()const{if(!forkStepCnt)return "no marks";char s[320];const double n=double(forkStepCnt);
         std::snprintf(s,sizeof s,"first picture %.2f (pass start and clear %.2f, its draw %.2f), own things %.2f, hole fill %.2f, pass end %.2f, edge tint %.2f, rest %.2f ms (%llu rebuilds)",
             forkStepSum[0]/n,forkBeginSum/n,forkDrawSum/n,forkStepSum[1]/n,forkStepSum[2]/n,forkStepSum[3]/n,forkStepSum[4]/n,forkStepSum[5]/n,(unsigned long long)forkStepCnt);return s;}
+    // fork (scubasteve2365) 2026-11-15, 0.1.26 diagnostic: the rebuild drawn into a private image, then copied into the headset's
+    // image (RigA: the first picture's draw costs about 16.5 ms whatever its pixels or shader; suspect: its first write into the
+    // runtime's image waits). forkUsePrivate is set per frame by native_xr's phases.
+    public:bool forkUsePrivate=false;private:
+    VkImage forkPriv{};VkDeviceMemory forkPrivMem{};bool forkPrivFresh=true;
+    TransferImage forkPrivateTarget(VkCommandBuffer c,const TransferImage& runtime){
+        if(!forkPriv)makeImage(forkPriv,forkPrivMem,width,height,format,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT,"fork private rebuild image");
+        if(forkPrivFresh){barrier(c,forkPriv,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,0,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);forkPrivFresh=false;}
+        TransferImage t=runtime;t.image=forkPriv;t.layout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;t.usage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT;return t;}
+    void forkCopyPrivate(VkCommandBuffer c,const TransferImage& runtime){
+        barrier(c,forkPriv,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_ACCESS_TRANSFER_READ_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT);
+        barrier(c,runtime.image,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT);
+        VkImageCopy r{};r.srcSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};r.dstSubresource=r.srcSubresource;r.extent={width,height,1};
+        v.vkCmdCopyImage(c,forkPriv,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,runtime.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&r);
+        barrier(c,runtime.image,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,VK_ACCESS_COLOR_ATTACHMENT_READ_BIT|VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+        barrier(c,forkPriv,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_ACCESS_TRANSFER_READ_BIT,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);}
     void forkUseSlot(bool capture){static const bool ring=[]{char v[4]{};return !(GetEnvironmentVariableA("EVR_FORK_REBUILD_RING",v,sizeof v)==1&&v[0]=='0');}();
         if(capture||!ring){use(0);waitDraw();return;}
         use(1+ringNext);ringNext=(ringNext+1)%(slotCount-1);waitDraw();}
@@ -469,7 +485,8 @@ class EyeWarp {
         forkUseSlot(capture);(void)frame;
         if(capture)ensureReadback();
         beginCommands();
-        recordEye(cmd,eye,runtime,now,fromOther,fromOther,keptAt,nullptr,0,0,capture);
+        if(forkUsePrivate&&!capture){const auto t=forkPrivateTarget(cmd,runtime);recordEye(cmd,eye,t,now,fromOther,fromOther,keptAt,nullptr,0,0,false);forkCopyPrivate(cmd,runtime);}
+        else recordEye(cmd,eye,runtime,now,fromOther,fromOther,keptAt,nullptr,0,0,capture);
         return submitCommands(capture||wait,capture);
     }
     int shotEye=-1;uint64_t shotTag=0;   // the eye to copy into the next shot in the next draw, and the shot's tag (the refresh)
