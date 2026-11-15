@@ -1,0 +1,25 @@
+14:04:25  VR start (fork startup log): the first 5 minutes, every 5 s
+14:04:25  memory: RAM free 15.1 of 31.6 GB, commit 37.2 of 94.6 GB (pagefile about 63.0 GB), disk free C: 40.3 GB, G: 6.9 GB
+14:04:25  C++ runtime: C:\WINDOWS\SYSTEM32\MSVCP140.dll 14.51.36247.0
+14:04:25  C++ runtime: C:\WINDOWS\SYSTEM32\VCRUNTIME140.dll 14.51.36247.0
+14:04:25  C++ runtime: C:\WINDOWS\SYSTEM32\VCRUNTIME140_1.dll 14.51.36247.0
+14:04:27  OpenXR instance extensions (42): XR_KHR_vulkan_enable XR_KHR_vulkan_enable2 XR_KHR_D3D11_enable XR_KHR_D3D12_enable XR_KHR_opengl_enable XR_KHR_win32_convert_performance_counter_time XR_EXT_win32_appcontainer_compatible XR_KHR_binding_modification XR_KHR_composition_layer_depth XR_KHR_locate_spaces XR_KHR_visibility_mask XR_EXT_active_action_set_priority XR_EXT_dpad_binding XR_EXT_eye_gaze_interaction XR_EXT_frame_composition_report XR_EXT_hand_interaction XR_EXT_hand_tracking XR_EXT_hand_tracking_data_source XR_EXT_hand_joints_motion_range XR_EXT_hp_mixed_reality_controller XR_EXT_local_floor XR_EXT_palm_pose XR_EXT_uuid XR_EXT_user_presence XR_EXT_view_configuration_views_change XR_EXT_render_model XR_EXT_interaction_render_model XR_EXT_interaction_profile_battery_state_display XR_FB_display_refresh_rate XR_HTC_vive_cosmos_controller_interaction XR_HTC_vive_focus3_controller_interaction XR_HTC_vive_wrist_tracker_interaction XR_MND_headless XR_VALVE_analog_threshold XR_META_performance_metrics XR_VALVE_timing_utils XR_META_recommended_layer_resolution XR_HTCX_vive_tracker_interaction XR_KHR_generic_controller XR_VALVE_frame_controller_interaction XR_VALVE_app_space_delta_pose XR_EXT_debug_utils
+14:04:27  OpenXR environment blend modes: opaque
+14:04:27  Windows HDR: \\.\DISPLAY1 HDR off (8 bits)
+14:04:30  t+5 s: session unknown, frames ended 0, game presents 0, game 0 fps, headset frames 0 fps, CPU 2%
+14:04:30  game screen: format 37 (8-bit), colour space 0, 1920 x 1080
+14:04:32  xrCreateSession ...
+14:04:32  xrCreateSession returned
+14:04:32  eye size: 3496 x 3040 per eye (the headset software asks for 3496 x 3040, Resolution 100%)
+14:04:32  session state 1 (idle), frames ended 0, game presents 31
+14:04:32  session state 2 (ready), frames ended 0, game presents 31
+14:04:33  session state 3 (synchronized), frames ended 1, game presents 32
+14:04:33  session state 4 (visible), frames ended 1, game presents 32
+14:04:35  t+10 s: session visible, frames ended 137, game presents 167, game 33 fps, headset frames 27 fps, CPU 3%
+14:04:40  t+15 s: session visible, frames ended 482, game presents 512, game 68 fps, headset frames 68 fps, CPU 1%
+14:04:45  t+20 s: session visible, frames ended 842, game presents 872, game 71 fps, headset frames 71 fps, CPU 2%
+14:04:50  t+25 s: session visible, frames ended 1202, game presents 1232, game 71 fps, headset frames 71 fps, CPU 1%
+14:04:51  session state 5 (focused), frames ended 1301, game presents 1332
+14:04:55  t+30 s: session focused, frames ended 1562, game presents 1592, game 71 fps, headset frames 71 fps, CPU 1%
+14:04:55    memory: RAM free 12.7 of 31.6 GB, commit 45.3 of 94.6 GB (pagefile about 63.0 GB), disk free C: 40.3 GB, G: 6.9 GB
+14:05:00  t+35 s: session focused, frames ended 1921, game presents 1951, game 71 fps, headset frames 71 fps, CPU 1%

@@ -1,0 +1,24 @@
+09:35:52  game GPU: 80 batches over 964 ms, busy 10.8 ms (1 %), largest batch 1.41 ms
+09:36:02  game GPU: 794 batches over 1000 ms, busy 124.7 ms (12 %), largest batch 2.55 ms
+09:36:33  game GPU: 77 batches over 965 ms, busy 10.9 ms (1 %), largest batch 1.51 ms
+09:36:43  game GPU: 660 batches over 987 ms, busy 35.1 ms (4 %), largest batch 1.58 ms
+09:36:53  game GPU: 1066 batches over 1001 ms, busy 277.6 ms (28 %), largest batch 7.04 ms
+09:37:03  game GPU: 952 batches over 1010 ms, busy 773.2 ms (77 %), largest batch 16.62 ms
+09:37:13  game GPU: 1102 batches over 998 ms, busy 926.7 ms (93 %), largest batch 16.53 ms
+09:37:23  game GPU: 1102 batches over 999 ms, busy 925.5 ms (93 %), largest batch 17.80 ms
+09:37:33  game GPU: 1077 batches over 1002 ms, busy 917.1 ms (92 %), largest batch 18.06 ms
+09:37:43  game GPU: 700 batches over 1000 ms, busy 961.4 ms (96 %), largest batch 17.68 ms
+09:37:45  eye rebuild GPU: last 17.09 ms, mean 15.80 ms, max 18.16 ms (600 rebuilt frames)
+09:37:53  game GPU: 702 batches over 991 ms, busy 952.7 ms (96 %), largest batch 17.24 ms
+09:38:00  eye rebuild GPU: last 15.37 ms, mean 15.82 ms, max 18.16 ms (1200 rebuilt frames)
+09:38:03  game GPU: 700 batches over 987 ms, busy 950.2 ms (96 %), largest batch 17.87 ms
+09:38:13  game GPU: 703 batches over 1005 ms, busy 965.5 ms (96 %), largest batch 17.61 ms
+09:38:14  eye rebuild GPU: last 15.61 ms, mean 15.84 ms, max 18.16 ms (1800 rebuilt frames)
+09:38:23  game GPU: 700 batches over 992 ms, busy 949.9 ms (96 %), largest batch 17.42 ms
+09:38:33  game GPU: 711 batches over 1020 ms, busy 980.7 ms (96 %), largest batch 17.80 ms
+09:38:43  game GPU: 1074 batches over 1013 ms, busy 949.0 ms (94 %), largest batch 16.78 ms
+09:38:53  game GPU: 1086 batches over 996 ms, busy 923.1 ms (93 %), largest batch 16.79 ms
+09:39:03  game GPU: 1072 batches over 999 ms, busy 930.6 ms (93 %), largest batch 16.78 ms
+09:39:13  game GPU: 1085 batches over 1007 ms, busy 942.3 ms (94 %), largest batch 16.76 ms
+09:39:23  game GPU: 1074 batches over 1012 ms, busy 941.7 ms (93 %), largest batch 18.06 ms
+09:39:33  game GPU: 1074 batches over 1014 ms, busy 943.8 ms (93 %), largest batch 18.43 ms

@@ -1,0 +1,40 @@
+fpsVR per phase on RigA (Pimax, SteamVR, 72 Hz, RTX 5090). Phases come from that run's gpu_timing.log (each line is written
+at the END of a 20 s phase). fpsVR time = the .json DateStart plus the row's second; 'lag' is a small extra shift chosen so
+fpsVR's fps column best matches the logged phase rates. gpu = fpsVR GPU frame ms, cpu = CPU frame ms incl. waits, gpu% = busy.
+Runs 0.1.16 to 0.1.21 have no fpsVR session overlapping their phases (0.1.16 had no phases yet).
+
+== 0.1.22_2026-11-14_173054 (fpsVR History_1794676758), lag 0 s, mean fps mismatch 0.6
+  phase ending 17:26:01 ON       log  37.7 XR fps | fpsVR  5 s: fps 38.8  gpu  28.7 ms  cpu  40.8 ms  gpu  97%
+  phase ending 17:26:21 OFF      log  72.0 XR fps | fpsVR 18 s: fps 72.0  gpu   8.0 ms  cpu  11.7 ms  gpu  62%
+  phase ending 17:26:41 ON       log  37.5 XR fps | fpsVR 18 s: fps 38.3  gpu  26.5 ms  cpu  43.6 ms  gpu  96%
+  phase ending 17:27:01 OFF      log  72.0 XR fps | fpsVR 18 s: fps 72.0  gpu   8.5 ms  cpu  12.8 ms  gpu  62%
+  phase ending 17:27:21 ON       log  37.2 XR fps | fpsVR 18 s: fps 38.4  gpu  26.7 ms  cpu  42.6 ms  gpu  97%
+  phase ending 17:27:41 OFF      log  71.4 XR fps | fpsVR 18 s: fps 71.9  gpu   7.5 ms  cpu  17.0 ms  gpu  61%
+
+== 0.1.23_2026-11-15_082715 (fpsVR History_1794730990), lag 0 s, mean fps mismatch 0.1
+  phase ending 08:23:44 OFF      log  72.1 XR fps | fpsVR  8 s: fps 72.0  gpu   8.2 ms  cpu  13.4 ms  gpu  66%
+  phase ending 08:24:04 ON       log  38.8 XR fps | fpsVR 18 s: fps 39.0  gpu  26.0 ms  cpu  40.4 ms  gpu  97%
+  phase ending 08:24:24 OFF      log  72.0 XR fps | fpsVR 18 s: fps 72.0  gpu   9.5 ms  cpu  13.6 ms  gpu  63%
+  phase ending 08:24:44 ON       log  38.6 XR fps | fpsVR 18 s: fps 39.0  gpu  26.3 ms  cpu  40.1 ms  gpu  97%
+  phase ending 08:25:04 OFF      log  72.0 XR fps | fpsVR 18 s: fps 72.0  gpu   9.4 ms  cpu  13.8 ms  gpu  64%
+
+== 0.1.24_2026-11-15_134655 (fpsVR History_1794750171), lag 0 s, mean fps mismatch 0.3
+  phase ending 13:43:44 OFF      log  72.0 XR fps | fpsVR 16 s: fps 72.0  gpu   9.3 ms  cpu  13.2 ms  gpu  59%
+  phase ending 13:44:04 ON       log  40.5 XR fps | fpsVR 18 s: fps 41.0  gpu  24.8 ms  cpu  39.7 ms  gpu  97%
+  phase ending 13:44:24 OFF      log  72.0 XR fps | fpsVR 18 s: fps 72.0  gpu   9.2 ms  cpu  13.9 ms  gpu  60%
+  phase ending 13:44:44 ON       log  40.5 XR fps | fpsVR 18 s: fps 41.0  gpu  24.6 ms  cpu  39.0 ms  gpu  97%
+
+== 0.1.25_2026-11-15_135717 (fpsVR History_1794750873), lag 0 s, mean fps mismatch 2.2
+  phase ending 13:55:04 OFF      log  72.0 XR fps | fpsVR  4 s: fps 72.0  gpu   9.8 ms  cpu  13.4 ms  gpu  69%
+  phase ending 13:55:24 ON       log  38.2 XR fps | fpsVR 18 s: fps 39.0  gpu  26.0 ms  cpu  40.2 ms  gpu  97%
+  phase ending 13:55:44 OFF      log  72.0 XR fps | fpsVR 18 s: fps 72.0  gpu   9.7 ms  cpu  13.6 ms  gpu  64%
+  phase ending 13:56:04 ON       log  35.9 XR fps | fpsVR 18 s: fps 42.2  gpu  24.2 ms  cpu  40.6 ms  gpu  97%
+
+== 0.1.26_2026-11-15_140835 (fpsVR History_1794751478), lag 0 s, mean fps mismatch 0.3
+  phase ending 14:05:44 OFF      log  72.0 XR fps | fpsVR 13 s: fps 72.0  gpu   9.3 ms  cpu  15.3 ms  gpu  69%
+  phase ending 14:06:04 PRIVATE  log  36.8 XR fps | fpsVR 18 s: fps 37.0  gpu  27.1 ms  cpu  41.5 ms  gpu  97%
+  phase ending 14:06:24 DIRECT   log  37.0 XR fps | fpsVR 18 s: fps 37.8  gpu  27.2 ms  cpu  41.3 ms  gpu  97%
+  phase ending 14:06:44 OFF      log  72.0 XR fps | fpsVR 18 s: fps 72.0  gpu   9.4 ms  cpu  13.2 ms  gpu  67%
+  phase ending 14:07:04 PRIVATE  log  36.6 XR fps | fpsVR 18 s: fps 37.0  gpu  27.2 ms  cpu  41.6 ms  gpu  97%
+  phase ending 14:07:24 DIRECT   log  36.8 XR fps | fpsVR 18 s: fps 37.1  gpu  27.2 ms  cpu  41.3 ms  gpu  97%
+

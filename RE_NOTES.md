@@ -1,5 +1,7 @@
 # Reverse engineering notes
 
+> Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
+
 Every address, offset, hash and function the fork relies on: what it is, how it was found, the game build, and whether
 it is **verified live** (seen working in a launch, with the evidence path) or **static only** (read from code or a
 disassembly).

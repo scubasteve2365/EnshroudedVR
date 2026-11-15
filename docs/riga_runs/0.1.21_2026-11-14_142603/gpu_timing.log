@@ -1,0 +1,48 @@
+14:22:00  completion: async yes (requested yes), the game's queues in family 0: 1, the mod's own queue no, binding family 0
+14:22:08  game GPU: 15 batches over 961 ms, busy 0.2 ms (0 %), largest batch 0.03 ms
+14:22:08  frames since the last line: left eye only 0, right eye only 0, both eyes 0
+14:22:18  game GPU: 660 batches over 986 ms, busy 43.3 ms (4 %), largest batch 0.96 ms
+14:22:18  frames since the last line: left eye only 0, right eye only 0, both eyes 0
+14:22:28  game GPU: 996 batches over 967 ms, busy 198.0 ms (20 %), largest batch 3.36 ms
+14:22:28  frames since the last line: left eye only 0, right eye only 0, both eyes 8
+14:22:35  eyes: image 3756 x 3264; left fov -45.2 45.2 -42.2 42.2 deg, right fov -45.2 45.2 -42.2 42.2 deg (left right down up); eyes turned 4.00 deg apart, 64.0 mm apart; world scale 2.50
+14:22:35  eyes: image 3756 x 3264; left fov -45.2 45.2 -42.2 42.2 deg, right fov -45.2 45.2 -42.2 42.2 deg (left right down up); eyes turned 4.00 deg apart, 64.0 mm apart; world scale 2.50
+14:22:38  game GPU: 998 batches over 1002 ms, busy 921.9 ms (92 %), largest batch 17.42 ms
+14:22:38  frames since the last line: left eye only 57, right eye only 57, both eyes 433
+14:22:41  Alternate eye, rebuild ON for 6.2 s: 230 XR frames, 37.0 XR frames/s
+14:22:48  game GPU: 617 batches over 992 ms, busy 957.7 ms (97 %), largest batch 20.79 ms
+14:22:48  frames since the last line: left eye only 304, right eye only 305, both eyes 0
+14:22:58  game GPU: 1157 batches over 1000 ms, busy 456.4 ms (46 %), largest batch 9.58 ms
+14:22:58  frames since the last line: left eye only 360, right eye only 360, both eyes 0
+14:23:01  Alternate eye, rebuild OFF for 20.0 s: 1440 XR frames, 72.0 XR frames/s
+14:23:08  game GPU: 1149 batches over 1000 ms, busy 459.4 ms (46 %), largest batch 9.65 ms
+14:23:08  frames since the last line: left eye only 240, right eye only 240, both eyes 0
+14:23:11  eye rebuild GPU: last 18.61 ms, mean 19.26 ms, max 21.17 ms (600 rebuilt frames)
+14:23:11  eye rebuild GPU per variant (mask: mean ms, frames): 0: 19.26 ms (599)
+14:23:11  eye rebuild CPU waits: last 13.68 ms, longest 16.61 ms, waits over 0.5 ms 598; async completion yes
+14:23:18  game GPU: 621 batches over 993 ms, busy 958.8 ms (97 %), largest batch 21.08 ms
+14:23:18  frames since the last line: left eye only 184, right eye only 183, both eyes 0
+14:23:21  Alternate eye, rebuild ON for 20.0 s: 735 XR frames, 36.7 XR frames/s
+14:23:28  game GPU: 631 batches over 1002 ms, busy 962.7 ms (96 %), largest batch 20.62 ms
+14:23:28  frames since the last line: left eye only 303, right eye only 304, both eyes 0
+14:23:38  game GPU: 1154 batches over 1006 ms, busy 462.7 ms (46 %), largest batch 8.70 ms
+14:23:38  frames since the last line: left eye only 360, right eye only 360, both eyes 0
+14:23:41  Alternate eye, rebuild OFF for 20.0 s: 1438 XR frames, 72.0 XR frames/s
+14:23:47  eye rebuild GPU: last 18.38 ms, mean 19.15 ms, max 21.62 ms (1200 rebuilt frames)
+14:23:47  eye rebuild GPU per variant (mask: mean ms, frames): 0: 19.15 ms (1199)
+14:23:47  eye rebuild CPU waits: last 14.00 ms, longest 17.22 ms, waits over 0.5 ms 1197; async completion yes
+14:23:48  game GPU: 1153 batches over 1000 ms, busy 455.4 ms (46 %), largest batch 8.69 ms
+14:23:48  frames since the last line: left eye only 242, right eye only 241, both eyes 0
+14:23:58  game GPU: 629 batches over 1010 ms, busy 975.1 ms (97 %), largest batch 20.74 ms
+14:23:58  frames since the last line: left eye only 184, right eye only 184, both eyes 0
+14:24:01  Alternate eye, rebuild ON for 20.0 s: 741 XR frames, 37.0 XR frames/s
+14:24:08  game GPU: 629 batches over 1001 ms, busy 967.2 ms (97 %), largest batch 21.19 ms
+14:24:08  frames since the last line: left eye only 236, right eye only 236, both eyes 137
+14:24:18  game GPU: 1138 batches over 1008 ms, busy 891.0 ms (88 %), largest batch 16.05 ms
+14:24:18  frames since the last line: left eye only 0, right eye only 0, both eyes 712
+14:24:28  game GPU: 1161 batches over 1011 ms, busy 938.8 ms (93 %), largest batch 17.68 ms
+14:24:28  frames since the last line: left eye only 0, right eye only 0, both eyes 710
+14:24:38  game GPU: 1152 batches over 1002 ms, busy 925.7 ms (92 %), largest batch 16.01 ms
+14:24:38  frames since the last line: left eye only 0, right eye only 0, both eyes 719
+14:24:48  game GPU: 1138 batches over 1008 ms, busy 935.3 ms (93 %), largest batch 17.54 ms
+14:24:48  frames since the last line: left eye only 0, right eye only 0, both eyes 716

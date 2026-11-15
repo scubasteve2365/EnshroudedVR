@@ -1,5 +1,7 @@
 # Handoff
 
+> Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
+
 Where Enshrouded VR stands right now. Update at the end of every work block.
 
 Last updated: 2026-11-07, RigB first launch block (three launches, native stereo in controller VR TPS proven).

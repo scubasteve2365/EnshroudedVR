@@ -1,0 +1,3 @@
+13:15:15  Stereo: this world started without the eye-skip policy; it applies at the next start
+13:15:37  Stereo now Native (during play)
+13:16:39  Stereo now Alternate eye (during play)

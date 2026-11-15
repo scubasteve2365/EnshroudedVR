@@ -1,0 +1,25 @@
+13:43:20  game speed: partly paused (the game stopped or started in this 5.0 s); 42.16 ticks/s; 62.1 XR frames/s, headset 72.0 Hz
+13:43:25  game speed: partly paused (the game stopped or started in this 5.0 s); 57.88 ticks/s; 69.7 XR frames/s, headset 72.0 Hz
+13:43:30  game speed 1.002 game s per real s; 60.10 ticks/s, tick 16.667 ms; 71.3 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:43:35  game speed 1.001 game s per real s; 60.04 ticks/s, tick 16.667 ms; 72.0 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:43:40  game speed 0.997 game s per real s; 59.84 ticks/s, tick 16.667 ms; 72.0 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:43:45  game speed 1.002 game s per real s; 60.14 ticks/s, tick 16.667 ms; 65.1 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:43:50  game speed 0.999 game s per real s; 59.93 ticks/s, tick 16.667 ms; 40.6 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:43:55  game speed 0.999 game s per real s; 59.91 ticks/s, tick 16.667 ms; 40.4 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:44:00  game speed 1.003 game s per real s; 60.16 ticks/s, tick 16.667 ms; 40.2 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:44:05  game speed 0.998 game s per real s; 59.87 ticks/s, tick 16.667 ms; 47.7 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:44:10  game speed 1.001 game s per real s; 60.04 ticks/s, tick 16.667 ms; 72.0 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:44:15  game speed 1.001 game s per real s; 60.04 ticks/s, tick 16.667 ms; 72.0 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:44:20  game speed 1.001 game s per real s; 60.03 ticks/s, tick 16.667 ms; 72.0 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:44:25  game speed 0.998 game s per real s; 59.90 ticks/s, tick 16.667 ms; 64.5 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:44:30  game speed 0.999 game s per real s; 59.94 ticks/s, tick 16.667 ms; 40.6 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:44:35  game speed 1.003 game s per real s; 60.15 ticks/s, tick 16.667 ms; 40.4 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:44:40  game speed 1.000 game s per real s; 60.01 ticks/s, tick 16.667 ms; 40.5 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:44:45  game speed 1.000 game s per real s; 59.97 ticks/s, tick 16.667 ms; 48.4 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:44:50  game speed 0.999 game s per real s; 59.94 ticks/s, tick 16.667 ms; 71.1 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:44:55  game speed 1.000 game s per real s; 59.98 ticks/s, tick 16.667 ms; 71.2 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:45:00  game speed 1.000 game s per real s; 60.00 ticks/s, tick 16.667 ms; 71.2 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:45:05  game speed 1.001 game s per real s; 60.09 ticks/s, tick 16.667 ms; 71.1 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:45:11  game speed 0.999 game s per real s; 59.91 ticks/s, tick 16.667 ms; 71.3 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:45:16  game speed 1.001 game s per real s; 60.05 ticks/s, tick 16.667 ms; 71.2 XR frames/s, headset 72.0 Hz; over 5.0 s
+13:45:21  game speed 0.999 game s per real s; 59.94 ticks/s, tick 16.667 ms; 71.1 XR frames/s, headset 72.0 Hz; over 5.0 s
