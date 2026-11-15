@@ -170,3 +170,45 @@ To prove in the lab before any hand-off, in the tree scene at world scale 2.50: 
 and time. Open: the dark square on the neck in one GUIDE 160 capture (`lab/neck_all.png`); not seen at 320.
 
 Shaders compile (glslangValidator 15.1). The C++ is not built.
+
+## Fourth round and hand-back (2026-11-15 evening)
+
+0.1.29 on RigA (`docs/riga_runs/0.1.29/`): the triangle still costs 9.7 to 9.9 ms (0.1.28: 10.5). Alternate eye 53 fps,
+Native 66 to 69 in the same start. The walk change saved 7 % there and 43 % in the lab's bushes.
+
+Then the lab loaded Steve's own save on RigB and stood at his spot (`docs/riga_runs/0.1.29/steve_spot/`):
+
+| Same save, same spot, same settings | RigB (4090) | RigA (5090) |
+|---|---|---|
+| The triangle ("its draw"), mode 2 | 0.91 ms | 9.7 to 9.9 ms |
+| Whole rebuild | 1.36 ms | 10.4 ms |
+| Walk settings and caps | 0.91 to 1.02 ms, no effect | 7 % |
+| Alternate eye / Native fps | 100 / 71 to 75 | 53 / 66 to 69 |
+
+**Verdict: the scene is not the cause on RigA.** The scene cost the lab found (camera inside leaves) is real and is
+fixed or bounded by 0.1.29, but it is a second, separate cost. What is left is something about RigA itself: one
+picture-sized draw of this fragment shader runs about ten times slower there than on a slower card with the same save.
+
+What every run so far rules out on RigA: the grid and its vertices (guide: 0.02 to 0.05 ms), depth state, the target
+image (private image, 0.1.26), which queue, CPU waits, the driver version (621.14 against 621.01), the length of the
+walks, the scene. What it does not rule out:
+
+| Suspect | Why it is still open | Cheapest check |
+|---|---|---|
+| The 5090 runs this shader's compiled program badly (one big program with every mode, loops over local arrays) | Everything in the program is slow together, whatever branch is taken; the fill mode of the same program is also about 2.6 times slower per pixel on RigA | This commit: the colour filter without local arrays (same weights, checked to 1e-8) and the mode fixed when the guide's pipelines are made, so their program holds no other mode's code. `EVR_FORK_LEAN=0` undoes the second |
+| Any picture-sized draw of the mod's is slow on RigA | Never measured: every draw timed there used this program | On RigA `EVR_FORK_REBUILD_AB=1`: mask 60 is close to a trivial pass (RigB at his spot: 0.71 ms). If it is still several ms there, it is not the shader's work |
+| A setting on RigA outside the game (SteamVR per-app video settings, Pimax Play, NVIDIA control panel overrides) | Not looked at | Steve reads them off, no build |
+| The time is not this draw's own (the GPU shares it with the compositor) | The frame's sum fits "one eye 7.7 ms + rebuild 10.4 ms", which argues against, but 7.7 was never measured by itself there | fpsVR's compositor frame time in Alternate eye against Native |
+
+My advice for what comes next, for the build thread:
+
+1. An R&C-style rebuild (splat at the depth's size, crack fill, one colour read) has fixed work per pixel and a small
+   program. If the first suspect is right it sidesteps it; if the second is right nothing in a fragment shader will, and
+   a compute pass is the one thing not yet tried on RigA. It is the better long-term path either way.
+2. Whatever is tried, measure it at Steve's Flame Altar spot at world scale 2.50, never in the vault.
+3. Put one cheap known pass on RigA's log early (mask 60, or a plain copy), so the lab's numbers can be scaled to RigA
+   before a rebuild is tuned.
+4. For RigA today: Native. Alternate eye there costs 13 to 16 fps against Native until the cause is found.
+
+This review ends here at Steve's request (2026-11-15: use it only for this issue). Shaders compile (glslangValidator
+15.1); the C++ of this round is not built.

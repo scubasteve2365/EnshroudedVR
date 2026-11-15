@@ -67,34 +67,46 @@ layout(set = 0, binding = 4) uniform sampler2D forkGuideTex;
 // every other step). EVR_FORK_WALK=0: as before. forkWalkCap: the most steps of a walk (128 as before; EVR_FORK_WALK_CAP).
 layout(constant_id = 9) const int forkWalk = 3;
 layout(constant_id = 10) const int forkWalkCap = 128;
+// fork: the mode known when the pipeline is made (the guide's two pipelines: 1), so the compiler leaves the other modes' code
+// out of that pipeline's program; -1: read from the push constant as ever. EVR_FORK_LEAN=0: always -1.
+layout(constant_id = 11) const int forkModeConst = -1;
 // sharpRead = 3 (the default since 2026-10-23): Lanczos-3 over 6 x 6 texels, never below 0. The six weights of an axis
 // from three sines: sin(pi (i - f)) = -(-1)^i sin(pi f), sin(pi (i - f) / 3) by the angle difference (the first form, with
 // two sines a tap, cost the Mock about 5 frames a second).
-void lanczosWeights(float f, out float w[6]) {
+// fork (scubasteve2365) 2026-11-15: the same weights and the same 36 reads without local arrays (docs/ALT_EYE_REVIEW.md "Fourth
+// round": at Steve's own spot the 4090 runs this shader in 0.9 ms and his 5090 in 9.8; arrays indexed in loops are one known
+// way for a shader to compile badly on one card and well on another). lo: the taps i = -2, -1, 0; hi: i = 1, 2, 3.
+void lanczosWeights(float f, out vec3 lo, out vec3 hi) {
     float s = sin(3.14159265 * f), s3 = sin(1.04719755 * f), c3 = cos(1.04719755 * f);
-    for (int k = 0; k < 6; ++k) {
-        float i = float(k - 2), x = i - f;
-        float a = ((k & 1) == 0 ? -s : s);   // i = k - 2: even k, even i
-        float b = sin(1.04719755 * i) * c3 - cos(1.04719755 * i) * s3;
-        w[k] = abs(x) < 1e-4 ? 1.0 : 3.0 * a * b / (9.8696044 * x * x);
-    }
+    vec3 xl = vec3(-2.0, -1.0, 0.0) - f, xh = vec3(1.0, 2.0, 3.0) - f;
+    vec3 al = vec3(-s, s, -s), ah = vec3(s, -s, s);
+    // sin(pi i / 3) cos(pi f / 3) - cos(pi i / 3) sin(pi f / 3)
+    vec3 bl = vec3(-0.8660254, -0.8660254, 0.0) * c3 - vec3(-0.5, 0.5, 1.0) * s3;
+    vec3 bh = vec3(0.8660254, 0.8660254, 0.0) * c3 - vec3(0.5, -0.5, -1.0) * s3;
+    lo = mix(3.0 * al * bl / (9.8696044 * xl * xl), vec3(1.0), lessThan(abs(xl), vec3(1e-4)));
+    hi = mix(3.0 * ah * bh / (9.8696044 * xh * xh), vec3(1.0), lessThan(abs(xh), vec3(1e-4)));
+}
+vec4 lanczosRow(sampler2D tex, ivec2 base, int j, ivec2 size, vec3 lo, vec3 hi) {
+    int y = clamp(base.y + j, 0, size.y - 1);
+    vec3 row = texelFetch(tex, ivec2(clamp(base.x - 2, 0, size.x - 1), y), 0).rgb * lo.x
+             + texelFetch(tex, ivec2(clamp(base.x - 1, 0, size.x - 1), y), 0).rgb * lo.y
+             + texelFetch(tex, ivec2(clamp(base.x, 0, size.x - 1), y), 0).rgb * lo.z
+             + texelFetch(tex, ivec2(clamp(base.x + 1, 0, size.x - 1), y), 0).rgb * hi.x
+             + texelFetch(tex, ivec2(clamp(base.x + 2, 0, size.x - 1), y), 0).rgb * hi.y
+             + texelFetch(tex, ivec2(clamp(base.x + 3, 0, size.x - 1), y), 0).rgb * hi.z;
+    return vec4(row, lo.x + lo.y + lo.z + hi.x + hi.y + hi.z);
 }
 vec3 lanczosAt(sampler2D tex, vec2 at) {
     ivec2 size = textureSize(tex, 0);
-    vec2 p = at * vec2(size) - 0.5, base = floor(p), f = p - base;
-    float wx[6], wy[6];
-    lanczosWeights(f.x, wx);
-    lanczosWeights(f.y, wy);
-    vec3 sum = vec3(0.0);float weight = 0.0;
-    for (int j = 0; j < 6; ++j) {
-        vec3 row = vec3(0.0);float rowWeight = 0.0;
-        for (int i = 0; i < 6; ++i) {
-            ivec2 t = clamp(ivec2(base) + ivec2(i - 2, j - 2), ivec2(0), size - 1);
-            row += texelFetch(tex, t, 0).rgb * wx[i];rowWeight += wx[i];
-        }
-        sum += row * wy[j];weight += rowWeight * wy[j];
-    }
-    return max(sum / weight, vec3(0.0));
+    vec2 p = at * vec2(size) - 0.5, basef = floor(p), f = p - basef;
+    ivec2 base = ivec2(basef);
+    vec3 xlo, xhi, ylo, yhi;
+    lanczosWeights(f.x, xlo, xhi);
+    lanczosWeights(f.y, ylo, yhi);
+    vec4 sum = lanczosRow(tex, base, -2, size, xlo, xhi) * ylo.x + lanczosRow(tex, base, -1, size, xlo, xhi) * ylo.y
+             + lanczosRow(tex, base, 0, size, xlo, xhi) * ylo.z + lanczosRow(tex, base, 1, size, xlo, xhi) * yhi.x
+             + lanczosRow(tex, base, 2, size, xlo, xhi) * yhi.y + lanczosRow(tex, base, 3, size, xlo, xhi) * yhi.z;
+    return max(sum.rgb / sum.a, vec3(0.0));
 }
 // fork (scubasteve2365) 2026-11-14: a rebuild A/B inside one start (extra.history.w, bits: 1 no flat-ray fix, 2 no moving rule,
 // 4 no own history, 8 bilinear colour reads, 16 ray walk capped at 12 steps, 32 hole filler's walk off); EyeWarp::forkMask, logs\gpu_timing.log per variant.
@@ -119,9 +131,9 @@ vec3 colourAt(sampler2D tex, vec2 at) {
 }
 float toDistance(float d) { return min(d > 1e-7 ? warp.params.y / d : warp.params.z, warp.params.z); }
 // The player's own things (eye_warp.vert, 2026-10-24): params.w = mode + 4 x separation.
-float modeOf() { return mod(warp.params.w, 4.0); }
-int separationOf() { int s = int(warp.params.w / 4.0 + 0.01); return s >= 3 ? s - 2 : s; }
-bool ownByDistance() { return int(warp.params.w / 4.0 + 0.01) >= 3; }
+float modeOf() { return forkModeConst >= 0 ? float(forkModeConst) : mod(warp.params.w, 4.0); }
+int separationOf() { if (forkModeConst >= 0) return 0; int s = int(warp.params.w / 4.0 + 0.01); return s >= 3 ? s - 2 : s; }
+bool ownByDistance() { return forkModeConst < 0 && int(warp.params.w / 4.0 + 0.01) >= 3; }
 bool ownIn(sampler2D depth, sampler2D motion, vec2 at) {
     if (toDistance(textureLod(depth, at, 0.0).r) >= ownNear) return false;
     if (ownByDistance()) return true;

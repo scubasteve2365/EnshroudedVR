@@ -299,14 +299,14 @@ class EyeWarp {
             // edges sawn and smeared a cell wide): a walk's step takes, of its cell's two motions, the one whose kept surface lies at the
             // ray's distance (eye_warp.frag placeAtDistance). EVR_EYE_WARP_MOTION_PICK=0: by the middle of the cell's distances as before.
             // ownNear / ownMotion (constants 3, 4; vertex and fragment): the player's own things (ownSettings, recordEye).
-            struct Special {int32_t sharp;float flat;int32_t motionPick;float ownNear;float ownMotion;int32_t ownCells;float forkMoving;int32_t forkFlatRay;int32_t forkGuide;int32_t forkWalk;int32_t forkWalkCap;};static const Special special=[]{const char* f=std::getenv("EVR_EYE_WARP_FLAT");const float v=f?float(std::atof(f)):0.3f;
+            struct Special {int32_t sharp;float flat;int32_t motionPick;float ownNear;float ownMotion;int32_t ownCells;float forkMoving;int32_t forkFlatRay;int32_t forkGuide;int32_t forkWalk;int32_t forkWalkCap;int32_t forkModeConst;};static const Special special=[]{const char* f=std::getenv("EVR_EYE_WARP_FLAT");const float v=f?float(std::atof(f)):0.3f;
                 const char* m=std::getenv("EVR_EYE_WARP_MOTION_PICK");const Own own=EyeWarp::ownSettings();return Special{sharpRead,v>=0.1f&&v<=2.f?v:0.3f,m&&!std::strcmp(m,"0")?0:1,own.within>0.01f?own.within:0.01f,own.moved,[]{char c[4]{};return GetEnvironmentVariableA("EVR_AFW_OWN_CELLS",c,sizeof c)==1&&c[0]=='0'?0:1;}(),[]{char c[16]{};const auto n=GetEnvironmentVariableA("EVR_FORK_MOVING_NO_HISTORY",c,sizeof c);const float f=n&&n<sizeof c?std::strtof(c,nullptr):1.5f;return std::isfinite(f)&&f>=0.f&&f<=100.f?f:1.5f;}(),[]{char c[4]{};return GetEnvironmentVariableA("EVR_FORK_FLAT_FROM_RAY",c,sizeof c)==1&&c[0]=='0'?0:1;}(),0,
                     // fork: the walk (shaders/eye_warp.frag forkWalk, forkWalkCap): EVR_FORK_WALK=0..3 (default 3), EVR_FORK_WALK_CAP=8..128 (default 128)
                     []{char c[4]{};return GetEnvironmentVariableA("EVR_FORK_WALK",c,sizeof c)==1&&c[0]>='0'&&c[0]<='3'?int32_t(c[0]-'0'):3;}(),
-                    []{char c[8]{};const auto n=GetEnvironmentVariableA("EVR_FORK_WALK_CAP",c,sizeof c);const long k=n&&n<sizeof c?std::strtol(c,nullptr,10):128;return int32_t(k>=8&&k<=128?k:128);}()};}();
-            const VkSpecializationMapEntry specialEntries[11]{{8,offsetof(Special,forkGuide),sizeof(int32_t)},{9,offsetof(Special,forkWalk),sizeof(int32_t)},{10,offsetof(Special,forkWalkCap),sizeof(int32_t)},{0,offsetof(Special,sharp),sizeof(int32_t)},{1,offsetof(Special,flat),sizeof(float)},{2,offsetof(Special,motionPick),sizeof(int32_t)},
+                    []{char c[8]{};const auto n=GetEnvironmentVariableA("EVR_FORK_WALK_CAP",c,sizeof c);const long k=n&&n<sizeof c?std::strtol(c,nullptr,10):128;return int32_t(k>=8&&k<=128?k:128);}(),-1};}();
+            const VkSpecializationMapEntry specialEntries[12]{{11,offsetof(Special,forkModeConst),sizeof(int32_t)},{8,offsetof(Special,forkGuide),sizeof(int32_t)},{9,offsetof(Special,forkWalk),sizeof(int32_t)},{10,offsetof(Special,forkWalkCap),sizeof(int32_t)},{0,offsetof(Special,sharp),sizeof(int32_t)},{1,offsetof(Special,flat),sizeof(float)},{2,offsetof(Special,motionPick),sizeof(int32_t)},
                 {3,offsetof(Special,ownNear),sizeof(float)},{4,offsetof(Special,ownMotion),sizeof(float)},{5,offsetof(Special,ownCells),sizeof(int32_t)},{6,offsetof(Special,forkMoving),sizeof(float)},{7,offsetof(Special,forkFlatRay),sizeof(int32_t)}};
-            VkSpecializationInfo sharpInfo{11,specialEntries,sizeof(Special),&special};stages[0].pSpecializationInfo=&sharpInfo;stages[1].pSpecializationInfo=&sharpInfo;
+            VkSpecializationInfo sharpInfo{12,specialEntries,sizeof(Special),&special};stages[0].pSpecializationInfo=&sharpInfo;stages[1].pSpecializationInfo=&sharpInfo;
             VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
             VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};ia.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
             VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};vp.viewportCount=vp.scissorCount=1;
@@ -327,7 +327,10 @@ class EyeWarp {
             vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&forkNoDepthPipeline),"eye warp grid pipeline without depth");
             {   // fork: the guide's two pipelines (shaders' constant 8): 2 the picture's one triangle, depth as the grid's (pipeline);
                 // 1 the grid into the guide image (no depth attachment there)
-                Special guideSpecial=special;guideSpecial.forkGuide=2;VkSpecializationInfo guideInfo{11,specialEntries,sizeof(Special),&guideSpecial};stages[0].pSpecializationInfo=&guideInfo;stages[1].pSpecializationInfo=&guideInfo;
+                Special guideSpecial=special;guideSpecial.forkGuide=2;
+                // fork: both guide pipelines draw mode 1 with no separation (recordEye forkGuideNow), told to the shader's compiler
+                static const bool forkLean=[]{char c[4]{};return !(GetEnvironmentVariableA("EVR_FORK_LEAN",c,sizeof c)==1&&c[0]=='0');}();if(forkLean)guideSpecial.forkModeConst=1;
+                VkSpecializationInfo guideInfo{12,specialEntries,sizeof(Special),&guideSpecial};stages[0].pSpecializationInfo=&guideInfo;stages[1].pSpecializationInfo=&guideInfo;
                 dss.depthTestEnable=VK_TRUE;dss.depthWriteEnable=VK_TRUE;dss.depthCompareOp=VK_COMPARE_OP_ALWAYS;
                 vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&forkCompositePipeline),"eye warp guide composite pipeline");
                 // fork lab (EVR_FORK_WALK_CYCLE=1): the triangle's pipeline for six walk settings, cycled by native_xr in one start
