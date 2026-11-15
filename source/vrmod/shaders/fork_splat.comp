@@ -1,0 +1,80 @@
+#version 450
+// Fork (scubasteve2365) 2026-11-15: the eye left out, rebuilt by a forward splat (Rift Apart VR's "Depth Based" way, its
+// C:\VRLab\games\RiftApartVR\Alternate_Eye_Depth_Rebuild_Guide.md, MIT; ideas only, written new here). No ray walk: every
+// depth texel of the eye drawn this frame is moved into the eye left out, the nearest per texel kept; then each pixel of the
+// eye left out takes its colour from the source texel that landed nearest to it (a 3 x 3 search closes the cracks), and
+// where none landed (what the drawn eye could not see) this eye's own last picture. include/evr/eye_warp.hpp forkSplat,
+// fork/fork_splat.inl. Three stages (constant 0):
+//   0: per source depth texel, atomicMin of its distance in the new view into zImg (at the depth's size)
+//   1: the same again; the texel whose distance won writes its index + 1 into idxImg
+//   2: per output pixel (the eye's size), the colour into outImg (UNORM bytes; sRGB encoded when the eye is sRGB)
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(constant_id = 0) const int stage = 0;
+layout(set = 0, binding = 0) uniform sampler2D depthTex;      // the drawn eye's kept depth (reversed: near / distance), NEAREST
+layout(set = 0, binding = 1) uniform sampler2D colourTex;     // the drawn eye's kept colour (linear filter)
+layout(set = 0, binding = 2) uniform sampler2D ownTex;        // this eye's own last picture (the holes)
+layout(set = 0, binding = 3, r32ui) uniform uimage2D zImg;
+layout(set = 0, binding = 4, r32ui) uniform uimage2D idxImg;
+layout(set = 0, binding = 5, rgba8) uniform writeonly image2D outImg;
+layout(push_constant) uniform Splat {
+    mat4 oldToNew;   // drawn eye's view space -> this eye's view space
+    vec4 oldTan;     // tan of the drawn eye's fov: left, right, down, up
+    vec4 newTan;     // the same for this eye
+    vec4 params;     // x near (distance = near / depth), y the distance shown for depth 0, z 1 sRGB + 2 BGRA order, w search radius (texels)
+    vec4 sizes;      // x, y the depth's size; z, w the output's size
+} pc;
+
+float distanceOf(float d) { return min(d > 1e-7 ? pc.params.x / d : pc.params.y, pc.params.y); }
+// a source texel into this eye: its place there in UV and its distance there (w); false when behind the eye or off the picture
+bool project(ivec2 s, out vec2 uv2, out float w) {
+    vec2 uv = (vec2(s) + 0.5) / pc.sizes.xy;
+    float dist = distanceOf(texelFetch(depthTex, s, 0).r);
+    float x = pc.oldTan.x + (pc.oldTan.y - pc.oldTan.x) * uv.x;
+    float y = pc.oldTan.w - (pc.oldTan.w - pc.oldTan.z) * uv.y;   // row 0 is the top
+    vec4 p = pc.oldToNew * vec4(x * dist, y * dist, -dist, 1.0);
+    w = -p.z;
+    if (w < 0.02) return false;
+    uv2 = vec2((p.x / w - pc.newTan.x) / (pc.newTan.y - pc.newTan.x), (pc.newTan.w - p.y / w) / (pc.newTan.w - pc.newTan.z));
+    return all(greaterThanEqual(uv2, vec2(0.0))) && all(lessThan(uv2, vec2(1.0)));
+}
+vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+
+void main() {
+    ivec2 g = ivec2(gl_GlobalInvocationID.xy);
+    if (stage < 2) {
+        ivec2 size = ivec2(pc.sizes.xy);
+        if (any(greaterThanEqual(g, size))) return;
+        vec2 uv2; float w;
+        if (!project(g, uv2, w)) return;
+        ivec2 t = ivec2(uv2 * pc.sizes.xy);
+        uint key = floatBitsToUint(w);   // positive floats keep their order as unsigned
+        if (stage == 0) imageAtomicMin(zImg, t, key);
+        else if (imageLoad(zImg, t).r == key) imageStore(idxImg, t, uvec4(uint(g.y * size.x + g.x) + 1u));
+        return;
+    }
+    ivec2 osize = ivec2(pc.sizes.zw);
+    if (any(greaterThanEqual(g, osize))) return;
+    vec2 uvo = (vec2(g) + 0.5) / pc.sizes.zw;
+    ivec2 ssize = ivec2(pc.sizes.xy);
+    ivec2 c = ivec2(uvo * pc.sizes.xy);
+    // the texel this pixel falls in, else the nearest landing within the search (the cracks of a surface seen closer up)
+    int r = int(pc.params.w);
+    float best = 1e30; vec2 bestUv = vec2(-1.0);
+    for (int j = -r; j <= r; ++j)
+        for (int i = -r; i <= r; ++i) {
+            ivec2 t = clamp(c + ivec2(i, j), ivec2(0), ssize - 1);
+            uint idx = imageLoad(idxImg, t).r;
+            if (idx == 0u) continue;
+            ivec2 s = ivec2(int((idx - 1u) % uint(ssize.x)), int((idx - 1u) / uint(ssize.x)));
+            vec2 uv2; float w;
+            if (!project(s, uv2, w)) continue;
+            vec2 off = (uv2 - uvo) * pc.sizes.xy;   // in texels
+            float d2 = dot(off, off) + (i == 0 && j == 0 ? -0.5 : 0.0);   // the own texel first
+            if (d2 < best) { best = d2; bestUv = (vec2(s) + 0.5) / pc.sizes.xy + (uvo - uv2); }
+        }
+    vec3 colour = best < 1e29 ? textureLod(colourTex, bestUv, 0.0).rgb : textureLod(ownTex, uvo, 0.0).rgb;
+    int fmt = int(pc.params.z + 0.5);
+    if ((fmt & 1) != 0) colour = toSrgb(clamp(colour, 0.0, 1.0));
+    if ((fmt & 2) != 0) colour = colour.bgr;
+    imageStore(outImg, g, vec4(colour, 1.0));
+}

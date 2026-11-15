@@ -3,6 +3,7 @@
 #include <evr/stereo_transfer.hpp>
 #include <eye_warp_vertex.h>
 #include <eye_warp_fragment.h>
+#include <fork_splat_compute.h>   // fork (scubasteve2365): fork/fork_splat.inl
 #include <ui_transfer_vertex.h>
 #include <eye_depth_copy_fragment.h>
 #include <unordered_map>
@@ -138,7 +139,7 @@ class EyeWarp {
     static constexpr unsigned depthSetCapacity=32;
 #define EYE_WARP_API(X) X(vkCreateDescriptorSetLayout) X(vkDestroyDescriptorSetLayout) X(vkCreateDescriptorPool) X(vkDestroyDescriptorPool) \
  X(vkAllocateDescriptorSets) X(vkUpdateDescriptorSets) X(vkCreateSampler) X(vkDestroySampler) X(vkCmdBindDescriptorSets) \
- X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp) X(vkGetQueryPoolResults) X(vkCmdBeginQuery) X(vkCmdEndQuery) X(vkCmdClearColorImage) X(vkCmdBlitImage)
+ X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp) X(vkGetQueryPoolResults) X(vkCmdBeginQuery) X(vkCmdEndQuery) X(vkCmdClearColorImage) X(vkCmdBlitImage) X(vkCreateComputePipelines) X(vkCmdDispatch)
 #define DECL(n) PFN_##n n=nullptr;
     EYE_WARP_API(DECL)
 #undef DECL
@@ -199,7 +200,7 @@ class EyeWarp {
         if(scratchFramebuffer)v.vkDestroyFramebuffer(v.device,scratchFramebuffer,nullptr);if(scratchView)v.vkDestroyImageView(v.device,scratchView,nullptr);
         if(scratch)v.vkDestroyImage(v.device,scratch,nullptr);if(scratchMemory)v.vkFreeMemory(v.device,scratchMemory,nullptr);
         for(unsigned i=0;i<2;++i){if(checkReadback[i])v.vkDestroyBuffer(v.device,checkReadback[i],nullptr);if(checkReadbackMemory[i])v.vkFreeMemory(v.device,checkReadbackMemory[i],nullptr);}
-        for(auto& wp:forkWalkPipes)if(wp)v.vkDestroyPipeline(v.device,wp,nullptr);if(forkGuidePipeline)v.vkDestroyPipeline(v.device,forkGuidePipeline,nullptr);if(forkCompositePipeline)v.vkDestroyPipeline(v.device,forkCompositePipeline,nullptr);
+        destroySplat();for(auto& wp:forkWalkPipes)if(wp)v.vkDestroyPipeline(v.device,wp,nullptr);if(forkGuidePipeline)v.vkDestroyPipeline(v.device,forkGuidePipeline,nullptr);if(forkCompositePipeline)v.vkDestroyPipeline(v.device,forkCompositePipeline,nullptr);
         if(forkGuideFramebuffer)v.vkDestroyFramebuffer(v.device,forkGuideFramebuffer,nullptr);if(forkGuideView)v.vkDestroyImageView(v.device,forkGuideView,nullptr);if(forkGuideImage)v.vkDestroyImage(v.device,forkGuideImage,nullptr);
         if(forkGuideMemory)v.vkFreeMemory(v.device,forkGuideMemory,nullptr);if(forkGuidePass)v.vkDestroyRenderPass(v.device,forkGuidePass,nullptr);
         if(forkNoDepthPipeline)v.vkDestroyPipeline(v.device,forkNoDepthPipeline,nullptr);if(fillPipeline)v.vkDestroyPipeline(v.device,fillPipeline,nullptr);if(pipelineTested)v.vkDestroyPipeline(v.device,pipelineTested,nullptr);if(depthBufferView)v.vkDestroyImageView(v.device,depthBufferView,nullptr);if(depthBuffer)v.vkDestroyImage(v.device,depthBuffer,nullptr);if(depthBufferMemory)v.vkFreeMemory(v.device,depthBufferMemory,nullptr);
@@ -499,8 +500,11 @@ class EyeWarp {
     // fork (scubasteve2365) 2026-11-14: the rebuild's A/B inside one start (shaders/eye_warp.frag forkMask): every 12 s the next of
     // none, 1 no flat-ray fix, 2 no moving rule, 4 no own history, 8 bilinear colour reads, 15 all of them; the GPU time per
     // variant (forkSummary) goes to logs\gpu_timing.log. EVR_FORK_REBUILD_AB=0: always none.
-    static float forkMaskNow(){static const bool ab=[]{char c[4]{};return GetEnvironmentVariableA("EVR_FORK_REBUILD_AB",c,sizeof c)==1&&c[0]=='1';}();   /* 0.1.20: off by default */
-        if(!ab)return 0.f;static const int masks[6]{0,16,32,48,12,60};return float(masks[(GetTickCount64()/12000)%6]);}
+    // 0.1.30: one full cycle by default (72 s from the first rebuild), so a RigA log always holds mask 60, the near-trivial
+    // full-screen pass, as a baseline (review hand-back); EVR_FORK_REBUILD_AB=0 never, =1 always (the lab's A/B)
+    static float forkMaskNow(){static const int ab=[]{char c[4]{};const auto n=GetEnvironmentVariableA("EVR_FORK_REBUILD_AB",c,sizeof c);return n==1&&c[0]=='0'?0:n==1&&c[0]=='1'?2:1;}();
+        if(!ab)return 0.f;static const uint64_t first=GetTickCount64();const uint64_t now=GetTickCount64();if(ab==1&&now-first>=72000)return 0.f;
+        static const int masks[6]{0,16,32,48,12,60};return float(masks[((now-first)/12000)%6]);}
     int forkPendingMask=-1,forkSubmittedMask=-1;double forkSum[64]{};uint64_t forkCnt[64]{};
     public:std::string forkSummary()const{std::string s;char t[64];for(int m:{0,16,32,48,12,60})if(forkCnt[m]){std::snprintf(t,sizeof t,"%s%d: %.2f ms (%llu)",s.empty()?"":", ",m,forkSum[m]/double(forkCnt[m]),(unsigned long long)forkCnt[m]);s+=t;}return s;}
     bool keptMotion(uint32_t eye)const{return eye<2&&kept[eye].valid&&kept[eye].motionValid;}
@@ -551,6 +555,7 @@ class EyeWarp {
         forkUseSlot(capture);(void)frame;
         if(capture)ensureReadback();
         beginCommands();
+        if(forkSplat&&fromOther&&!capture&&recordSplat(cmd,eye,runtime,now))return submitCommands(wait,false);   // fork: fork/fork_splat.inl
         if(forkUsePrivate&&!capture){const auto t=forkPrivateTarget(cmd,runtime);recordEye(cmd,eye,t,now,fromOther,fromOther,keptAt,nullptr,0,0,false);forkCopyPrivate(cmd,runtime);}
         else recordEye(cmd,eye,runtime,now,fromOther,fromOther,keptAt,nullptr,0,0,capture);
         return submitCommands(capture||wait,capture);
@@ -824,6 +829,7 @@ class EyeWarp {
         result.compared=covered;result.meanDifference=covered?sum/(3.*double(covered)):0;result.holes=(covered+holes)?double(holes)/double(covered+holes):0;
         return result;
     }
+#include "../../fork/fork_splat.inl"   // fork (scubasteve2365): the forward splat rebuild
 #include "../../fork/fork_eye_warp_mode3.inl"   // fork (scubasteve2365): alternate eye mode 3 and its check, FORK_NOTES.md
     // RGBA8 bytes of the eye's size as a binary PPM.
     void writePpm(const std::string& path,const std::vector<uint8_t>& rgba)const{
