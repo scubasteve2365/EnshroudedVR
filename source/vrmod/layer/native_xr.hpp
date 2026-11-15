@@ -1545,7 +1545,9 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
         // fork (scubasteve2365) 2026-11-14: 0.1.20 diagnostic: in Alternate eye, 20 s with the rebuild, 20 s without (the eye left
         // out shows its last picture at its own pose, momotori's plain alternate eye); each phase's XR frame rate goes to
         // logs\gpu_timing.log. EVR_FORK_REBUILD_OFFON=0: always rebuilt.
-        static const bool forkOffOn=[]{char v[4]{};return !(GetEnvironmentVariableA("EVR_FORK_REBUILD_OFFON",v,sizeof v)==1&&v[0]=='0');}();
+        static const bool forkOffOn=[]{char v[4]{};return GetEnvironmentVariableA("EVR_FORK_REBUILD_OFFON",v,sizeof v)==1&&v[0]=='1';}();   /* 0.1.29: phases only with =1 */
+        // 0.1.29: without the phases the rebuild is the guide's (EyeWarp::forkGuide), 320 cells; EVR_FORK_GUIDE=0: the grid as before
+        static const bool forkGuideOn=[]{char v[4]{};return !(GetEnvironmentVariableA("EVR_FORK_GUIDE",v,sizeof v)==1&&v[0]=='0');}();
         // Review build (2026-11-15): four 15 s phases, each a whole picture. The slow thing on RigA is the grid draw of the rebuild's
         // first picture; the hole fill of the same pass is fast there with the same pictures and target. What sets the grid apart:
         // its vertex count (320 x 320 cells, 614,400 vertices with depth reads), its depth writes, its place as the first draw.
@@ -1568,7 +1570,7 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
         else forkPhaseAt=0;
         const bool forkSkipRebuild=false;
         if(state.warp){state.warp->forkUsePrivate=false;const bool phased=forkOffOn&&forkAlt&&forkPhaseAt&&state.warpFromOther;
-            state.warp->forkNoDepth=false;state.warp->forkGuide=phased&&forkPhase>=1;if(phased&&!forkCellsPinned)state.warp->cells=forkPhaseCells[forkPhase];}
+            state.warp->forkNoDepth=false;state.warp->forkGuide=phased?forkPhase>=1:(forkGuideOn&&forkAlt&&state.warpFromOther);if(phased&&!forkCellsPinned)state.warp->cells=forkPhaseCells[forkPhase];}
         for(uint32_t eye=0;eye<2;++eye){
             if(forkSkipRebuild||(eyes>>eye&1)||!xr.eyeWarpable(eye)||!state.warp||state.warpFailed)continue;
             try{

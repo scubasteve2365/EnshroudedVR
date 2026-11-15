@@ -59,6 +59,14 @@ layout(constant_id = 6) const float forkMoving = 1.5;  // fork (scubasteve2365):
 // No guide texel there: a hole, as where no cell reached.
 layout(constant_id = 8) const int forkGuide = 0;
 layout(set = 0, binding = 4) uniform sampler2D forkGuideTex;
+// fork (scubasteve2365) 2026-11-15, the walk's cost (docs/ALT_EYE_REVIEW.md "Third round"; RigB, trees filling the view at world
+// scale 2.50: the rebuild 16.2 ms, with the walk capped at 12 steps 4.4). forkWalk bit 1: a walk steps a texel of the kept
+// DEPTH a step, not a pixel of the picture - with DLSS the depth is coarser than the picture (Ultra Performance: a third a
+// side), and steps within one depth texel meet nothing new; the crossing is still refined by bisection. Bit 2: the thin
+// thing's second depth read only when the surface found lies before the next step (the same result, the read saved on
+// every other step). EVR_FORK_WALK=0: as before. forkWalkCap: the most steps of a walk (128 as before; EVR_FORK_WALK_CAP).
+layout(constant_id = 9) const int forkWalk = 3;
+layout(constant_id = 10) const int forkWalkCap = 128;
 // sharpRead = 3 (the default since 2026-10-23): Lanczos-3 over 6 x 6 texels, never below 0. The six weights of an axis
 // from three sines: sin(pi (i - f)) = -(-1)^i sin(pi f), sin(pi (i - f) / 3) by the angle difference (the first form, with
 // two sines a tap, cost the Mock about 5 frames a second).
@@ -137,6 +145,15 @@ float distanceAt(vec2 at) {
     if (dMax - dMin > 0.1 * dMin + 0.002) return toDistance(textureLod(depthTex, at, 0.0).r);
     vec2 fr = fract(at * vec2(textureSize(depthTex, 0)) - 0.5);
     return toDistance(mix(mix(g.w, g.z, fr.x), mix(g.x, g.y, fr.x), fr.y));
+}
+// fork: the steps of a walk over `gap` pixels of the picture (forkWalk bit 1: in texels of the kept depth)
+int forkWalkSteps(float gap) {
+    float perPixel = 1.0;
+    if ((forkWalk & 1) != 0) {
+        vec2 ratio = vec2(textureSize(depthTex, 0)) / vec2(textureSize(colorTex, 0));
+        perPixel = clamp(max(ratio.x, ratio.y), 0.2, 1.0);
+    }
+    return clamp(int(ceil(gap * perPixel)), 2, (forkMask() & 16) != 0 ? 12 : forkWalkCap);
 }
 // a picture's place (0..1) of a point of its eye's view space
 vec2 placeIn(vec3 p, vec4 tan) {
@@ -264,12 +281,14 @@ float nextCrossing(vec3 a, vec3 b, float iNear, float iFar, int steps, inout int
         // when the next step would be past it.
         if (!behind && front && warp.motion.y > 0.5 && i <= steps) {
             float sNext = 1.0 / mix(iNear, iFar, float(i) / float(steps));
+            if ((forkWalk & 2) == 0 || there < sNext) {   // fork: the second read only where it can decide
             vec2 pt = walkPlace(along(a, b, there), there);
             if (there < sNext && abs(there - distanceAt(pt)) <= 0.02 * there + 0.003) {
                 front = false;
                 sPrev = s;
                 if (wanted(pt)) return there;
                 continue;
+            }
             }
         }
         if (behind && front) {
@@ -350,7 +369,7 @@ void main() {
             outColor = hiddenFromOther(p) && wanted(place(p)) ? vec4(colourAt(colorTex, place(p)), 1.0) : beyondTheOccluder(rn, plain);
             return;
         }
-        int steps = clamp(int(ceil(gap)), 2, (forkMask() & 16) != 0 ? 12 : 128);   // fork A/B: walk capped
+        int steps = forkWalkSteps(gap);   // fork: forkWalk, and the A/B's cap
         float iNear = 1.0 / sNear, iFar = 1.0 / sFar;
         int i = 0;
         bool front = false;
@@ -421,7 +440,7 @@ void main() {
         outColor = vec4(ownHistory() ? withHistory(pointAt(gUv, gDist), gUv, c) : c, 1.0);
         return;
     }
-    int steps = clamp(int(ceil(gap)), 2, (forkMask() & 16) != 0 ? 12 : 128);   // fork A/B: walk capped
+    int steps = forkWalkSteps(gap);   // fork: forkWalk, and the A/B's cap
     float iNear = 1.0 / sNear, iFar = 1.0 / sFar;
     int i = 0;
     bool front = false;

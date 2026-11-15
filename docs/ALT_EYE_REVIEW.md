@@ -130,3 +130,43 @@ own things, not with carried motion). The guide image is bound in both sets whil
 pipeline never reads it (shader constant 8 = 1), which drivers accept and the validation layer may remark on.
 
 **Not built, not tested.** The two shaders compile with glslangValidator 15.1; the C++ was written without a build PC.
+
+## Third round (2026-11-15, after 0.1.28 on RigA and the lab's reproduction)
+
+0.1.28 on RigA (`docs/riga_runs/0.1.28/`): the grid into the guide costs 0.02 to 0.05 ms, so the grid is out. The one
+triangle that runs the grid fragments' code costs 10.5 ms (RigB indoors 1.28). Alternate eye went from 38 to 52 fps.
+Drivers: RigA 621.14, RigB 621.01, so not the driver.
+
+The lab then reproduced the slow draw on RigB (`docs/riga_runs/0.1.28/lab/`): **it follows the scene, not the card.**
+
+| RigB, Steve's settings | GRID 320 ms | GUIDE 320 ms |
+|---|---|---|
+| Vault, or open ground to the horizon | 1.2 to 1.4 | 0.9 |
+| A pine and bushes filling the view, world scale 2.50 | 8.4 | 2.9 |
+| The same, world scale 1.00 | 3.9 | 2.0 |
+| Camera inside a tree, world scale 2.50 | 12.1 | 3.3 |
+| The same, walk capped at 12 steps (whole rebuild 16.2) | 4.4 | |
+
+Cause, as far as the lab shows it: momotori's ray walk. A fragment in a cell over a depth step walks its ray a pixel a
+step, up to 128 steps, with two depth reads a step. Leaves and grass make most of the picture such cells, and the
+world scale multiplies the eyes' distance and so the length of every walk. The grid adds its own share: there it draws
+1.35 to 1.49 times the picture (stretched cells over each other), each fragment walking; the guide draws every pixel once.
+
+My earlier reading was wrong in one point: the 0.1.18 variants on RigA (walk capped: 19.7 against 20.2 ms) made me rule
+the walk out. Those lines do not fit the lab's result, and the scene of that run is not known. **Whether RigA's cost is
+the same walk is not proven until a build with the fix runs there.**
+
+### The fix (0.1.29)
+
+| Change | Effect on the picture | Switch |
+|---|---|---|
+| The guide is the rebuild (320 cells), no phases | as 0.1.28's GUIDE 320 | `EVR_FORK_GUIDE=0`: the grid; `EVR_FORK_REBUILD_OFFON=1`: the four phases |
+| A walk steps a texel of the kept depth, not a pixel of the picture (with DLSS Ultra Performance a third as many steps) | none meant: steps inside one depth texel meet nothing new, the crossing is refined by bisection as before | `EVR_FORK_WALK` bit 1 |
+| The thin thing's second depth read only when the surface found lies before the next step | none: the same test, read later | `EVR_FORK_WALK` bit 2 |
+| The most steps of a walk as a setting | 128 as before | `EVR_FORK_WALK_CAP=8..128` |
+
+To prove in the lab before any hand-off, in the tree scene at world scale 2.50: "its draw" with `EVR_FORK_WALK=0` and
+`=3`, flicker standing and walking against 0.1.28's GUIDE 320, and one run with `EVR_FORK_WALK_CAP=48` for its picture
+and time. Open: the dark square on the neck in one GUIDE 160 capture (`lab/neck_all.png`); not seen at 320.
+
+Shaders compile (glslangValidator 15.1). The C++ is not built.
