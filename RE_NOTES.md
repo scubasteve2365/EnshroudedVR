@@ -1261,3 +1261,15 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   18.1 to 18.4 ms at 96 %. GRID 320: 38.1 XR fps, its draw 17.6 ms, fpsVR 26.2 ms. Steve: no phase fixed the performance.
 - The grid itself costs almost nothing on RigA; the grid-mode fragment path over the picture costs 10.5 ms there against
   1.28 on RigB. No new build; the review thread decides.
+
+### RigB reproduces RigA's slow rebuild in foliage (2026-11-15 15:55 to 16:30, build 0.1.28)
+
+- docs/riga_runs/0.1.28/lab/README.md. Steve's mod ini and game settings, eye 3486 x 3031, null driver at 72 Hz, world
+  scale 2.50. Its draw, GRID 320 / GUIDE 320: vault 1.21 / 0.94 ms; open terrace to the horizon 1.38 / 0.93; trees behind
+  the character 2.32 / 1.51; pine and bushes filling the view 8.42 / 2.90 (1.35 x the eye's pixels drawn); camera inside a
+  tree 12.11 / 3.32 (1.49 x). World scale 1.00 at the same spots: 3.91 / 1.96 and 4.71 / 2.21. DLSS Quality: no change
+  (not verified that the live change reached the VR eyes).
+- Masks in a foliage spot (EVR_FORK_REBUILD_AB=1, GRID 320 only): whole rebuild 16.2 ms with nothing off, 4.4 with the walk
+  capped at 12 steps, 16.1 hole walk off, 15.2 history off and bilinear, 3.1 with all four. On RigB the ray walk's length
+  in foliage is the cost. RigA's 0.1.17 masks did not show this (its spot unknown); not settled that it is the same.
+- So the 4090 against 5090 gap was most likely the scene: RigB's earlier tests were all in the vault.

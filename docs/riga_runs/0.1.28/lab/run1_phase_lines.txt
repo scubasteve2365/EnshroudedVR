@@ -1,0 +1,267 @@
+15:55:06  GPU: NVIDIA GeForce RTX 4090, driver 621.01 (raw 2604679168), Vulkan 1.4.357
+15:55:06  eyes: image 3486 x 3031; left fov -45.0 45.0 -45.0 45.0 deg, right fov -45.0 45.0 -45.0 45.0 deg (left right down up); eyes turned 0.00 deg apart, 63.0 mm apart; world scale 2.50
+15:55:06  eyes: image 3486 x 3031; left fov -45.0 45.0 -45.0 45.0 deg, right fov -45.0 45.0 -45.0 45.0 deg (left right down up); eyes turned 0.00 deg apart, 63.0 mm apart; world scale 2.50
+15:55:10  Alternate eye, rebuild GUIDE 80 for 3.9 s: 391 XR frames, 100.1 XR frames/s
+15:55:10    that phase, GPU per step: first picture 0.97 (pass start and clear 0.03, its draw 0.95), own things 0.00, hole fill 0.04, pass end 0.00, edge tint 0.22, rest 0.00 ms (388 rebuilds)
+15:55:10    that phase, pixels drawn per rebuild: first picture 10289636 (0.97 times the eye image), hole fill 276430 (0.03 times); eye image 3486x3031
+15:55:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1504 XR frames, 100.3 XR frames/s
+15:55:25    that phase, GPU per step: first picture 1.23 (pass start and clear 0.02, its draw 1.21), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1504 rebuilds)
+15:55:25    that phase, pixels drawn per rebuild: first picture 10376783 (0.98 times the eye image), hole fill 253705 (0.02 times); eye image 3486x3031
+15:55:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1505 XR frames, 100.3 XR frames/s
+15:55:40    that phase, GPU per step: first picture 0.98 (pass start and clear 0.04, its draw 0.94), own things 0.00, hole fill 0.04, pass end 0.00, edge tint 0.22, rest 0.00 ms (1505 rebuilds)
+15:55:40    that phase, pixels drawn per rebuild: first picture 10315473 (0.98 times the eye image), hole fill 250721 (0.02 times); eye image 3486x3031
+15:55:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1508 XR frames, 100.5 XR frames/s
+15:55:55    that phase, GPU per step: first picture 0.95 (pass start and clear 0.03, its draw 0.92), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1508 rebuilds)
+15:55:55    that phase, pixels drawn per rebuild: first picture 10303007 (0.98 times the eye image), hole fill 263059 (0.02 times); eye image 3486x3031
+15:56:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1507 XR frames, 100.5 XR frames/s
+15:56:10    that phase, GPU per step: first picture 0.97 (pass start and clear 0.03, its draw 0.95), own things 0.00, hole fill 0.04, pass end 0.00, edge tint 0.22, rest 0.00 ms (1507 rebuilds)
+15:56:10    that phase, pixels drawn per rebuild: first picture 10290065 (0.97 times the eye image), hole fill 276001 (0.03 times); eye image 3486x3031
+15:56:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1508 XR frames, 100.5 XR frames/s
+15:56:25    that phase, GPU per step: first picture 1.23 (pass start and clear 0.02, its draw 1.22), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1508 rebuilds)
+15:56:25    that phase, pixels drawn per rebuild: first picture 10376774 (0.98 times the eye image), hole fill 253724 (0.02 times); eye image 3486x3031
+15:56:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1503 XR frames, 100.2 XR frames/s
+15:56:40    that phase, GPU per step: first picture 0.99 (pass start and clear 0.04, its draw 0.95), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1503 rebuilds)
+15:56:40    that phase, pixels drawn per rebuild: first picture 10282438 (0.97 times the eye image), hole fill 283756 (0.03 times); eye image 3486x3031
+15:56:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1499 XR frames, 99.9 XR frames/s
+15:56:55    that phase, GPU per step: first picture 0.95 (pass start and clear 0.03, its draw 0.92), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1499 rebuilds)
+15:56:55    that phase, pixels drawn per rebuild: first picture 10270422 (0.97 times the eye image), hole fill 295644 (0.03 times); eye image 3486x3031
+15:57:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1501 XR frames, 100.1 XR frames/s
+15:57:10    that phase, GPU per step: first picture 0.95 (pass start and clear 0.03, its draw 0.92), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1501 rebuilds)
+15:57:10    that phase, pixels drawn per rebuild: first picture 10246490 (0.97 times the eye image), hole fill 319576 (0.03 times); eye image 3486x3031
+15:57:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1502 XR frames, 100.1 XR frames/s
+15:57:25    that phase, GPU per step: first picture 1.21 (pass start and clear 0.02, its draw 1.19), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1502 rebuilds)
+15:57:25    that phase, pixels drawn per rebuild: first picture 10233056 (0.97 times the eye image), hole fill 391739 (0.04 times); eye image 3486x3031
+15:57:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1503 XR frames, 100.2 XR frames/s
+15:57:40    that phase, GPU per step: first picture 1.14 (pass start and clear 0.04, its draw 1.11), own things 0.00, hole fill 0.08, pass end 0.00, edge tint 0.22, rest 0.00 ms (1503 rebuilds)
+15:57:40    that phase, pixels drawn per rebuild: first picture 9787330 (0.93 times the eye image), hole fill 778877 (0.07 times); eye image 3486x3031
+15:57:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1503 XR frames, 100.2 XR frames/s
+15:57:55    that phase, GPU per step: first picture 1.07 (pass start and clear 0.03, its draw 1.05), own things 0.00, hole fill 0.07, pass end 0.00, edge tint 0.22, rest 0.00 ms (1503 rebuilds)
+15:57:55    that phase, pixels drawn per rebuild: first picture 9939480 (0.94 times the eye image), hole fill 626586 (0.06 times); eye image 3486x3031
+15:58:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1505 XR frames, 100.3 XR frames/s
+15:58:10    that phase, GPU per step: first picture 0.96 (pass start and clear 0.03, its draw 0.93), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.23, rest 0.00 ms (1505 rebuilds)
+15:58:10    that phase, pixels drawn per rebuild: first picture 10271299 (0.97 times the eye image), hole fill 294767 (0.03 times); eye image 3486x3031
+15:58:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1505 XR frames, 100.3 XR frames/s
+15:58:25    that phase, GPU per step: first picture 1.21 (pass start and clear 0.02, its draw 1.19), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.23, rest 0.00 ms (1505 rebuilds)
+15:58:25    that phase, pixels drawn per rebuild: first picture 10319805 (0.98 times the eye image), hole fill 301672 (0.03 times); eye image 3486x3031
+15:58:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1497 XR frames, 99.8 XR frames/s
+15:58:40    that phase, GPU per step: first picture 0.94 (pass start and clear 0.04, its draw 0.90), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1497 rebuilds)
+15:58:40    that phase, pixels drawn per rebuild: first picture 10180539 (0.96 times the eye image), hole fill 385608 (0.04 times); eye image 3486x3031
+15:58:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1506 XR frames, 100.4 XR frames/s
+15:58:55    that phase, GPU per step: first picture 1.13 (pass start and clear 0.03, its draw 1.10), own things 0.00, hole fill 0.08, pass end 0.00, edge tint 0.22, rest 0.00 ms (1506 rebuilds)
+15:58:55    that phase, pixels drawn per rebuild: first picture 9812620 (0.93 times the eye image), hole fill 753446 (0.07 times); eye image 3486x3031
+15:59:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1505 XR frames, 100.3 XR frames/s
+15:59:10    that phase, GPU per step: first picture 1.09 (pass start and clear 0.03, its draw 1.07), own things 0.00, hole fill 0.07, pass end 0.00, edge tint 0.22, rest 0.00 ms (1505 rebuilds)
+15:59:10    that phase, pixels drawn per rebuild: first picture 9933929 (0.94 times the eye image), hole fill 632137 (0.06 times); eye image 3486x3031
+15:59:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1498 XR frames, 99.9 XR frames/s
+15:59:25    that phase, GPU per step: first picture 1.33 (pass start and clear 0.02, its draw 1.31), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.23, rest 0.00 ms (1498 rebuilds)
+15:59:25    that phase, pixels drawn per rebuild: first picture 10329511 (0.98 times the eye image), hole fill 335270 (0.03 times); eye image 3486x3031
+15:59:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1508 XR frames, 100.5 XR frames/s
+15:59:40    that phase, GPU per step: first picture 0.95 (pass start and clear 0.04, its draw 0.92), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1508 rebuilds)
+15:59:40    that phase, pixels drawn per rebuild: first picture 10230038 (0.97 times the eye image), hole fill 336312 (0.03 times); eye image 3486x3031
+15:59:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1501 XR frames, 100.1 XR frames/s
+15:59:55    that phase, GPU per step: first picture 0.94 (pass start and clear 0.03, its draw 0.91), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.21, rest 0.00 ms (1501 rebuilds)
+15:59:55    that phase, pixels drawn per rebuild: first picture 10184326 (0.96 times the eye image), hole fill 381740 (0.04 times); eye image 3486x3031
+16:00:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1497 XR frames, 99.8 XR frames/s
+16:00:10    that phase, GPU per step: first picture 1.01 (pass start and clear 0.04, its draw 0.97), own things 0.00, hole fill 0.06, pass end 0.00, edge tint 0.23, rest 0.00 ms (1497 rebuilds)
+16:00:10    that phase, pixels drawn per rebuild: first picture 10212096 (0.97 times the eye image), hole fill 353970 (0.03 times); eye image 3486x3031
+16:00:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1505 XR frames, 100.3 XR frames/s
+16:00:25    that phase, GPU per step: first picture 1.31 (pass start and clear 0.02, its draw 1.29), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.23, rest 0.00 ms (1505 rebuilds)
+16:00:25    that phase, pixels drawn per rebuild: first picture 10297478 (0.97 times the eye image), hole fill 373159 (0.04 times); eye image 3486x3031
+16:00:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1505 XR frames, 100.3 XR frames/s
+16:00:40    that phase, GPU per step: first picture 0.94 (pass start and clear 0.04, its draw 0.90), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1505 rebuilds)
+16:00:40    that phase, pixels drawn per rebuild: first picture 10207276 (0.97 times the eye image), hole fill 358949 (0.03 times); eye image 3486x3031
+16:00:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1498 XR frames, 99.9 XR frames/s
+16:00:55    that phase, GPU per step: first picture 0.97 (pass start and clear 0.03, its draw 0.94), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1498 rebuilds)
+16:00:55    that phase, pixels drawn per rebuild: first picture 10216069 (0.97 times the eye image), hole fill 349997 (0.03 times); eye image 3486x3031
+16:01:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1496 XR frames, 99.7 XR frames/s
+16:01:10    that phase, GPU per step: first picture 0.99 (pass start and clear 0.03, its draw 0.97), own things 0.00, hole fill 0.06, pass end 0.00, edge tint 0.22, rest 0.00 ms (1496 rebuilds)
+16:01:10    that phase, pixels drawn per rebuild: first picture 10185330 (0.96 times the eye image), hole fill 380736 (0.04 times); eye image 3486x3031
+16:01:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1505 XR frames, 100.3 XR frames/s
+16:01:25    that phase, GPU per step: first picture 1.25 (pass start and clear 0.02, its draw 1.23), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1505 rebuilds)
+16:01:25    that phase, pixels drawn per rebuild: first picture 10283567 (0.97 times the eye image), hole fill 352841 (0.03 times); eye image 3486x3031
+16:01:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1499 XR frames, 99.9 XR frames/s
+16:01:40    that phase, GPU per step: first picture 0.98 (pass start and clear 0.04, its draw 0.94), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1499 rebuilds)
+16:01:40    that phase, pixels drawn per rebuild: first picture 10218423 (0.97 times the eye image), hole fill 347758 (0.03 times); eye image 3486x3031
+16:01:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1504 XR frames, 100.3 XR frames/s
+16:01:55    that phase, GPU per step: first picture 0.98 (pass start and clear 0.03, its draw 0.95), own things 0.00, hole fill 0.06, pass end 0.00, edge tint 0.22, rest 0.00 ms (1504 rebuilds)
+16:01:55    that phase, pixels drawn per rebuild: first picture 10185774 (0.96 times the eye image), hole fill 380292 (0.04 times); eye image 3486x3031
+16:02:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1502 XR frames, 100.1 XR frames/s
+16:02:10    that phase, GPU per step: first picture 0.96 (pass start and clear 0.03, its draw 0.93), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1502 rebuilds)
+16:02:10    that phase, pixels drawn per rebuild: first picture 10248909 (0.97 times the eye image), hole fill 317157 (0.03 times); eye image 3486x3031
+16:02:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1504 XR frames, 100.3 XR frames/s
+16:02:25    that phase, GPU per step: first picture 1.26 (pass start and clear 0.02, its draw 1.24), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1504 rebuilds)
+16:02:25    that phase, pixels drawn per rebuild: first picture 10314474 (0.98 times the eye image), hole fill 322818 (0.03 times); eye image 3486x3031
+16:02:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1508 XR frames, 100.5 XR frames/s
+16:02:40    that phase, GPU per step: first picture 0.99 (pass start and clear 0.04, its draw 0.96), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1508 rebuilds)
+16:02:40    that phase, pixels drawn per rebuild: first picture 10255584 (0.97 times the eye image), hole fill 310637 (0.03 times); eye image 3486x3031
+16:02:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1500 XR frames, 100.0 XR frames/s
+16:02:55    that phase, GPU per step: first picture 1.03 (pass start and clear 0.03, its draw 1.00), own things 0.00, hole fill 0.06, pass end 0.00, edge tint 0.22, rest 0.00 ms (1500 rebuilds)
+16:02:55    that phase, pixels drawn per rebuild: first picture 10244541 (0.97 times the eye image), hole fill 321525 (0.03 times); eye image 3486x3031
+16:03:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1502 XR frames, 100.1 XR frames/s
+16:03:10    that phase, GPU per step: first picture 0.98 (pass start and clear 0.03, its draw 0.95), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.23, rest 0.00 ms (1502 rebuilds)
+16:03:10    that phase, pixels drawn per rebuild: first picture 10257782 (0.97 times the eye image), hole fill 308284 (0.03 times); eye image 3486x3031
+16:03:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1506 XR frames, 100.4 XR frames/s
+16:03:25    that phase, GPU per step: first picture 1.22 (pass start and clear 0.02, its draw 1.20), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.23, rest 0.00 ms (1506 rebuilds)
+16:03:25    that phase, pixels drawn per rebuild: first picture 10315300 (0.98 times the eye image), hole fill 309934 (0.03 times); eye image 3486x3031
+16:03:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1507 XR frames, 100.5 XR frames/s
+16:03:40    that phase, GPU per step: first picture 0.98 (pass start and clear 0.05, its draw 0.93), own things 0.00, hole fill 0.06, pass end 0.00, edge tint 0.22, rest 0.00 ms (1507 rebuilds)
+16:03:40    that phase, pixels drawn per rebuild: first picture 10100860 (0.96 times the eye image), hole fill 465274 (0.04 times); eye image 3486x3031
+16:03:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1508 XR frames, 100.5 XR frames/s
+16:03:55    that phase, GPU per step: first picture 1.07 (pass start and clear 0.03, its draw 1.03), own things 0.00, hole fill 0.07, pass end 0.00, edge tint 0.23, rest 0.00 ms (1508 rebuilds)
+16:03:55    that phase, pixels drawn per rebuild: first picture 10030038 (0.95 times the eye image), hole fill 536028 (0.05 times); eye image 3486x3031
+16:04:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1507 XR frames, 100.5 XR frames/s
+16:04:10    that phase, GPU per step: first picture 1.01 (pass start and clear 0.04, its draw 0.98), own things 0.00, hole fill 0.06, pass end 0.00, edge tint 0.22, rest 0.00 ms (1507 rebuilds)
+16:04:10    that phase, pixels drawn per rebuild: first picture 10231591 (0.97 times the eye image), hole fill 334475 (0.03 times); eye image 3486x3031
+16:04:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1504 XR frames, 100.3 XR frames/s
+16:04:25    that phase, GPU per step: first picture 1.29 (pass start and clear 0.02, its draw 1.27), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1504 rebuilds)
+16:04:25    that phase, pixels drawn per rebuild: first picture 10368713 (0.98 times the eye image), hole fill 282476 (0.03 times); eye image 3486x3031
+16:04:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1503 XR frames, 100.2 XR frames/s
+16:04:40    that phase, GPU per step: first picture 1.06 (pass start and clear 0.06, its draw 1.00), own things 0.00, hole fill 0.06, pass end 0.00, edge tint 0.21, rest 0.00 ms (1503 rebuilds)
+16:04:40    that phase, pixels drawn per rebuild: first picture 10184624 (0.96 times the eye image), hole fill 381722 (0.04 times); eye image 3486x3031
+16:04:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1352 XR frames, 90.1 XR frames/s
+16:04:55    that phase, GPU per step: first picture 2.68 (pass start and clear 0.04, its draw 2.64), own things 0.00, hole fill 0.33, pass end 0.00, edge tint 0.33, rest 0.00 ms (1352 rebuilds)
+16:04:55    that phase, pixels drawn per rebuild: first picture 8629562 (0.82 times the eye image), hole fill 1936504 (0.18 times); eye image 3486x3031
+16:05:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1335 XR frames, 89.0 XR frames/s
+16:05:10    that phase, GPU per step: first picture 2.89 (pass start and clear 0.03, its draw 2.86), own things 0.00, hole fill 0.37, pass end 0.00, edge tint 0.35, rest 0.00 ms (1335 rebuilds)
+16:05:10    that phase, pixels drawn per rebuild: first picture 8327358 (0.79 times the eye image), hole fill 2238708 (0.21 times); eye image 3486x3031
+16:05:25  Alternate eye, rebuild GRID 320 for 15.0 s: 866 XR frames, 57.7 XR frames/s
+16:05:25    that phase, GPU per step: first picture 8.44 (pass start and clear 0.02, its draw 8.42), own things 0.00, hole fill 0.32, pass end 0.00, edge tint 0.63, rest 0.00 ms (866 rebuilds)
+16:05:25    that phase, pixels drawn per rebuild: first picture 14296848 (1.35 times the eye image), hole fill 1944158 (0.18 times); eye image 3486x3031
+16:05:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1335 XR frames, 89.0 XR frames/s
+16:05:40    that phase, GPU per step: first picture 2.95 (pass start and clear 0.05, its draw 2.90), own things 0.00, hole fill 0.33, pass end 0.00, edge tint 0.35, rest 0.00 ms (1335 rebuilds)
+16:05:40    that phase, pixels drawn per rebuild: first picture 8550212 (0.81 times the eye image), hole fill 2028443 (0.19 times); eye image 3486x3031
+16:05:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1344 XR frames, 89.6 XR frames/s
+16:05:55    that phase, GPU per step: first picture 2.90 (pass start and clear 0.04, its draw 2.86), own things 0.00, hole fill 0.35, pass end 0.00, edge tint 0.35, rest 0.00 ms (1344 rebuilds)
+16:05:55    that phase, pixels drawn per rebuild: first picture 8471294 (0.80 times the eye image), hole fill 2094772 (0.20 times); eye image 3486x3031
+16:06:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1393 XR frames, 92.9 XR frames/s
+16:06:10    that phase, GPU per step: first picture 2.50 (pass start and clear 0.03, its draw 2.47), own things 0.00, hole fill 0.37, pass end 0.00, edge tint 0.33, rest 0.00 ms (1393 rebuilds)
+16:06:10    that phase, pixels drawn per rebuild: first picture 8569432 (0.81 times the eye image), hole fill 1996634 (0.19 times); eye image 3486x3031
+16:06:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1223 XR frames, 81.5 XR frames/s
+16:06:25    that phase, GPU per step: first picture 3.93 (pass start and clear 0.02, its draw 3.91), own things 0.00, hole fill 0.32, pass end 0.00, edge tint 0.39, rest 0.00 ms (1223 rebuilds)
+16:06:25    that phase, pixels drawn per rebuild: first picture 11171196 (1.06 times the eye image), hole fill 1362298 (0.13 times); eye image 3486x3031
+16:06:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1468 XR frames, 97.9 XR frames/s
+16:06:40    that phase, GPU per step: first picture 2.02 (pass start and clear 0.06, its draw 1.96), own things 0.00, hole fill 0.32, pass end 0.00, edge tint 0.30, rest 0.00 ms (1468 rebuilds)
+16:06:40    that phase, pixels drawn per rebuild: first picture 9214284 (0.87 times the eye image), hole fill 1355875 (0.13 times); eye image 3486x3031
+16:06:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1484 XR frames, 98.9 XR frames/s
+16:06:55    that phase, GPU per step: first picture 1.98 (pass start and clear 0.04, its draw 1.94), own things 0.00, hole fill 0.34, pass end 0.00, edge tint 0.33, rest 0.00 ms (1484 rebuilds)
+16:06:55    that phase, pixels drawn per rebuild: first picture 9121739 (0.86 times the eye image), hole fill 1444327 (0.14 times); eye image 3486x3031
+16:07:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1476 XR frames, 98.4 XR frames/s
+16:07:10    that phase, GPU per step: first picture 1.96 (pass start and clear 0.04, its draw 1.93), own things 0.00, hole fill 0.37, pass end 0.00, edge tint 0.31, rest 0.00 ms (1476 rebuilds)
+16:07:10    that phase, pixels drawn per rebuild: first picture 8915035 (0.84 times the eye image), hole fill 1651031 (0.16 times); eye image 3486x3031
+16:07:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1194 XR frames, 79.6 XR frames/s
+16:07:25    that phase, GPU per step: first picture 4.09 (pass start and clear 0.02, its draw 4.07), own things 0.00, hole fill 0.32, pass end 0.00, edge tint 0.44, rest 0.00 ms (1194 rebuilds)
+16:07:25    that phase, pixels drawn per rebuild: first picture 11283984 (1.07 times the eye image), hole fill 1383027 (0.13 times); eye image 3486x3031
+16:07:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1491 XR frames, 99.4 XR frames/s
+16:07:40    that phase, GPU per step: first picture 1.46 (pass start and clear 0.04, its draw 1.42), own things 0.00, hole fill 0.16, pass end 0.00, edge tint 0.24, rest 0.00 ms (1491 rebuilds)
+16:07:40    that phase, pixels drawn per rebuild: first picture 9662567 (0.91 times the eye image), hole fill 915149 (0.09 times); eye image 3486x3031
+16:07:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1508 XR frames, 100.5 XR frames/s
+16:07:55    that phase, GPU per step: first picture 1.56 (pass start and clear 0.03, its draw 1.53), own things 0.00, hole fill 0.25, pass end 0.00, edge tint 0.25, rest 0.00 ms (1508 rebuilds)
+16:07:55    that phase, pixels drawn per rebuild: first picture 9104522 (0.86 times the eye image), hole fill 1461544 (0.14 times); eye image 3486x3031
+16:08:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1507 XR frames, 100.5 XR frames/s
+16:08:10    that phase, GPU per step: first picture 1.61 (pass start and clear 0.03, its draw 1.58), own things 0.00, hole fill 0.28, pass end 0.00, edge tint 0.25, rest 0.00 ms (1507 rebuilds)
+16:08:10    that phase, pixels drawn per rebuild: first picture 8951045 (0.85 times the eye image), hole fill 1615021 (0.15 times); eye image 3486x3031
+16:08:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1451 XR frames, 96.7 XR frames/s
+16:08:25    that phase, GPU per step: first picture 2.34 (pass start and clear 0.02, its draw 2.32), own things 0.00, hole fill 0.24, pass end 0.00, edge tint 0.32, rest 0.00 ms (1451 rebuilds)
+16:08:25    that phase, pixels drawn per rebuild: first picture 9923980 (0.94 times the eye image), hole fill 1391156 (0.13 times); eye image 3486x3031
+16:08:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1505 XR frames, 100.3 XR frames/s
+16:08:40    that phase, GPU per step: first picture 1.55 (pass start and clear 0.04, its draw 1.51), own things 0.00, hole fill 0.24, pass end 0.00, edge tint 0.25, rest 0.00 ms (1505 rebuilds)
+16:08:40    that phase, pixels drawn per rebuild: first picture 9185402 (0.87 times the eye image), hole fill 1382214 (0.13 times); eye image 3486x3031
+16:08:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1507 XR frames, 100.5 XR frames/s
+16:08:55    that phase, GPU per step: first picture 1.52 (pass start and clear 0.03, its draw 1.49), own things 0.00, hole fill 0.24, pass end 0.00, edge tint 0.24, rest 0.00 ms (1507 rebuilds)
+16:08:55    that phase, pixels drawn per rebuild: first picture 9183639 (0.87 times the eye image), hole fill 1382427 (0.13 times); eye image 3486x3031
+16:09:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1406 XR frames, 93.7 XR frames/s
+16:09:10    that phase, GPU per step: first picture 2.13 (pass start and clear 0.03, its draw 2.10), own things 0.00, hole fill 0.29, pass end 0.00, edge tint 0.28, rest 0.00 ms (1406 rebuilds)
+16:09:10    that phase, pixels drawn per rebuild: first picture 8365780 (0.79 times the eye image), hole fill 2200286 (0.21 times); eye image 3486x3031
+16:09:25  Alternate eye, rebuild GRID 320 for 15.0 s: 710 XR frames, 47.3 XR frames/s
+16:09:25    that phase, GPU per step: first picture 12.13 (pass start and clear 0.02, its draw 12.11), own things 0.00, hole fill 0.33, pass end 0.00, edge tint 0.66, rest 0.00 ms (710 rebuilds)
+16:09:25    that phase, pixels drawn per rebuild: first picture 15760445 (1.49 times the eye image), hole fill 2959539 (0.28 times); eye image 3486x3031
+16:09:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1284 XR frames, 85.6 XR frames/s
+16:09:40    that phase, GPU per step: first picture 3.38 (pass start and clear 0.06, its draw 3.32), own things 0.00, hole fill 0.35, pass end 0.00, edge tint 0.38, rest 0.00 ms (1284 rebuilds)
+16:09:40    that phase, pixels drawn per rebuild: first picture 7449681 (0.71 times the eye image), hole fill 3135793 (0.30 times); eye image 3486x3031
+16:09:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1285 XR frames, 85.7 XR frames/s
+16:09:55    that phase, GPU per step: first picture 3.37 (pass start and clear 0.05, its draw 3.33), own things 0.00, hole fill 0.36, pass end 0.00, edge tint 0.37, rest 0.00 ms (1285 rebuilds)
+16:09:55    that phase, pixels drawn per rebuild: first picture 7395075 (0.70 times the eye image), hole fill 3170991 (0.30 times); eye image 3486x3031
+16:10:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1275 XR frames, 85.0 XR frames/s
+16:10:10    that phase, GPU per step: first picture 3.42 (pass start and clear 0.04, its draw 3.38), own things 0.00, hole fill 0.37, pass end 0.00, edge tint 0.37, rest 0.00 ms (1275 rebuilds)
+16:10:10    that phase, pixels drawn per rebuild: first picture 7324472 (0.69 times the eye image), hole fill 3241594 (0.31 times); eye image 3486x3031
+16:10:25  Alternate eye, rebuild GRID 320 for 15.0 s: 789 XR frames, 52.6 XR frames/s
+16:10:25    that phase, GPU per step: first picture 10.19 (pass start and clear 0.02, its draw 10.17), own things 0.00, hole fill 0.33, pass end 0.00, edge tint 0.67, rest 0.00 ms (789 rebuilds)
+16:10:25    that phase, pixels drawn per rebuild: first picture 14758014 (1.40 times the eye image), hole fill 2698076 (0.26 times); eye image 3486x3031
+16:10:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1427 XR frames, 95.1 XR frames/s
+16:10:40    that phase, GPU per step: first picture 2.27 (pass start and clear 0.06, its draw 2.21), own things 0.00, hole fill 0.34, pass end 0.00, edge tint 0.31, rest 0.00 ms (1427 rebuilds)
+16:10:40    that phase, pixels drawn per rebuild: first picture 8607119 (0.81 times the eye image), hole fill 1966111 (0.19 times); eye image 3486x3031
+16:10:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1436 XR frames, 95.7 XR frames/s
+16:10:55    that phase, GPU per step: first picture 2.26 (pass start and clear 0.04, its draw 2.22), own things 0.00, hole fill 0.35, pass end 0.00, edge tint 0.31, rest 0.00 ms (1436 rebuilds)
+16:10:55    that phase, pixels drawn per rebuild: first picture 8554098 (0.81 times the eye image), hole fill 2011968 (0.19 times); eye image 3486x3031
+16:11:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1428 XR frames, 95.2 XR frames/s
+16:11:10    that phase, GPU per step: first picture 2.31 (pass start and clear 0.04, its draw 2.28), own things 0.00, hole fill 0.37, pass end 0.00, edge tint 0.31, rest 0.00 ms (1428 rebuilds)
+16:11:10    that phase, pixels drawn per rebuild: first picture 8459319 (0.80 times the eye image), hole fill 2106747 (0.20 times); eye image 3486x3031
+16:11:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1142 XR frames, 76.1 XR frames/s
+16:11:25    that phase, GPU per step: first picture 4.73 (pass start and clear 0.02, its draw 4.71), own things 0.00, hole fill 0.34, pass end 0.00, edge tint 0.43, rest 0.00 ms (1142 rebuilds)
+16:11:25    that phase, pixels drawn per rebuild: first picture 11997967 (1.14 times the eye image), hole fill 1975681 (0.19 times); eye image 3486x3031
+16:11:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1414 XR frames, 94.3 XR frames/s
+16:11:40    that phase, GPU per step: first picture 2.38 (pass start and clear 0.06, its draw 2.33), own things 0.00, hole fill 0.34, pass end 0.00, edge tint 0.32, rest 0.00 ms (1414 rebuilds)
+16:11:40    that phase, pixels drawn per rebuild: first picture 8477786 (0.80 times the eye image), hole fill 2095610 (0.20 times); eye image 3486x3031
+16:11:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1285 XR frames, 85.7 XR frames/s
+16:11:55    that phase, GPU per step: first picture 3.35 (pass start and clear 0.04, its draw 3.31), own things 0.00, hole fill 0.35, pass end 0.00, edge tint 0.37, rest 0.00 ms (1285 rebuilds)
+16:11:55    that phase, pixels drawn per rebuild: first picture 7410907 (0.70 times the eye image), hole fill 3155159 (0.30 times); eye image 3486x3031
+16:12:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1277 XR frames, 85.1 XR frames/s
+16:12:10    that phase, GPU per step: first picture 3.39 (pass start and clear 0.04, its draw 3.36), own things 0.00, hole fill 0.36, pass end 0.00, edge tint 0.37, rest 0.00 ms (1277 rebuilds)
+16:12:10    that phase, pixels drawn per rebuild: first picture 7344407 (0.70 times the eye image), hole fill 3221659 (0.30 times); eye image 3486x3031
+16:12:25  Alternate eye, rebuild GRID 320 for 15.0 s: 713 XR frames, 47.5 XR frames/s
+16:12:25    that phase, GPU per step: first picture 12.21 (pass start and clear 0.02, its draw 12.19), own things 0.00, hole fill 0.33, pass end 0.00, edge tint 0.67, rest 0.00 ms (713 rebuilds)
+16:12:25    that phase, pixels drawn per rebuild: first picture 15769925 (1.49 times the eye image), hole fill 2945168 (0.28 times); eye image 3486x3031
+16:12:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1287 XR frames, 85.8 XR frames/s
+16:12:40    that phase, GPU per step: first picture 3.35 (pass start and clear 0.05, its draw 3.30), own things 0.00, hole fill 0.35, pass end 0.00, edge tint 0.35, rest 0.00 ms (1287 rebuilds)
+16:12:40    that phase, pixels drawn per rebuild: first picture 7485581 (0.71 times the eye image), hole fill 3099455 (0.29 times); eye image 3486x3031
+16:12:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1293 XR frames, 86.2 XR frames/s
+16:12:55    that phase, GPU per step: first picture 3.28 (pass start and clear 0.04, its draw 3.24), own things 0.00, hole fill 0.35, pass end 0.00, edge tint 0.33, rest 0.00 ms (1293 rebuilds)
+16:12:55    that phase, pixels drawn per rebuild: first picture 7464252 (0.71 times the eye image), hole fill 3101814 (0.29 times); eye image 3486x3031
+16:13:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1280 XR frames, 85.3 XR frames/s
+16:13:10    that phase, GPU per step: first picture 3.36 (pass start and clear 0.03, its draw 3.33), own things 0.00, hole fill 0.35, pass end 0.00, edge tint 0.33, rest 0.00 ms (1280 rebuilds)
+16:13:10    that phase, pixels drawn per rebuild: first picture 7423228 (0.70 times the eye image), hole fill 3142838 (0.30 times); eye image 3486x3031
+16:13:25  Alternate eye, rebuild GRID 320 for 15.0 s: 728 XR frames, 48.5 XR frames/s
+16:13:25    that phase, GPU per step: first picture 11.75 (pass start and clear 0.02, its draw 11.72), own things 0.00, hole fill 0.32, pass end 0.00, edge tint 0.62, rest 0.00 ms (728 rebuilds)
+16:13:25    that phase, pixels drawn per rebuild: first picture 15501241 (1.47 times the eye image), hole fill 2884224 (0.27 times); eye image 3486x3031
+16:13:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1290 XR frames, 86.1 XR frames/s
+16:13:40    that phase, GPU per step: first picture 3.31 (pass start and clear 0.06, its draw 3.26), own things 0.00, hole fill 0.34, pass end 0.00, edge tint 0.36, rest 0.00 ms (1290 rebuilds)
+16:13:40    that phase, pixels drawn per rebuild: first picture 7536500 (0.71 times the eye image), hole fill 3047766 (0.29 times); eye image 3486x3031
+16:13:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1297 XR frames, 86.5 XR frames/s
+16:13:55    that phase, GPU per step: first picture 3.28 (pass start and clear 0.04, its draw 3.23), own things 0.00, hole fill 0.34, pass end 0.00, edge tint 0.36, rest 0.00 ms (1297 rebuilds)
+16:13:55    that phase, pixels drawn per rebuild: first picture 7482553 (0.71 times the eye image), hole fill 3083513 (0.29 times); eye image 3486x3031
+16:14:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1283 XR frames, 85.5 XR frames/s
+16:14:10    that phase, GPU per step: first picture 3.37 (pass start and clear 0.04, its draw 3.33), own things 0.00, hole fill 0.35, pass end 0.00, edge tint 0.36, rest 0.00 ms (1283 rebuilds)
+16:14:10    that phase, pixels drawn per rebuild: first picture 7409343 (0.70 times the eye image), hole fill 3156723 (0.30 times); eye image 3486x3031
+16:14:25  Alternate eye, rebuild GRID 320 for 15.0 s: 726 XR frames, 48.4 XR frames/s
+16:14:25    that phase, GPU per step: first picture 11.72 (pass start and clear 0.02, its draw 11.69), own things 0.00, hole fill 0.32, pass end 0.00, edge tint 0.69, rest 0.00 ms (726 rebuilds)
+16:14:25    that phase, pixels drawn per rebuild: first picture 15511537 (1.47 times the eye image), hole fill 2891897 (0.27 times); eye image 3486x3031
+16:14:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1440 XR frames, 96.1 XR frames/s
+16:14:40    that phase, GPU per step: first picture 1.63 (pass start and clear 0.05, its draw 1.58), own things 0.00, hole fill 0.14, pass end 0.00, edge tint 0.25, rest 0.00 ms (1440 rebuilds)
+16:14:40    that phase, pixels drawn per rebuild: first picture 9490193 (0.90 times the eye image), hole fill 1092290 (0.10 times); eye image 3486x3031
+16:14:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1509 XR frames, 100.6 XR frames/s
+16:14:55    that phase, GPU per step: first picture 0.95 (pass start and clear 0.03, its draw 0.92), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1509 rebuilds)
+16:14:55    that phase, pixels drawn per rebuild: first picture 10248037 (0.97 times the eye image), hole fill 318029 (0.03 times); eye image 3486x3031
+16:15:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1500 XR frames, 100.0 XR frames/s
+16:15:10    that phase, GPU per step: first picture 0.96 (pass start and clear 0.03, its draw 0.94), own things 0.00, hole fill 0.06, pass end 0.00, edge tint 0.22, rest 0.00 ms (1500 rebuilds)
+16:15:10    that phase, pixels drawn per rebuild: first picture 10225815 (0.97 times the eye image), hole fill 340251 (0.03 times); eye image 3486x3031
+16:15:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1503 XR frames, 100.2 XR frames/s
+16:15:25    that phase, GPU per step: first picture 1.38 (pass start and clear 0.02, its draw 1.36), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1503 rebuilds)
+16:15:25    that phase, pixels drawn per rebuild: first picture 10440481 (0.99 times the eye image), hole fill 295320 (0.03 times); eye image 3486x3031
+16:15:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1500 XR frames, 100.0 XR frames/s
+16:15:40    that phase, GPU per step: first picture 0.97 (pass start and clear 0.04, its draw 0.93), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.22, rest 0.00 ms (1500 rebuilds)
+16:15:40    that phase, pixels drawn per rebuild: first picture 10262692 (0.97 times the eye image), hole fill 303725 (0.03 times); eye image 3486x3031
+16:15:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1507 XR frames, 100.5 XR frames/s
+16:15:55    that phase, GPU per step: first picture 0.96 (pass start and clear 0.03, its draw 0.93), own things 0.00, hole fill 0.06, pass end 0.00, edge tint 0.22, rest 0.00 ms (1507 rebuilds)
+16:15:55    that phase, pixels drawn per rebuild: first picture 10244552 (0.97 times the eye image), hole fill 321514 (0.03 times); eye image 3486x3031
+16:16:10  Alternate eye, rebuild GUIDE 80 for 15.0 s: 1508 XR frames, 100.5 XR frames/s
+16:16:10    that phase, GPU per step: first picture 0.97 (pass start and clear 0.03, its draw 0.94), own things 0.00, hole fill 0.06, pass end 0.00, edge tint 0.23, rest 0.00 ms (1508 rebuilds)
+16:16:10    that phase, pixels drawn per rebuild: first picture 10198802 (0.97 times the eye image), hole fill 367264 (0.03 times); eye image 3486x3031
+16:16:25  Alternate eye, rebuild GRID 320 for 15.0 s: 1506 XR frames, 100.4 XR frames/s
+16:16:25    that phase, GPU per step: first picture 1.40 (pass start and clear 0.02, its draw 1.38), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.23, rest 0.00 ms (1506 rebuilds)
+16:16:25    that phase, pixels drawn per rebuild: first picture 10444633 (0.99 times the eye image), hole fill 293178 (0.03 times); eye image 3486x3031
+16:16:40  Alternate eye, rebuild GUIDE 320 for 15.0 s: 1508 XR frames, 100.5 XR frames/s
+16:16:40    that phase, GPU per step: first picture 0.97 (pass start and clear 0.04, its draw 0.93), own things 0.00, hole fill 0.05, pass end 0.00, edge tint 0.23, rest 0.00 ms (1508 rebuilds)
+16:16:40    that phase, pixels drawn per rebuild: first picture 10262798 (0.97 times the eye image), hole fill 303599 (0.03 times); eye image 3486x3031
+16:16:55  Alternate eye, rebuild GUIDE 160 for 15.0 s: 1508 XR frames, 100.5 XR frames/s
+16:16:55    that phase, GPU per step: first picture 0.96 (pass start and clear 0.03, its draw 0.93), own things 0.00, hole fill 0.06, pass end 0.00, edge tint 0.23, rest 0.00 ms (1508 rebuilds)
+16:16:55    that phase, pixels drawn per rebuild: first picture 10244567 (0.97 times the eye image), hole fill 321499 (0.03 times); eye image 3486x3031
