@@ -60,13 +60,18 @@ inline bool invert(Matrix m,Matrix& out){
 }
 // Returns the evaluation's own motion vector resource pointer when it was swapped for the layer's (0: left as it was).
 inline uintptr_t fixMotion(void* command,uintptr_t p,int forkEye=-1){   // fork (scubasteve2365): forkEye >= 0, native frames for mode 3's check, FORK_NOTES.md
+    // fork 2026-11-16: why a native check frame's fix is skipped (steps 7 to 9 saw no motion), the first few of each reason
+    static std::atomic<unsigned> skipLogs{0};
+    auto skip=[&](const char* why,uint64_t x=0,uint64_t y=0){if(forkEye>=0&&skipLogs.fetch_add(1)<24)try{logFile->event("fork_native_motion_skip","\"why\":\""+std::string(why)+"\",\"a\":"+std::to_string(x)+",\"b\":"+std::to_string(y)+",\"frame\":"+std::to_string(liveFrame.frame));}catch(...){}return uintptr_t(0);};
     const auto out=read<uintptr_t>(p+8),motion=read<uintptr_t>(p+0x20),depth=read<uintptr_t>(p+0x18);
-    if(!out||!motion||!depth)return 0;
+    if(!out||!motion||!depth)return skip("no resources");
     const uint32_t eye=forkEye>=0?uint32_t(forkEye):liveFrame.eyeMask==1?0u:1u;
-    if(read<uint32_t>(out+0x28)!=eyeWidth(eye)||read<uint32_t>(out+0x2c)!=eyeHeight(eye))return 0;
+    if(read<uint32_t>(out+0x28)!=eyeWidth(eye)||read<uint32_t>(out+0x2c)!=eyeHeight(eye))return skip("size",read<uint32_t>(out+0x28),eyeWidth(eye));
     const auto& before=alternateEyes::drawn[eye];const auto& now=alternateEyes::current.eyes[eye];
-    if(!before.valid||before.session!=liveFrame.sessionGeneration||alternateEyes::currentFrame!=liveFrame.frame||!before.frame||liveFrame.frame<=before.frame)return 0;
-    const uint64_t frames=liveFrame.frame-before.frame;if(frames<(forkEye>=0?1u:2u)||frames>4)return 0;
+    if(!before.valid||before.session!=liveFrame.sessionGeneration)return skip("drawn not valid",before.valid,before.session);
+    if(alternateEyes::currentFrame!=liveFrame.frame)return skip("current frame",alternateEyes::currentFrame,liveFrame.frame);
+    if(!before.frame||liveFrame.frame<=before.frame)return skip("drawn frame",before.frame,liveFrame.frame);
+    const uint64_t frames=liveFrame.frame-before.frame;if(frames<(forkEye>=0?1u:2u)||frames>4)return skip("frames",frames);
     const auto projection=rowsOf(game::projection(now.fov,alternateEyes::nearZ,alternateEyes::farZ));
     const Matrix nowClip=multiply(rowsOf(game::cameraRelativeView(now.position,now.orientation,now.position)),projection);
     const Matrix beforeClip=multiply(rowsOf(game::cameraRelativeView(before.position,before.orientation,now.position)),projection);
@@ -168,6 +173,8 @@ __declspec(noinline) int __fastcall evaluate(void* command,void* handle,void* pa
     // evaluation reads the layer's corrected copy.
     uintptr_t savedMotion=0;
     if(motionFix&&forkMotionFixLive.load()&&from==caller&&(liveFrame.eyeMask==1||liveFrame.eyeMask==2))try{savedMotion=fixMotion(command,reinterpret_cast<uintptr_t>(eval));}catch(...){savedMotion=0;++motionFailures;}
+    if(liveFrame.eyeMask==3&&::evr::fork::alt::nativeObjectMotion()){static std::atomic<unsigned> seen{0};const auto k=seen.fetch_add(1);   // fork 2026-11-16 probe
+        if(k<6||k%2000==0)try{logFile->event("fork_native_eval","\"n\":"+std::to_string(k)+",\"handle\":"+hex(reinterpret_cast<uintptr_t>(handle))+",\"right_feature\":"+hex(rightFeature.load())+",\"from_caller\":"+(from==caller?"true":"false")+",\"frame\":"+std::to_string(liveFrame.frame));}catch(...){}}
     if(motionFix&&from==caller&&liveFrame.eyeMask==3&&::evr::fork::alt::nativeObjectMotion()&&handle&&reinterpret_cast<uintptr_t>(handle)==rightFeature.load())try{fixMotion(command,reinterpret_cast<uintptr_t>(eval),1);}catch(...){++motionFailures;}   // fork (scubasteve2365): mode 3's check
     int32_t savedReset=0;bool resetSet=false;
     if(resetRightEvery>0&&from==caller&&handle&&reinterpret_cast<uintptr_t>(handle)==rightFeature.load()&&liveFrame.eyeMask==3)try{

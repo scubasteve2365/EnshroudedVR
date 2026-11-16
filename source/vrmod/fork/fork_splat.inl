@@ -154,7 +154,7 @@ bool recordSplat(VkCommandBuffer c, uint32_t eye, const TransferImage& runtime, 
     for (int st = 0; st < 2; ++st) {
         v.vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_COMPUTE, splatPipes[st]);
         pushFor(src, fmt); vkCmdDispatch(c, (splatW + 7) / 8, (splatH + 7) / 8, 1);
-        if (ownSplat) { pushFor(own, fmt | 4); vkCmdDispatch(c, (splatW + 7) / 8, (splatH + 7) / 8, 1); }
+        if (ownSplat) { pushFor(own, fmt | 4 | (ownMotion ? 8 : 0)); vkCmdDispatch(c, (splatW + 7) / 8, (splatH + 7) / 8, 1); }
         v.vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
     }
     v.vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_COMPUTE, splatPipes[2]);

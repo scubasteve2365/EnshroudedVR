@@ -1512,3 +1512,24 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
   better than the default L in both rounds (about 0.25 vs 0.27) at no cost. Indirect lighting High or Ultra: about the same
   flicker, 8 or 15 % slower. Lower fps means more change per frame, so DLAA's number is high partly from its 31 fps. The
   headset is the judge: a DLSS preset row for Steve to compare.
+
+### Real-eye scoring with object motion, steps 7 to 9 (2026-11-16 13:57, RigB, Steve's altar, evening light)
+
+- Why steps 7 to 9 scored the same as the plain splat this morning: the splat's own-picture pass (stages 0 and 1) was pushed
+  without flag 8 (own motion valid), so step 7's carry by motion ((flags & 24) == 24 in project()) never ran. Fixed in
+  fork/fork_splat.inl (pushFor(own, fmt | 4 | (ownMotion ? 8 : 0))). The "motion fix ran 4 times" was the log's cap of 3
+  lines, not the runs: a probe (fork_native_eval, fork_native_motion_skip in hooks/dlss_eval_observer.hpp) showed the native
+  check frames' motion fix runs on every right-eye evaluation with no skips.
+- fork/realeye.py, evidence C:\VRLab\evidence\EnshroudedVR\2026-11-16\realeye2 (checks.jsonl). Medians of the per-check mean
+  grey difference against the real right eye, the same checks for every mode (paired):
+
+| Rebuild | Stand (51) | Turn (41) | Walk (41) |
+|---|---|---|---|
+| 2 grid / guide (momotori) | 0.54 | 12.42 | 10.07 |
+| 5 splat (0.1.31, default) | 0.48 | 12.91 | 9.97 |
+| 6 splat + step 7 | 0.48 | 12.89 | 9.92 |
+| 7 splat + steps 7, 8 | 0.48 | 12.89 | 9.95 |
+| 8 splat + steps 7, 8, 9 | 0.48 | 12.89 | 9.94 |
+
+- Step 7 now acts: a small gain walking (0.5 %), none standing. Steps 8 and 9 add nothing here. Not made the default for so
+  little; EVR_FORK_SPLAT_STEPS=16 turns it on. The grid is still better while turning (12.42 vs 12.91), the splat walking.
