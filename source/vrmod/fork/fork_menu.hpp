@@ -351,6 +351,10 @@ inline std::vector<Tab> enshroudedTabs() {
                   "Sets the game's graphics back to what the mod sets on first install: V-Sync off, frame limit off, HDR off, DLSS on. Applies at the next start of the game.", true),
         actionRow("vr_performance", "Load best VR performance",
                   "Sets most of the game's graphics for the highest frame rate in VR: shadows, distance and detail lower, DLSS Quality per eye. Applies at the next start of the game.", true),
+        choiceRow("dlss_preset", "DLSS preset", "Fork", "DlssPreset", {"Game default", "K (transformer)", "J (transformer)", "E (older, faster)"},
+                  {"0", "11", "10", "5"}, 0,
+                  "Which DLSS model each eye uses. Game default: K for Quality, L for Ultra Performance, M for Performance. K was a little "
+                  "steadier on leaves than the default in the lab at no cost; E is about 13 % faster with a little more shimmer. Next start.", true),
         choiceRow("stereo", "Stereo", "Picture", "AlternateEyes", {"Native", "Alternate eye"}, {"0", "1"}, 0,
                   "Native: both eyes drawn every frame (the default and the best picture). Alternate eye: one eye drawn each frame, "
                   "the other rebuilt from the eye just drawn and its own last picture, by depth. Faster (on the lab PC about 51 "

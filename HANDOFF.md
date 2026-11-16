@@ -2,7 +2,13 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
-## Latest: 0.1.35 (2026-11-16), Auto-fade HUD switch
+## Latest: 0.1.36 (2026-11-16), DLSS preset row
+
+- Performance tab: "DLSS preset" (Game default / K / J / E), next start. Verified on RigB: [Fork] DlssPreset=11 gives K in both
+  eyes' DLSS (log fork_dlss_preset). Shimmer table: RE_NOTES.md "Shimmer mitigations in VR".
+- For Steve: compare Game default and K at the altar for leaf shimmer (restart the game after changing it).
+
+## Before: 0.1.35 (2026-11-16), Auto-fade HUD switch
 
 - HUD tab: "Auto-fade HUD", Off by default (Steve), changes at once. On: momotori's fade with the 0.1.34 prompt fix.
   Verified on RigB (RE_NOTES.md "0.1.35").
