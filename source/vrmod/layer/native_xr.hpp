@@ -2,6 +2,7 @@
 #include <evr/native_xr_bridge.hpp>
 #include "../fork/fork_seq_capture.hpp"   // fork (scubasteve2365): alternate eye lab capture
 #include "../fork/fork_eye_snap.hpp"   // fork (scubasteve2365): the mod menu's Snapshot, both eyes at full size
+#include "../fork/fork_hud_prompt.hpp"   // fork (scubasteve2365): HUD auto-hide keeps a whole button prompt
 #include <evr/capture_burst.hpp>
 #include <evr/stereo_transfer.hpp>
 #include <evr/ui_transfer.hpp>
@@ -1299,6 +1300,10 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
                 const auto pins=state.hudChanges.layout().kept(compassKept);const auto& wide=state.hudChanges.layout().pinsWide;const float sx=uiSource.width/1920.f,sy=uiSource.height/1080.f;
                 {static int told=-1;if(told!=int(compassKept)){told=int(compassKept);state.log->event("native_ui_compass","\"frame\":"+std::to_string(frame)+",\"kept_with_the_pins\":"+(compassKept?"true":"false"));}}
                 uiFade.keep={pins.x0*sx,pins.y0*sy,pins.x1*sx,pins.y1*sy};uiFade.keepWide={wide.x0*sx,wide.y0*sy,wide.x1*sx,wide.y1*sy};uiProbe=true;
+                if(!state.uiTransfer->probe().empty()&&forkHudPromptOn()){   // fork 2026-11-16: a prompt past the band's end (fork/fork_hud_prompt.hpp)
+                    const auto reach=::evr::fork::hudprompt::reachPastBand(state.uiTransfer->probe().data(),state.uiTransfer->probeCellsWidth(),state.uiTransfer->probeCellsHeight(),state.hudChanges.layout());
+                    if(reach.x1>reach.x0){uiFade.keepPrompt={reach.x0*sx,reach.y0*sy,reach.x1*sx,reach.y1*sy};
+                        static unsigned told=0;if(told<40&&(frame%90==0||told<4)){++told;state.log->event("fork_hud_prompt_kept","\"frame\":"+std::to_string(frame)+",\"area\":["+std::to_string(reach.x0)+','+std::to_string(reach.y0)+','+std::to_string(reach.x1)+','+std::to_string(reach.y1)+"]");}}}
                 const bool hidden=uiFade.outside<=0;
                 if((int(mode)!=state.hudLoggedMode||hidden!=state.hudLoggedHidden||(change.changed&&before<1))&&state.hudLogs<2000){
                     ++state.hudLogs;state.hudLoggedMode=int(mode);state.hudLoggedHidden=hidden;

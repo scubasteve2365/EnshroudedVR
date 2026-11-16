@@ -1429,3 +1429,23 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
   EVR_FORK_SUBMIT_TIMING=0, EVR_LOG_BUFFERED=1, EVR_BUG_HISTORY=0) 74.2 / 74.3: about 1 % faster. Not split per switch yet.
   Costs of each: the mirror is the game on the monitor (Steve's call); buffered logs can lose the last lines in a crash; the
   history is the bug report's 10 s before the press; the submit timer is ours (diagnostic, can be off by default).
+
+### 0.1.34 (2026-11-16): the clipped button prompt, cause found and fixed
+
+- Not the 65 degree flat camera. Lab, Steve's Flame Altar, VR, Picture Panel, 0.1.33 (evidence
+  C:\VRLab\evidence\EnshroudedVR\2026-11-16\prompt4): with the altar right of the view's middle, the headset showed
+  "Y Commune wit" (s3.png), but the HUD picture of that moment (Snapshot -hud.png, o_cut) holds the whole "Commune with the
+  Flame", x 1304..1604 of 1920. The cut sits at x 1480 every time ("Commune with the Fla" in n_altar, the text from x 1208).
+- Cause: momotori's HUD auto-hide (include/evr/hud_fade.hpp, HudLayout). While the HUD is faded it keeps only two fixed areas
+  shown: the column x 560..1300 and the band x 0..1480, y 280..880 (the band stops at 1480 so the pinned recipes in the top
+  right can fade, his 2026-10-13 change). A prompt whose thing stands right of the middle starts in the band and runs past
+  x 1480; its end fades with the HUD. Steve's "Press Y to harv" fits: the plant right of the view's middle.
+  The fork's HUD split and momotori's spatial part (partAt, target_hud: "no_target" in this run) were not involved.
+- Fix (fork/fork_hud_prompt.hpp, reachPastBand): from the HUD's small copy the auto-hide already makes (120 x 67 cells), a run of
+  filled cells (alpha 6 or more, one thin cell allowed) that starts in the band's last cell and goes on past x 1480 is kept
+  shown too, the first group of touching rows only, 10 px above and below. Pinned recipes start right of 1480 and do not
+  join. One more push constant rectangle in ui_transfer.frag (keepPrompt, push range 96 to 112 bytes).
+  EVR_FORK_HUD_PROMPT=0 turns it off. Unit test tests/fork_hud_prompt_tests.cpp uses the cells of the o_cut snapshot.
+- Verified on RigB, same spot and view, 0.1.34: the whole "Commune with the Flame" shows (prompt5\t3.png, prompt5\u3.png with the
+  final build); log fork_hud_prompt_kept area [1480,656,1616,681] and [1480,634,1568,670] while the HUD was hidden.
+  Not verified in a headset; RigB's mirror window shows the HUD layer here.

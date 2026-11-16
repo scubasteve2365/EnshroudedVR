@@ -2,6 +2,16 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
+## Latest: 0.1.34 (2026-11-16), the clipped button prompt fixed
+
+- Cause: momotori's HUD auto-hide keeps a fixed area shown while the HUD is faded, ending at x 1480 of 1920; a prompt for a
+  thing right of the view's middle ran past it and lost its end. Not the 65 degree flat camera. RE_NOTES.md "0.1.34".
+- Fix: fork/fork_hud_prompt.hpp keeps the rest of a prompt that runs past that line. Verified on RigB at Steve's altar
+  ("Commune with the Flame" whole, was "Commune wit"). EVR_FORK_HUD_PROMPT=0 turns it off.
+- For Steve: harvest a plant with it right of the view's middle; the whole "Press Y to harvest" should show.
+- Still open from his list: shimmer (calm, dry moment and a run without the mod), real-eye scoring with object motion for
+  steps 7 to 9, audit split per switch.
+
 ## Standard RigB test spot (Steve's rule, 2026-11-15: test near where he plays)
 
 - **Now: Steve's own world.** His RigA save (world "My World 1", character Leica, saved 2026-11-15 17:07) is placed in
