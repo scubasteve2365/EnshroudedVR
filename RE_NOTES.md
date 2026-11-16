@@ -1368,3 +1368,22 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
 
 - docs/riga_runs/0.1.32_lab/README.md. Pause menu panel off (EVR_FORK_PAUSE_PANEL=1 back); Snapshot (both eyes, full size,
   PNG + JPEG + settings text, nothing on the GPU until pressed); VR bug report from the mod menu (starts at once).
+
+### Item 5, audit of momotori's per-frame work (2026-11-16, read-only pass; not measured yet)
+
+Play defaults come from include/evr/auto_start.hpp:136-161 (EVR_DESKTOP_MIRROR=1, EVR_UI_CAPTURE=1, EVR_LOG_BUFFERED=0,
+EVR_LOG_NAME_CAP=300, EVR_PLAY_LOG=1, EVR_XR_ASYNC_COMPLETION=1; EVR_EYE_WARP always set since fork 0.1.7). Candidates to A/B at
+Steve's Flame Altar, most likely costly first:
+
+| Candidate | Where | How often | Switch |
+|---|---|---|---|
+| Desktop mirror: full-size copy of the right eye + blit to the game's window, plus the desktop UI's second full-screen draw | stereo_transfer.hpp:333, desktop_mirror.hpp:79/89, ui_transfer.hpp:312 | every frame / present | EVR_DESKTOP_MIRROR=0, EVR_DESKTOP_UI=0 |
+| UI target copied to a mapped host buffer (about 8 MB), read only by capture paths | ui_draw_capture.hpp:213 | every UI pass | none (needs one) |
+| Log flush after every event; about a dozen events built per frame (runtime_eye_pose x2, native_frame_begin, native_eye_source, native_ui_frame_evidence, native_completion_cpu_timing, game_frame, stereo_frame, ...), names capped at 300 writes but strings still built | log.hpp:154, native_xr.hpp:989-1759, openxr_client.hpp:1602-1710 | every frame | EVR_LOG_BUFFERED=1 (flush only) |
+| Hooks: logWorldColorState, 3 large events with game-memory reads, per eye | view_resource_probe.cpp:1051-1094 | every eye, every frame | none |
+| Fork submit timing: 2 timestamp command buffers per game submit for 1 s in 10, a mutex on every submit | fork/fork_submit_timing.hpp:149-168 | always | EVR_FORK_SUBMIT_TIMING=0 |
+| Eye history: half-size blit of both eyes | eye_history.hpp:73 | every 500 ms | EVR_BUG_HISTORY=0 |
+| Rebuild inputs kept (colour copy, depth pass, motion copy) per eye even in Native (EVR_EYE_WARP always set) | eye_warp.hpp:471-491 | every eye, every frame | none (fork 0.1.7 choice) |
+| ui-capture.request file-exists check | ui_draw_capture.hpp:241 | every present | none |
+| CPU waits: previous transfer fence, UI fence, mirror slot fence | stereo_transfer.hpp:249, ui_transfer.hpp:226/250, desktop_mirror.hpp:79 | every frame | (one frame of slack each) |
+| Fork rebuild timestamps / occlusion queries | eye_warp.hpp:226-228, 729-754 | every rebuild (the splat skips the marks) | none |
