@@ -14,12 +14,15 @@
 #include <fstream>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "fork_startup_log.hpp"
 
 namespace evr::fork::eyesnap {
 
 inline std::atomic<int> armed{0};            // 1: take the next drawn eye and then the other eye
+inline std::atomic<bool> wantUi{false};      // 2026-11-16: also momotori's UI picture (the HUD is its own quad layer, not in the eyes)
+inline std::atomic<uint64_t> uiDone{0};
 inline std::atomic<uint64_t> done{0};        // pairs written
 inline std::atomic<bool> writing{false};
 struct Eye {
@@ -118,8 +121,18 @@ inline void record(VkCommandBuffer cmd, uint32_t eye, const TransferImage& dst, 
     }
 }
 
+// The UI picture (layer/native_xr.hpp, from momotori's UI target's mapped copy, as his bug report reads it): RGBA, premultiplied,
+// written as native-xr/eyesnap-ui.rgba with a one-line header "EVRUI <w> <h>".
+inline void writeUi(const std::string& dir, uint32_t w, uint32_t h, const std::vector<uint8_t>& rgba) {
+    std::ofstream out(dir + "/eyesnap-ui.rgba", std::ios::binary);
+    out << "EVRUI " << w << ' ' << h << '\n';
+    out.write(reinterpret_cast<const char*>(rgba.data()), std::streamsize(rgba.size()));
+    ++uiDone;
+}
+
 }  // namespace evr::fork::eyesnap
 
 // The mod menu (fork_snapshot.hpp) asks for a pair and waits for evrForkEyeSnapDone to move on.
-extern "C" __declspec(dllexport) void evrForkEyeSnap() noexcept { ::evr::fork::eyesnap::armed = 1; }
+extern "C" __declspec(dllexport) void evrForkEyeSnap() noexcept { ::evr::fork::eyesnap::wantUi = true; ::evr::fork::eyesnap::armed = 1; }
+extern "C" __declspec(dllexport) uint64_t evrForkEyeSnapUiDone() noexcept { return ::evr::fork::eyesnap::uiDone.load(); }
 extern "C" __declspec(dllexport) uint64_t evrForkEyeSnapDone() noexcept { return ::evr::fork::eyesnap::done.load(); }

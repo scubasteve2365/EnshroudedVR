@@ -99,6 +99,49 @@ inline bool writePair(const std::wstring& path, uint32_t w, uint32_t h, const st
     return ok;
 }
 
+// The HUD picture (momotori's UI image, its own quad layer: not in the eyes) as a PNG with its transparency (png) or a JPEG over
+// black (the UI's colours are premultiplied, so over black they are as they are). rgba: premultiplied sRGB bytes.
+inline bool writeHud(const std::wstring& path, uint32_t w, uint32_t h, const std::vector<uint8_t>& rgba, bool png) {
+    std::vector<uint8_t> px(size_t(w) * h * (png ? 4 : 3));
+    for (size_t i = 0, n = size_t(w) * h; i < n; ++i) {
+        const uint8_t r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2], a = rgba[i * 4 + 3];
+        if (png) {
+            const auto un = [a](uint8_t c) { return uint8_t(a ? std::min(255, int(c) * 255 / int(a)) : 0); };
+            px[i * 4] = un(b); px[i * 4 + 1] = un(g); px[i * 4 + 2] = un(r); px[i * 4 + 3] = a;
+        } else { px[i * 3] = b; px[i * 3 + 1] = g; px[i * 3 + 2] = r; }
+    }
+    IWICImagingFactory* factory = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)))) return false;
+    bool ok = false;
+    IWICStream* stream = nullptr;
+    IWICBitmapEncoder* encoder = nullptr;
+    IWICBitmapFrameEncode* frame = nullptr;
+    IPropertyBag2* bag = nullptr;
+    if (SUCCEEDED(factory->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
+        SUCCEEDED(factory->CreateEncoder(png ? GUID_ContainerFormatPng : GUID_ContainerFormatJpeg, nullptr, &encoder)) &&
+        SUCCEEDED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) && SUCCEEDED(encoder->CreateNewFrame(&frame, &bag))) {
+        WICPixelFormatGUID format = png ? GUID_WICPixelFormat32bppBGRA : GUID_WICPixelFormat24bppBGR;
+        const WICPixelFormatGUID wanted = format;
+        const UINT stride = w * (png ? 4 : 3);
+        ok = SUCCEEDED(frame->Initialize(bag)) && SUCCEEDED(frame->SetSize(w, h)) && SUCCEEDED(frame->SetPixelFormat(&format)) && format == wanted &&
+             SUCCEEDED(frame->WritePixels(h, stride, UINT(px.size()), px.data())) && SUCCEEDED(frame->Commit()) && SUCCEEDED(encoder->Commit());
+    }
+    if (bag) bag->Release();
+    if (frame) frame->Release();
+    if (encoder) encoder->Release();
+    if (stream) stream->Release();
+    factory->Release();
+    return ok;
+}
+inline bool readUi(const std::wstring& path, uint32_t& w, uint32_t& h, std::vector<uint8_t>& rgba) {
+    std::ifstream in(path, std::ios::binary);
+    std::string tag;
+    if (!(in >> tag >> w >> h) || tag != "EVRUI" || !w || !h || w > 8192 || h > 8192) return false;
+    in.get();
+    rgba.resize(size_t(w) * h * 4);
+    return bool(in.read(reinterpret_cast<char*>(rgba.data()), std::streamsize(rgba.size())));
+}
+
 // 2026-11-16 (Steve: "a snapshot button that saves the current eye picture, so I can show you things"): both eyes of one
 // frame at full size, as the headset got them (fork_eye_snap.hpp, Native and Alternate eye alike), about half a second after
 // the menu closes. snaps\snap-<time>.png (lossless, for Steve), .jpg (what RigA's file watcher may send to the lab: it takes
@@ -117,8 +160,10 @@ inline void startEyeSnap(std::function<void(const std::string&)> say) {
             using Done = uint64_t (*)();
             const auto ask = self ? reinterpret_cast<Ask>(GetProcAddress(self, "evrForkEyeSnap")) : nullptr;
             const auto done = self ? reinterpret_cast<Done>(GetProcAddress(self, "evrForkEyeSnapDone")) : nullptr;
+            const auto uiDone = self ? reinterpret_cast<Done>(GetProcAddress(self, "evrForkEyeSnapUiDone")) : nullptr;
             if (!ask || !done) throw std::runtime_error("the eye snapshot is not in this build");
             const uint64_t before = done();
+            const uint64_t uiBefore = uiDone ? uiDone() : 0;
             ask();
             for (int i = 0; i < 200 && done() == before; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(50));
             if (done() == before) throw std::runtime_error("no eye pictures in 10 s (no VR world running?)");
@@ -136,6 +181,18 @@ inline void startEyeSnap(std::function<void(const std::string&)> say) {
             const std::wstring base = snaps + L"\\snap-" + stamp;
             const bool png = writePair(base + L".png", w0, h0, l, r, true);
             const bool jpg = writePair(base + L".jpg", w0, h0, l, r, false, 0.95f);
+            // the HUD: momotori's UI image (its own quad layer in the headset; the mod menu is not in it), when the frame had one
+            bool hud = false;
+            for (int i = 0; uiDone && i < 40 && uiDone() == uiBefore; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            if (uiDone && uiDone() != uiBefore) {
+                uint32_t uw = 0, uh = 0;
+                std::vector<uint8_t> ui;
+                if (readUi(dir + L"\\eyesnap-ui.rgba", uw, uh, ui)) {
+                    hud = writeHud(base + L"-hud.png", uw, uh, ui, true);
+                    hud = writeHud(base + L"-hud.jpg", uw, uh, ui, false) && hud;
+                }
+                DeleteFileW((dir + L"\\eyesnap-ui.rgba").c_str());
+            }
             {
                 std::ofstream info(base + L".txt");
                 char when[32];
@@ -155,12 +212,13 @@ inline void startEyeSnap(std::function<void(const std::string&)> say) {
             {
                 std::ofstream index(snaps + L"\\index.txt", std::ios::app);
                 if (jpg) index << narrow << ".jpg\n";
+                if (hud) index << narrow << "-hud.jpg\n";
                 index << narrow << ".txt\n";
             }
             DeleteFileW((dir + L"\\eyesnap-eye-0.ppm").c_str());
             DeleteFileW((dir + L"\\eyesnap-eye-1.ppm").c_str());
             if (!png && !jpg) throw std::runtime_error("the pictures could not be written");
-            result = "snapshot saved in EnshroudedVR\\snaps: " + narrow + (png ? ".png" : "") + (jpg ? ", .jpg" : "") + ", .txt";
+            result = "snapshot saved in EnshroudedVR\\snaps: " + narrow + (png ? ".png" : "") + (jpg ? ", .jpg" : "") + ", .txt" + (hud ? ", HUD -hud.png / .jpg" : ", no HUD this frame");
         } catch (const std::exception& e) {
             result = std::string("snapshot failed: ") + e.what();
         }

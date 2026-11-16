@@ -1502,6 +1502,10 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
                 ",\"format\":\"RGBA8_SRGB\",\"color_policy\":\"unpremultiply_srgb_decode_premultiply\"";
             // A bug report's picture reads the game's UI back only for its one UI picture (2026-10-22: the copy out of the UI's
             // mapped memory and the statistics of every picture took about 130 of the 160 ms a picture held the frame).
+            if(::evr::fork::eyesnap::wantUi.exchange(false))try{   // fork (scubasteve2365): the Snapshot's HUD picture (fork_eye_snap.hpp)
+                const auto ui=uiDraw::captureSource(state.device,uiSource);
+                if(ui.size()==size_t(uiSource.width)*uiSource.height*4)::evr::fork::eyesnap::writeUi(output+"/native-xr",uiSource.width,uiSource.height,ui);
+            }catch(const std::exception& e){::evr::fork::startup::line(std::string("snapshot UI picture failed: ")+e.what());}
             if(bugBurst&&uiReadback&&bugUiWanted.exchange(false))try{   // the bug report's UI picture: the game's UI alone, no statistics
                 const auto native=uiDraw::captureSource(state.device,uiSource);
                 if(native.size()==size_t(uiSource.width)*uiSource.height*4){const auto prefix=output+"/native-xr/ui-frame-"+std::to_string(frame);
