@@ -1409,3 +1409,18 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
   4 times in this start (vulkan.jsonl afw_motion_fix), so the own picture most likely had no valid motion in the check:
   **not exercised, not proven useless**. Step 9 acts only where neither picture has anything. Default stays off.
 - Next for this tool: make sure the check frames carry the own eye's object motion, and score with something moving.
+
+### 0.1.33 (2026-11-16): Snapshot with the HUD; the clipped prompt and the shimmer, first look
+
+- Snapshot also saves momotori's HUD picture (-hud.png with transparency, -hud.jpg over black): RigB at the altar, 1920 x 1080,
+  the HUD and no mod menu (docs/riga_runs/0.1.33_lab/snapshot_hud.jpg).
+- "ed / Sitting / Sleeping" in that HUD picture: the game's own scrolling text box (flat, VR=0: "Sheltered / Sitting / S",
+  flat_altar.png). Not the mod.
+- Clipped button prompt: Steve's runs all log "HUD quad placed ... 0 part(s)": his HUD is one plate, the fork's element split
+  (fork_menu_layer.hpp splitHud) does not cut it. momotori's notes (hooks/target_mark.hpp): the game's spatial HUD (interaction
+  prompts, enemy bars, lock-on arrow) is projected with the game's own flat camera (65 deg) into the HUD picture. Hypothesis,
+  not verified: a plant inside the headset's wider view but outside the flat camera's frame gets its prompt clipped at the HUD
+  picture's edge. Next: a harvestable object near the altar, prompt up, Snapshot (HUD picture) at the view's edge vs centre.
+- Shimmer on vegetation: present flat (VR=0, mod loaded, VR off): leaf edges against the sky change from frame to frame
+  (flat_shimmer_diff.png). Flat DLSS Quality vs Ultra Performance did not separate it from the wind sway and rain (tree box
+  frame difference 2.95 to 3.64 vs 2.83 to 3.23). Next: a calm, dry moment; and a run without the mod's DLLs.
