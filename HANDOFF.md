@@ -2,7 +2,12 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
-## Latest: 0.1.34 (2026-11-16), the clipped button prompt fixed
+## Latest: 0.1.35 (2026-11-16), Auto-fade HUD switch
+
+- HUD tab: "Auto-fade HUD", Off by default (Steve), changes at once. On: momotori's fade with the 0.1.34 prompt fix.
+  Verified on RigB (RE_NOTES.md "0.1.35").
+
+## Before: 0.1.34 (2026-11-16), the clipped button prompt fixed
 
 - Cause: momotori's HUD auto-hide keeps a fixed area shown while the HUD is faded, ending at x 1480 of 1920; a prompt for a
   thing right of the view's middle ran past it and lost its end. Not the 65 degree flat camera. RE_NOTES.md "0.1.34".

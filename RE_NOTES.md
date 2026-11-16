@@ -1449,3 +1449,14 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
 - Verified on RigB, same spot and view, 0.1.34: the whole "Commune with the Flame" shows (prompt5\t3.png, prompt5\u3.png with the
   final build); log fork_hud_prompt_kept area [1480,656,1616,681] and [1480,634,1568,670] while the HUD was hidden.
   Not verified in a headset; RigB's mirror window shows the HUD layer here.
+
+### 0.1.35 (2026-11-16): Auto-fade HUD switch, Off by default (Steve: "can we make the HUD autofade turn off?")
+
+- HUD tab row "Auto-fade HUD" ([Fork] HudAutoFade, Off by default), live: the layer reads momotori's screen reports
+  (uiHudMode) only while it is On; Off is his "no fade" path (opacity 1). His [Picture] UiAutoHide=1 still has to be set at the
+  start (the default; it lets the hooks report), the Developer tab row for it is renamed "HUD auto-hide hooks".
+- Verified on RigB 12:30, Steve's altar, VR (evidence C:\VRLab\evidence\EnshroudedVR6-11-16\hudfade): Off, 12 s after
+  the start the HUD is fully shown (a_off_12s.png); switched On by the lab request, 12 s later it is gone (b_on_12s.png; log
+  native_ui_hud opacity 1 at frame 10873, hidden at 11489, about 6 s); switched Off again, back at once (c_off_again.png).
+  No native_ui_hud lines at all while Off.
+
