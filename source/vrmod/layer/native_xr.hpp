@@ -1587,8 +1587,11 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
             {   // fork (0.1.30, fork/fork_splat.inl): the forward splat rebuild. EVR_FORK_SPLAT=1: always (mode 2 starts);
                 // EVR_FORK_SPLAT_CYCLE=1: 15 s the guide, 15 s the splat, each one's XR rate and whole rebuild GPU to gpu_timing.log
                 // 0.1.30 default (no switch set): after the 72 s mask cycle, 120 s of the guide and the splat alternating, then the guide
-                static const int sp=[]{char w[4]{};const auto c=GetEnvironmentVariableA("EVR_FORK_SPLAT_CYCLE",w,sizeof w);if(c==1&&w[0]=='1')return 2;if(c==1&&w[0]=='0')return 0;
-                    if(GetEnvironmentVariableA("EVR_FORK_SPLAT",w,sizeof w)==1&&w[0]=='1')return 1;return 3;}();
+                // 0.1.31: the splat is the Alternate eye rebuild (lab 2026-11-16, docs/riga_runs/0.1.31_lab); EVR_FORK_SPLAT=0: the guide (0.1.29's);
+                // EVR_FORK_SPLAT_CYCLE=1: the lab's 15 s alternation; EVR_FORK_SPLAT_TEST=1: 0.1.30's timed test after the mask cycle
+                static const int sp=[]{char w[4]{};if(GetEnvironmentVariableA("EVR_FORK_SPLAT_CYCLE",w,sizeof w)==1&&w[0]=='1')return 2;
+                    if(GetEnvironmentVariableA("EVR_FORK_SPLAT_TEST",w,sizeof w)==1&&w[0]=='1')return 3;
+                    return GetEnvironmentVariableA("EVR_FORK_SPLAT",w,sizeof w)==1&&w[0]=='0'?0:1;}();
                 const bool spWindow=sp==3&&EyeWarp::forkAbFrom&&forkNow>=EyeWarp::forkAbFrom+72000&&forkNow<EyeWarp::forkAbFrom+192000;
                 static int sv=-1;static uint64_t sat=0,sframes=0,sCount0=0;static double sSum0=0;
                 if((sp==2||spWindow)&&forkAlt&&state.warpFromOther){const int nowv=int((forkNow/15000)%2);++sframes;

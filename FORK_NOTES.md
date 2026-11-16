@@ -165,3 +165,4 @@ firewall log shows no connection from the mod.
 
 The game itself still uses Steam and its own online code. On RigB the firewall rule from SETUP_GUIDE.md step 4 blocks
 it. Not verified yet that the game opens a solo world with that rule in place.
+| fork/fork_splat.inl, shaders/fork_splat.comp (new); include/evr/eye_warp.hpp (draw: recordSplat first; EYE_WARP_API + vkCreateComputePipelines, vkCmdDispatch; include; destroySplat), CMakeLists.txt (fork_splat_compute.h), layer/native_xr.hpp (forkSplat per frame) | 0.1.30 / 0.1.31: the forward splat rebuild, default for Alternate eye since 0.1.31 (EVR_FORK_SPLAT=0: the guide) |

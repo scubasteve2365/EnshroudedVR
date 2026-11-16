@@ -16,19 +16,29 @@ layout(set = 0, binding = 2) uniform sampler2D ownTex;        // this eye's own 
 layout(set = 0, binding = 3, r32ui) uniform uimage2D zImg;
 layout(set = 0, binding = 4, r32ui) uniform uimage2D idxImg;
 layout(set = 0, binding = 5, rgba8) uniform writeonly image2D outImg;
+// v6 (lab 2026-11-16, Rift Apart's order): this eye's own last picture is moved to this frame too and used first; the drawn
+// eye only where it sees something nearer, where things move by themselves, or where the own picture has nothing
+layout(set = 0, binding = 6) uniform sampler2D ownDepthTex;   // this eye's own kept depth, NEAREST
+layout(set = 0, binding = 7, r32ui) uniform uimage2D zOwn;
+layout(set = 0, binding = 8, r32ui) uniform uimage2D idxOwn;
+layout(set = 0, binding = 9, rg32f) uniform image2D landOwn;   // where the winning own texel landed (UV)
+layout(set = 0, binding = 10) uniform sampler2D ownMotionTex;  // the own picture's things' own motion (UV, R16G16), NEAREST
 layout(push_constant) uniform Splat {
     mat4 oldToNew;   // drawn eye's view space -> this eye's view space
     vec4 oldTan;     // tan of the drawn eye's fov: left, right, down, up
     vec4 newTan;     // the same for this eye
-    vec4 params;     // x near (distance = near / depth), y the distance shown for depth 0, z 1 sRGB + 2 BGRA order, w search radius (texels)
+    vec4 params;     // x near, y the distance shown for depth 0, z flags (1 sRGB, 2 BGRA, 4 stages 0 / 1 for the own picture, 8 own motion valid), w search radius (texels)
     vec4 sizes;      // x, y the depth's size; z, w the output's size
 } pc;
 
 float distanceOf(float d) { return min(d > 1e-7 ? pc.params.x / d : pc.params.y, pc.params.y); }
+int flags() { return int(pc.params.z + 0.5); }
+bool ownSource() { return (flags() & 4) != 0; }
+float rawDepth(ivec2 s) { return ownSource() ? texelFetch(ownDepthTex, s, 0).r : texelFetch(depthTex, s, 0).r; }
 // a source texel into this eye: its place there in UV and its distance there (w); false when behind the eye or off the picture
 bool project(ivec2 s, out vec2 uv2, out float w) {
     vec2 uv = (vec2(s) + 0.5) / pc.sizes.xy;
-    float dist = distanceOf(texelFetch(depthTex, s, 0).r);
+    float dist = distanceOf(rawDepth(s));
     float x = pc.oldTan.x + (pc.oldTan.y - pc.oldTan.x) * uv.x;
     float y = pc.oldTan.w - (pc.oldTan.w - pc.oldTan.z) * uv.y;   // row 0 is the top
     vec4 p = pc.oldToNew * vec4(x * dist, y * dist, -dist, 1.0);
@@ -36,6 +46,42 @@ bool project(ivec2 s, out vec2 uv2, out float w) {
     if (w < 0.02) return false;
     uv2 = vec2((p.x / w - pc.newTan.x) / (pc.newTan.y - pc.newTan.x), (pc.newTan.w - p.y / w) / (pc.newTan.w - pc.newTan.z));
     return all(greaterThanEqual(uv2, vec2(0.0))) && all(lessThan(uv2, vec2(1.0)));
+}
+// a place of the drawn eye's picture (UV) at a distance into this eye
+bool projectUv(vec2 uv, float dist, out vec2 uv2, out float w) {
+    float x = pc.oldTan.x + (pc.oldTan.y - pc.oldTan.x) * uv.x;
+    float y = pc.oldTan.w - (pc.oldTan.w - pc.oldTan.z) * uv.y;
+    vec4 p = pc.oldToNew * vec4(x * dist, y * dist, -dist, 1.0);
+    w = -p.z;
+    if (w < 0.02) return false;
+    uv2 = vec2((p.x / w - pc.newTan.x) / (pc.newTan.y - pc.newTan.x), (pc.newTan.w - p.y / w) / (pc.newTan.w - pc.newTan.z));
+    return true;
+}
+// the distance at a place between depth texels: bilinear on the reversed depth within one surface (the four within 7 %),
+// else the nearest texel's
+float distanceAtUv(vec2 uv) {
+    ivec2 size = ivec2(pc.sizes.xy);
+    vec2 at = uv * pc.sizes.xy - 0.5;
+    ivec2 i0 = ivec2(floor(at)); vec2 f = at - vec2(i0);
+    ivec2 lo = ivec2(0), hi = size - 1;
+    float d00 = texelFetch(depthTex, clamp(i0, lo, hi), 0).r, d10 = texelFetch(depthTex, clamp(i0 + ivec2(1, 0), lo, hi), 0).r;
+    float d01 = texelFetch(depthTex, clamp(i0 + ivec2(0, 1), lo, hi), 0).r, d11 = texelFetch(depthTex, clamp(i0 + ivec2(1, 1), lo, hi), 0).r;
+    float dMin = min(min(d00, d10), min(d01, d11)), dMax = max(max(d00, d10), max(d01, d11));
+    if (dMin <= 0.0 || dMax > dMin * 1.07) return distanceOf(texelFetch(depthTex, clamp(ivec2(floor(at + 0.5)), lo, hi), 0).r);
+    return distanceOf(mix(mix(d00, d10, f.x), mix(d01, d11, f.x), f.y));
+}
+// v5: the exact place in the drawn eye's picture that lands on this pixel - from a first guess, twice: the distance there,
+// where that lands, moved by what is left (the depth's texels are three of the picture's pixels with DLSS Ultra
+// Performance; the guess from a texel's centre read the colour a part of a pixel off, and the picture swam a little)
+vec2 refine(vec2 s, vec2 uvo, float surface) {
+    for (int it = 0; it < 2; ++it) {
+        float d = distanceAtUv(s);
+        if (abs(d - surface) > 0.07 * surface) break;   // walked off the surface: keep the last place
+        vec2 q; float w;
+        if (!projectUv(s, d, q, w)) break;
+        s += uvo - q;
+    }
+    return s;
 }
 vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
 
@@ -48,8 +94,13 @@ void main() {
         if (!project(g, uv2, w)) return;
         ivec2 t = ivec2(uv2 * pc.sizes.xy);
         uint key = floatBitsToUint(w);   // positive floats keep their order as unsigned
-        if (stage == 0) imageAtomicMin(zImg, t, key);
-        else if (imageLoad(zImg, t).r == key) imageStore(idxImg, t, uvec4(uint(g.y * size.x + g.x) + 1u));
+        if (ownSource()) {
+            if (stage == 0) imageAtomicMin(zOwn, t, key);
+            else if (imageLoad(zOwn, t).r == key) { imageStore(idxOwn, t, uvec4(uint(g.y * size.x + g.x) + 1u)); imageStore(landOwn, t, vec4(uv2, 0.0, 0.0)); }
+        } else {
+            if (stage == 0) imageAtomicMin(zImg, t, key);
+            else if (imageLoad(zImg, t).r == key) imageStore(idxImg, t, uvec4(uint(g.y * size.x + g.x) + 1u));
+        }
         return;
     }
     ivec2 osize = ivec2(pc.sizes.zw);
@@ -57,61 +108,59 @@ void main() {
     vec2 uvo = (vec2(g) + 0.5) / pc.sizes.zw;
     ivec2 ssize = ivec2(pc.sizes.xy);
     ivec2 c = ivec2(uvo * pc.sizes.xy);
-    // v2 (lab 2026-11-15): of the surfaces that landed within a texel of this pixel (they cover it; a surface seen closer up
-    // spreads its texels apart, so the 3 x 3 closes its cracks), the nearest; a surface that landed further off is not taken
-    // (it painted a ghost outline beside the character, and the background showed through near leaves as stripes)
+    // v4 (lab 2026-11-16): the surfaces that landed within a texel of this pixel, nearest first; the first one the drawn eye
+    // confirms at the exact place (its depth there within 7 % of the surface's) gives the colour, read at that place - so an
+    // edge falls where the drawn eye has it, not on the depth's coarser texels (v3 painted a faint strip beside the
+    // character there). Where none is confirmed: a hole, this eye's own last picture (it saw what the drawn eye could not).
     int r = int(pc.params.w);
-    float best = 1e30; vec2 bestUv = vec2(-1.0);
-    float bestW = 1e30; float bestDist = 0.0; vec2 bestCentre = vec2(-1.0);
+    float cw[9]; vec2 cuv[9]; float cd[9]; int n = 0;
     for (int j = -r; j <= r; ++j)
         for (int i = -r; i <= r; ++i) {
             ivec2 t = clamp(c + ivec2(i, j), ivec2(0), ssize - 1);
             uint idx = imageLoad(idxImg, t).r;
-            if (idx == 0u) continue;
+            if (idx == 0u || n >= 9) continue;
             ivec2 s = ivec2(int((idx - 1u) % uint(ssize.x)), int((idx - 1u) / uint(ssize.x)));
             vec2 uv2; float w;
             if (!project(s, uv2, w)) continue;
             vec2 off = (uv2 - uvo) * pc.sizes.xy;   // in texels
             if (max(abs(off.x), abs(off.y)) > 1.0) continue;
-            if (w < bestW) {
-                bestW = w; best = 0.0;
-                bestCentre = (vec2(s) + 0.5) / pc.sizes.xy;
-                bestUv = bestCentre + (uvo - uv2);
-                bestDist = distanceOf(texelFetch(depthTex, s, 0).r);
+            cw[n] = w; cuv[n] = (vec2(s) + 0.5) / pc.sizes.xy + (uvo - uv2); cd[n] = distanceOf(texelFetch(depthTex, s, 0).r); ++n;
+        }
+    float best = 1e30; vec2 bestUv = vec2(-1.0); float chosenW = 1e30;
+    for (int k = 0; k < n; ++k) {
+        // the nearest left
+        int m = -1; float mw = 1e30;
+        for (int q = 0; q < n; ++q) if (cw[q] < mw) { mw = cw[q]; m = q; }
+        if (m < 0) break;
+        float there = distanceOf(texelFetch(depthTex, clamp(ivec2(cuv[m] * pc.sizes.xy), ivec2(0), ssize - 1), 0).r);
+        if (abs(there - cd[m]) <= 0.07 * cd[m]) { best = 0.0; bestUv = refine(cuv[m], uvo, cd[m]); chosenW = cw[m]; break; }
+        cw[m] = 1e31;
+    }
+    float drawnW = best < 1e29 ? chosenW : 1e30;
+    // the own picture moved to this frame: the nearest own surface that landed within a texel
+    float ownW = 1e30; vec2 ownUv = vec2(-1.0); bool ownMoves = false;
+    for (int j = -r; j <= r; ++j)
+        for (int i = -r; i <= r; ++i) {
+            ivec2 t = clamp(c + ivec2(i, j), ivec2(0), ssize - 1);
+            uint idx = imageLoad(idxOwn, t).r;
+            if (idx == 0u) continue;
+            vec2 land = imageLoad(landOwn, t).xy;
+            vec2 off = (land - uvo) * pc.sizes.xy;
+            if (max(abs(off.x), abs(off.y)) > 1.0) continue;
+            float w = uintBitsToFloat(imageLoad(zOwn, t).r);
+            if (w < ownW) {
+                ownW = w;
+                ivec2 s = ivec2(int((idx - 1u) % uint(ssize.x)), int((idx - 1u) / uint(ssize.x)));
+                ownUv = (vec2(s) + 0.5) / pc.sizes.xy + (uvo - land);
+                vec2 m = (flags() & 8) != 0 ? texelFetch(ownMotionTex, s, 0).xy * pc.sizes.xy : vec2(0.0);
+                ownMoves = dot(m, m) > 1.5 * 1.5;   // moved by itself by 1.5 depth texels or more over its frame
             }
         }
-    // the colour at the exact place only where the drawn eye's depth there agrees with the surface (Rift Apart's check, 7 %)
-    if (best < 1e29) {
-        float there = distanceOf(texelFetch(depthTex, clamp(ivec2(bestUv * pc.sizes.xy), ivec2(0), ssize - 1), 0).r);
-        if (abs(there - bestDist) > 0.07 * bestDist) bestUv = bestCentre;
-    }
-    // a hole (what the drawn eye could not see, beside a near thing): the background side, as Rift Apart does - the farthest
-    // surface that landed within 4 texels, carried on across the hole; only where nothing landed at all this eye's own last
-    // picture (its unmoved place would show the near thing's old edge: a ghost outline, lab 2026-11-15)
-    if (best >= 1e29) {
-        float farW = -1.0;
-        for (int j = -4; j <= 4; ++j)
-            for (int i = -4; i <= 4; ++i) {
-                ivec2 t = clamp(c + ivec2(i, j), ivec2(0), ssize - 1);
-                uint idx = imageLoad(idxImg, t).r;
-                if (idx == 0u) continue;
-                ivec2 s = ivec2(int((idx - 1u) % uint(ssize.x)), int((idx - 1u) / uint(ssize.x)));
-                vec2 uv2; float w;
-                if (!project(s, uv2, w)) continue;
-                if (w > farW) {
-                    farW = w; best = 0.0;
-                    vec2 centre = (vec2(s) + 0.5) / pc.sizes.xy;
-                    bestUv = centre + (uvo - uv2);
-                    // carried across the hole only while the drawn eye still sees that background there (else the read
-                    // lands on the near thing that hid it: a doubled character, lab 2026-11-15)
-                    float d0 = distanceOf(texelFetch(depthTex, s, 0).r);
-                    float there = distanceOf(texelFetch(depthTex, clamp(ivec2(bestUv * pc.sizes.xy), ivec2(0), ssize - 1), 0).r);
-                    if (there < d0 * 0.93) bestUv = centre;
-                }
-            }
-    }
-    vec3 colour = best < 1e29 ? textureLod(colourTex, bestUv, 0.0).rgb : textureLod(ownTex, uvo, 0.0).rgb;
-    int fmt = int(pc.params.z + 0.5);
+    vec3 colour;
+    if (ownW < 1e29 && !ownMoves && !(drawnW < ownW * 0.95)) colour = textureLod(ownTex, ownUv, 0.0).rgb;
+    else if (best < 1e29) colour = textureLod(colourTex, bestUv, 0.0).rgb;
+    else colour = textureLod(ownTex, ownW < 1e29 ? ownUv : uvo, 0.0).rgb;
+    int fmt = flags();
     if ((fmt & 1) != 0) colour = toSrgb(clamp(colour, 0.0, 1.0));
     if ((fmt & 2) != 0) colour = colour.bgr;
     imageStore(outImg, g, vec4(colour, 1.0));

@@ -502,7 +502,7 @@ class EyeWarp {
     // variant (forkSummary) goes to logs\gpu_timing.log. EVR_FORK_REBUILD_AB=0: always none.
     // 0.1.30: one full cycle by default (72 s from the first rebuild), so a RigA log always holds mask 60, the near-trivial
     // full-screen pass, as a baseline (review hand-back); EVR_FORK_REBUILD_AB=0 never, =1 always (the lab's A/B)
-    static float forkMaskNow(){static const int ab=[]{char c[4]{};const auto n=GetEnvironmentVariableA("EVR_FORK_REBUILD_AB",c,sizeof c);return n==1&&c[0]=='0'?0:n==1&&c[0]=='1'?2:1;}();
+    static float forkMaskNow(){static const int ab=[]{char c[4]{};const auto n=GetEnvironmentVariableA("EVR_FORK_REBUILD_AB",c,sizeof c);return n==1&&c[0]=='1'?2:n==1&&c[0]=='2'?1:0;}();   /* 0.1.31: off by default; =1 always, =2 one cycle */
         if(!ab||!forkAbFrom)return 0.f;const uint64_t first=forkAbFrom;const uint64_t now=GetTickCount64();if(ab==1&&now-first>=72000)return 0.f;
         static const int masks[6]{0,16,32,48,12,60};return float(masks[((now-first)/12000)%6]);}
     public:static inline uint64_t forkAbFrom=0;private:   // fork 0.1.30: when Alternate eye began (native_xr)
@@ -556,7 +556,7 @@ class EyeWarp {
         forkUseSlot(capture);(void)frame;
         if(capture)ensureReadback();
         beginCommands();
-        if(forkSplat&&fromOther&&!capture&&recordSplat(cmd,eye,runtime,now))return submitCommands(wait,false);   // fork: fork/fork_splat.inl
+        if(forkSplat&&fromOther&&!capture&&recordSplat(cmd,eye,runtime,now,keptAt))return submitCommands(wait,false);   // fork: fork/fork_splat.inl
         if(forkUsePrivate&&!capture){const auto t=forkPrivateTarget(cmd,runtime);recordEye(cmd,eye,t,now,fromOther,fromOther,keptAt,nullptr,0,0,false);forkCopyPrivate(cmd,runtime);}
         else recordEye(cmd,eye,runtime,now,fromOther,fromOther,keptAt,nullptr,0,0,capture);
         return submitCommands(capture||wait,capture);

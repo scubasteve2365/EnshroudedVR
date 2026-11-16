@@ -11,16 +11,17 @@ VkPipeline splatPipes[3]{};
 VkDescriptorPool splatPool{};
 static constexpr uint32_t splatSetCount = 8;   // one per command slot and eye left out (slotCount 4 x 2)
 VkDescriptorSet splatSets[splatSetCount]{};
-VkImage splatZ{}, splatIdx{}, splatOut{};
-VkDeviceMemory splatZMem{}, splatIdxMem{}, splatOutMem{};
-VkImageView splatZView{}, splatIdxView{}, splatOutView{};
+VkImage splatZ{}, splatIdx{}, splatOut{}, splatZOwn{}, splatIdxOwn{}, splatLandOwn{};
+VkDeviceMemory splatZMem{}, splatIdxMem{}, splatOutMem{}, splatZOwnMem{}, splatIdxOwnMem{}, splatLandOwnMem{};
+VkImageView splatZView{}, splatIdxView{}, splatOutView{}, splatZOwnView{}, splatIdxOwnView{}, splatLandOwnView{};
 uint32_t splatW = 0, splatH = 0;
 bool splatFresh = true;
 
+static bool splatSampled(uint32_t i) { return i < 3 || i == 6 || i == 10; }   // the rest are storage images
 void destroySplatImages() {
-    for (auto* vw : {&splatZView, &splatIdxView, &splatOutView}) { if (*vw) v.vkDestroyImageView(v.device, *vw, nullptr); *vw = VK_NULL_HANDLE; }
-    for (auto* im : {&splatZ, &splatIdx, &splatOut}) { if (*im) v.vkDestroyImage(v.device, *im, nullptr); *im = VK_NULL_HANDLE; }
-    for (auto* m : {&splatZMem, &splatIdxMem, &splatOutMem}) { if (*m) v.vkFreeMemory(v.device, *m, nullptr); *m = VK_NULL_HANDLE; }
+    for (auto* vw : {&splatZView, &splatIdxView, &splatOutView, &splatZOwnView, &splatIdxOwnView, &splatLandOwnView}) { if (*vw) v.vkDestroyImageView(v.device, *vw, nullptr); *vw = VK_NULL_HANDLE; }
+    for (auto* im : {&splatZ, &splatIdx, &splatOut, &splatZOwn, &splatIdxOwn, &splatLandOwn}) { if (*im) v.vkDestroyImage(v.device, *im, nullptr); *im = VK_NULL_HANDLE; }
+    for (auto* m : {&splatZMem, &splatIdxMem, &splatOutMem, &splatZOwnMem, &splatIdxOwnMem, &splatLandOwnMem}) { if (*m) v.vkFreeMemory(v.device, *m, nullptr); *m = VK_NULL_HANDLE; }
     splatW = splatH = 0;
 }
 void destroySplat() {
@@ -34,18 +35,18 @@ void destroySplat() {
 void makeSplatPipelines() {
     if (splatPipes[0]) return;
     if (!vkCreateComputePipelines || !vkCmdDispatch) throw std::runtime_error("fork splat: no compute functions");
-    std::array<VkDescriptorSetLayoutBinding, 6> b{};
-    for (uint32_t i = 0; i < 6; ++i) {
+    std::array<VkDescriptorSetLayoutBinding, 11> b{};
+    for (uint32_t i = 0; i < 11; ++i) {
         b[i].binding = i; b[i].descriptorCount = 1; b[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
-        b[i].descriptorType = i < 3 ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+        b[i].descriptorType = splatSampled(i) ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
     }
-    VkDescriptorSetLayoutCreateInfo sl{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO}; sl.bindingCount = 6; sl.pBindings = b.data();
+    VkDescriptorSetLayoutCreateInfo sl{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO}; sl.bindingCount = 11; sl.pBindings = b.data();
     vkCheck(vkCreateDescriptorSetLayout(v.device, &sl, nullptr, &splatSetLayout), "fork splat set layout");
     VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, 128};
     VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO}; pl.setLayoutCount = 1; pl.pSetLayouts = &splatSetLayout;
     pl.pushConstantRangeCount = 1; pl.pPushConstantRanges = &range;
     vkCheck(v.vkCreatePipelineLayout(v.device, &pl, nullptr, &splatLayout), "fork splat pipeline layout");
-    std::array<VkDescriptorPoolSize, 2> ps{{{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 3 * splatSetCount}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 3 * splatSetCount}}};
+    std::array<VkDescriptorPoolSize, 2> ps{{{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 5 * splatSetCount}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 6 * splatSetCount}}};
     VkDescriptorPoolCreateInfo dp{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO}; dp.maxSets = splatSetCount; dp.poolSizeCount = 2; dp.pPoolSizes = ps.data();
     vkCheck(vkCreateDescriptorPool(v.device, &dp, nullptr, &splatPool), "fork splat pool");
     std::array<VkDescriptorSetLayout, splatSetCount> layouts; layouts.fill(splatSetLayout);
@@ -75,13 +76,21 @@ void makeSplatImages(uint32_t w, uint32_t h) {
     if (!splatOut) {
         makeImage(splatOut, splatOutMem, width, height, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, "fork splat out");
     }
+    makeImage(splatZOwn, splatZOwnMem, w, h, VK_FORMAT_R32_UINT, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "fork splat z own");
+    makeImage(splatIdxOwn, splatIdxOwnMem, w, h, VK_FORMAT_R32_UINT, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, "fork splat index own");
+    makeImage(splatLandOwn, splatLandOwnMem, w, h, VK_FORMAT_R32G32_SFLOAT, VK_IMAGE_USAGE_STORAGE_BIT, "fork splat landing own");
+    splatZOwnView = view(splatZOwn, VK_FORMAT_R32_UINT, VK_IMAGE_ASPECT_COLOR_BIT);
+    splatIdxOwnView = view(splatIdxOwn, VK_FORMAT_R32_UINT, VK_IMAGE_ASPECT_COLOR_BIT);
+    splatLandOwnView = view(splatLandOwn, VK_FORMAT_R32G32_SFLOAT, VK_IMAGE_ASPECT_COLOR_BIT);
     splatZView = view(splatZ, VK_FORMAT_R32_UINT, VK_IMAGE_ASPECT_COLOR_BIT);
     splatIdxView = view(splatIdx, VK_FORMAT_R32_UINT, VK_IMAGE_ASPECT_COLOR_BIT);
     splatOutView = view(splatOut, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_ASPECT_COLOR_BIT);
     splatW = w; splatH = h; splatFresh = true;
 }
 // true when it recorded the eye left out (else the caller draws it as before)
-bool recordSplat(VkCommandBuffer c, uint32_t eye, const TransferImage& runtime, const XrView& now) {
+// keptAt: where the own picture is in now's tracking space (the hooks' stale pose: a step or a turn by the stick moved the world
+// under the tracking space), as the guide's own pass uses it; null: the pose it was drawn at
+bool recordSplat(VkCommandBuffer c, uint32_t eye, const TransferImage& runtime, const XrView& now, const XrPosef* keptAt = nullptr) {
     const uint32_t other = 1 - eye;
     const Kept& src = kept[other];
     const Kept& own = kept[eye];
@@ -90,21 +99,29 @@ bool recordSplat(VkCommandBuffer c, uint32_t eye, const TransferImage& runtime, 
     makeSplatImages(src.depthWidth, src.depthHeight);
     const uint32_t setIndex = uint32_t(current % slotCount) * 2 + eye;
     VkDescriptorSet set = splatSets[setIndex];
-    VkDescriptorImageInfo infos[6]{
+    // the own picture's splat only when its depth matches the drawn eye's in size (else it stays empty: holes from the own picture)
+    const bool ownSplat = own.depthView && own.depthWidth == src.depthWidth && own.depthHeight == src.depthHeight;
+    const bool ownMotion = ownSplat && own.motionView && own.motionWritten && own.motionValid;
+    VkDescriptorImageInfo infos[11]{
         {depthSampler, src.depthView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
         {colourSampler, src.colourView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
         {colourSampler, own.colourView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
         {VK_NULL_HANDLE, splatZView, VK_IMAGE_LAYOUT_GENERAL},
         {VK_NULL_HANDLE, splatIdxView, VK_IMAGE_LAYOUT_GENERAL},
-        {VK_NULL_HANDLE, splatOutView, VK_IMAGE_LAYOUT_GENERAL}};
-    VkWriteDescriptorSet writes[6]{};
-    for (uint32_t i = 0; i < 6; ++i) {
+        {VK_NULL_HANDLE, splatOutView, VK_IMAGE_LAYOUT_GENERAL},
+        {depthSampler, ownSplat ? own.depthView : src.depthView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+        {VK_NULL_HANDLE, splatZOwnView, VK_IMAGE_LAYOUT_GENERAL},
+        {VK_NULL_HANDLE, splatIdxOwnView, VK_IMAGE_LAYOUT_GENERAL},
+        {VK_NULL_HANDLE, splatLandOwnView, VK_IMAGE_LAYOUT_GENERAL},
+        {depthSampler, ownMotion ? own.motionView : src.depthView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
+    VkWriteDescriptorSet writes[11]{};
+    for (uint32_t i = 0; i < 11; ++i) {
         writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET; writes[i].dstSet = set; writes[i].dstBinding = i; writes[i].descriptorCount = 1;
-        writes[i].descriptorType = i < 3 ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE; writes[i].pImageInfo = &infos[i];
+        writes[i].descriptorType = splatSampled(i) ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE; writes[i].pImageInfo = &infos[i];
     }
-    vkUpdateDescriptorSets(v.device, 6, writes, 0, nullptr);
+    vkUpdateDescriptorSets(v.device, 11, writes, 0, nullptr);
     const VkImageLayout from = splatFresh ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_GENERAL;
-    for (VkImage im : {splatZ, splatIdx})
+    for (VkImage im : {splatZ, splatIdx, splatZOwn, splatIdxOwn, splatLandOwn})
         barrier(c, im, VK_IMAGE_ASPECT_COLOR_BIT, from, VK_IMAGE_LAYOUT_GENERAL, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
                 VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
     barrier(c, splatOut, VK_IMAGE_ASPECT_COLOR_BIT, splatFresh ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL,
@@ -114,24 +131,31 @@ bool recordSplat(VkCommandBuffer c, uint32_t eye, const TransferImage& runtime, 
     VkClearColorValue farKey{}; farKey.uint32[0] = 0xffffffffu; VkClearColorValue zero{};
     vkCmdClearColorImage(c, splatZ, VK_IMAGE_LAYOUT_GENERAL, &farKey, 1, &range);
     vkCmdClearColorImage(c, splatIdx, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &range);
+    vkCmdClearColorImage(c, splatZOwn, VK_IMAGE_LAYOUT_GENERAL, &farKey, 1, &range);
+    vkCmdClearColorImage(c, splatIdxOwn, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &range);
     VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER}; mb.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT; mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
     v.vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
-    // the push constants: the drawn eye's view to this eye's, as the grid's (constants())
-    const auto k = constants(src, now, 1.f);
-    std::array<float, 32> p{};
-    for (int i = 0; i < 24; ++i) p[i] = k[i];
+    // the push constants: a kept eye's view to this eye's, as the grid's (constants()); flags 1 sRGB, 2 BGRA, 4 the own picture, 8 own motion
     const int fmt = (format == VK_FORMAT_R8G8B8A8_SRGB || format == VK_FORMAT_B8G8R8A8_SRGB ? 1 : 0) + (format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB ? 2 : 0);
-    p[24] = nearPlane; p[25] = farDistance; p[26] = float(fmt); p[27] = 1.f;
-    p[28] = float(splatW); p[29] = float(splatH); p[30] = float(width); p[31] = float(height);
+    auto pushFor = [&](const Kept& k, int flags) {
+        const auto kc = constants(k, now, 1.f, &k == &own ? keptAt : nullptr);
+        std::array<float, 32> p{};
+        for (int i = 0; i < 24; ++i) p[i] = kc[i];
+        p[24] = nearPlane; p[25] = farDistance; p[26] = float(flags); p[27] = 1.f;
+        p[28] = float(splatW); p[29] = float(splatH); p[30] = float(width); p[31] = float(height);
+        v.vkCmdPushConstants(c, splatLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, 128, p.data());
+    };
     vkCmdBindDescriptorSets(c, VK_PIPELINE_BIND_POINT_COMPUTE, splatLayout, 0, 1, &set, 0, nullptr);
-    v.vkCmdPushConstants(c, splatLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, 128, p.data());
     mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT; mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
-    for (int s = 0; s < 3; ++s) {
-        v.vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_COMPUTE, splatPipes[s]);
-        const uint32_t gw = s < 2 ? splatW : width, gh = s < 2 ? splatH : height;
-        vkCmdDispatch(c, (gw + 7) / 8, (gh + 7) / 8, 1);
-        if (s < 2) v.vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
+    for (int st = 0; st < 2; ++st) {
+        v.vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_COMPUTE, splatPipes[st]);
+        pushFor(src, fmt); vkCmdDispatch(c, (splatW + 7) / 8, (splatH + 7) / 8, 1);
+        if (ownSplat) { pushFor(own, fmt | 4); vkCmdDispatch(c, (splatW + 7) / 8, (splatH + 7) / 8, 1); }
+        v.vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
     }
+    v.vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_COMPUTE, splatPipes[2]);
+    pushFor(src, fmt | (ownMotion ? 8 : 0));
+    vkCmdDispatch(c, (width + 7) / 8, (height + 7) / 8, 1);
     barrier(c, splatOut, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
     barrier(c, runtime.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, VK_ACCESS_TRANSFER_WRITE_BIT,

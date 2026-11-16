@@ -1330,3 +1330,10 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   splat 0.66, 100 fps).
 - The guide's timer overlaps other GPU work on RigA (9.4 ms inside a 10.6 ms frame at 62 % busy): a span, not a cost.
 - Next: make the splat's picture good enough to be the Alternate eye rebuild; it already avoids RigA's problem.
+
+### 0.1.31 (2026-11-16): the splat (v6, own picture first) is the Alternate eye rebuild
+
+- docs/riga_runs/0.1.31_lab/README.md. v6 = Rift Apart's order (own last picture moved first, drawn eye where nearer,
+  moving or a hole), per-pixel refined colour place, edges confirmed by the drawn eye's depth. At Steve's altar and trees:
+  frame step 0.45 / 0.27 against the guide's 0.42 / 0.39, flicker ratio 1.00 standing, walking and turning; 1.0 to 1.1 ms
+  against the guide's 1.6 to 3.0. Default in 0.1.31; EVR_FORK_SPLAT=0 for the guide; test phases off.
