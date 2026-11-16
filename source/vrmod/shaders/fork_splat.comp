@@ -57,9 +57,12 @@ void main() {
     vec2 uvo = (vec2(g) + 0.5) / pc.sizes.zw;
     ivec2 ssize = ivec2(pc.sizes.xy);
     ivec2 c = ivec2(uvo * pc.sizes.xy);
-    // the texel this pixel falls in, else the nearest landing within the search (the cracks of a surface seen closer up)
+    // v2 (lab 2026-11-15): of the surfaces that landed within a texel of this pixel (they cover it; a surface seen closer up
+    // spreads its texels apart, so the 3 x 3 closes its cracks), the nearest; a surface that landed further off is not taken
+    // (it painted a ghost outline beside the character, and the background showed through near leaves as stripes)
     int r = int(pc.params.w);
     float best = 1e30; vec2 bestUv = vec2(-1.0);
+    float bestW = 1e30; float bestDist = 0.0; vec2 bestCentre = vec2(-1.0);
     for (int j = -r; j <= r; ++j)
         for (int i = -r; i <= r; ++i) {
             ivec2 t = clamp(c + ivec2(i, j), ivec2(0), ssize - 1);
@@ -69,9 +72,44 @@ void main() {
             vec2 uv2; float w;
             if (!project(s, uv2, w)) continue;
             vec2 off = (uv2 - uvo) * pc.sizes.xy;   // in texels
-            float d2 = dot(off, off) + (i == 0 && j == 0 ? -0.5 : 0.0);   // the own texel first
-            if (d2 < best) { best = d2; bestUv = (vec2(s) + 0.5) / pc.sizes.xy + (uvo - uv2); }
+            if (max(abs(off.x), abs(off.y)) > 1.0) continue;
+            if (w < bestW) {
+                bestW = w; best = 0.0;
+                bestCentre = (vec2(s) + 0.5) / pc.sizes.xy;
+                bestUv = bestCentre + (uvo - uv2);
+                bestDist = distanceOf(texelFetch(depthTex, s, 0).r);
+            }
         }
+    // the colour at the exact place only where the drawn eye's depth there agrees with the surface (Rift Apart's check, 7 %)
+    if (best < 1e29) {
+        float there = distanceOf(texelFetch(depthTex, clamp(ivec2(bestUv * pc.sizes.xy), ivec2(0), ssize - 1), 0).r);
+        if (abs(there - bestDist) > 0.07 * bestDist) bestUv = bestCentre;
+    }
+    // a hole (what the drawn eye could not see, beside a near thing): the background side, as Rift Apart does - the farthest
+    // surface that landed within 4 texels, carried on across the hole; only where nothing landed at all this eye's own last
+    // picture (its unmoved place would show the near thing's old edge: a ghost outline, lab 2026-11-15)
+    if (best >= 1e29) {
+        float farW = -1.0;
+        for (int j = -4; j <= 4; ++j)
+            for (int i = -4; i <= 4; ++i) {
+                ivec2 t = clamp(c + ivec2(i, j), ivec2(0), ssize - 1);
+                uint idx = imageLoad(idxImg, t).r;
+                if (idx == 0u) continue;
+                ivec2 s = ivec2(int((idx - 1u) % uint(ssize.x)), int((idx - 1u) / uint(ssize.x)));
+                vec2 uv2; float w;
+                if (!project(s, uv2, w)) continue;
+                if (w > farW) {
+                    farW = w; best = 0.0;
+                    vec2 centre = (vec2(s) + 0.5) / pc.sizes.xy;
+                    bestUv = centre + (uvo - uv2);
+                    // carried across the hole only while the drawn eye still sees that background there (else the read
+                    // lands on the near thing that hid it: a doubled character, lab 2026-11-15)
+                    float d0 = distanceOf(texelFetch(depthTex, s, 0).r);
+                    float there = distanceOf(texelFetch(depthTex, clamp(ivec2(bestUv * pc.sizes.xy), ivec2(0), ssize - 1), 0).r);
+                    if (there < d0 * 0.93) bestUv = centre;
+                }
+            }
+    }
     vec3 colour = best < 1e29 ? textureLod(colourTex, bestUv, 0.0).rgb : textureLod(ownTex, uvo, 0.0).rgb;
     int fmt = int(pc.params.z + 0.5);
     if ((fmt & 1) != 0) colour = toSrgb(clamp(colour, 0.0, 1.0));

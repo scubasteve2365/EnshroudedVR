@@ -873,6 +873,10 @@ class OpenXrClient : private OpenXrDispatch
             }
         if (format == VK_FORMAT_UNDEFINED)
             throw std::runtime_error("no supported color format");
+        {   // fork (scubasteve2365) 0.1.30: the eye swapchain format, and what the runtime offers (RigA's was never in a log the watcher sends)
+            std::string offered;for (size_t i = 0; i < formats.size() && i < 12; ++i) offered += (i ? " " : "") + std::to_string(formats[i]);
+            ::evr::fork::startup::line("eye swapchain format " + std::to_string(int(format)) + (format == VK_FORMAT_R8G8B8A8_SRGB ? " (R8G8B8A8_SRGB)" : format == VK_FORMAT_B8G8R8A8_SRGB ? " (B8G8R8A8_SRGB)" : format == VK_FORMAT_R8G8B8A8_UNORM ? " (R8G8B8A8_UNORM)" : " (B8G8R8A8_UNORM)") + "; the runtime offers " + offered);
+        }
         availableFormats = formats;
         XrSystemProperties sp{XR_TYPE_SYSTEM_PROPERTIES};
         xrCheck(xrGetSystemProperties(instance, system, &sp), "system properties");

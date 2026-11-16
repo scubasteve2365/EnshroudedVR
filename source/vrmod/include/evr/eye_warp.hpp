@@ -503,8 +503,9 @@ class EyeWarp {
     // 0.1.30: one full cycle by default (72 s from the first rebuild), so a RigA log always holds mask 60, the near-trivial
     // full-screen pass, as a baseline (review hand-back); EVR_FORK_REBUILD_AB=0 never, =1 always (the lab's A/B)
     static float forkMaskNow(){static const int ab=[]{char c[4]{};const auto n=GetEnvironmentVariableA("EVR_FORK_REBUILD_AB",c,sizeof c);return n==1&&c[0]=='0'?0:n==1&&c[0]=='1'?2:1;}();
-        if(!ab)return 0.f;static const uint64_t first=GetTickCount64();const uint64_t now=GetTickCount64();if(ab==1&&now-first>=72000)return 0.f;
+        if(!ab||!forkAbFrom)return 0.f;const uint64_t first=forkAbFrom;const uint64_t now=GetTickCount64();if(ab==1&&now-first>=72000)return 0.f;
         static const int masks[6]{0,16,32,48,12,60};return float(masks[((now-first)/12000)%6]);}
+    public:static inline uint64_t forkAbFrom=0;private:   // fork 0.1.30: when Alternate eye began (native_xr)
     int forkPendingMask=-1,forkSubmittedMask=-1;double forkSum[64]{};uint64_t forkCnt[64]{};
     public:std::string forkSummary()const{std::string s;char t[64];for(int m:{0,16,32,48,12,60})if(forkCnt[m]){std::snprintf(t,sizeof t,"%s%d: %.2f ms (%llu)",s.empty()?"":", ",m,forkSum[m]/double(forkCnt[m]),(unsigned long long)forkCnt[m]);s+=t;}return s;}
     bool keptMotion(uint32_t eye)const{return eye<2&&kept[eye].valid&&kept[eye].motionValid;}

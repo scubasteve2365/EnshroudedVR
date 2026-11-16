@@ -642,7 +642,6 @@ void makeEyeWarp(LiveNativeXr& state){
         ",\"from_other_eye\":"+std::string(state.warpFromOther?"true":"false")+",\"self_check\":"+(state.warpCheck?"true":"false")+
         ",\"sweep_env\":["+std::string(std::getenv("EVR_EYE_WARP_PARALLAX_SWEEP")?"1":"0")+","+[]{char v[8]{};return GetEnvironmentVariableA("EVR_EYE_WARP_PARALLAX_SWEEP",v,sizeof v)?"1":"0";}()+"]"+
         ",\"format\":"+std::to_string(xr.format)+",\"extent\":["+std::to_string(xr.targets[0].width)+','+std::to_string(xr.targets[0].height)+"]");
-    ::evr::fork::startup::line("eye image format "+std::to_string(xr.format)+(xr.format==43?" (R8G8B8A8_SRGB)":xr.format==37?" (R8G8B8A8_UNORM)":xr.format==50?" (B8G8R8A8_SRGB)":xr.format==44?" (B8G8R8A8_UNORM)":xr.format==97?" (R16G16B16A16_SFLOAT)":"")+", "+std::to_string(xr.targets[0].width)+" x "+std::to_string(xr.targets[0].height)+" per eye (fork 0.1.30)");   // fork (scubasteve2365): RigA's format was never in a log the watcher sends
     // The eye left out gets the edge tint too, after its warped picture (the copy's afterCopy gives it to a drawn eye).
     state.warp->afterWarp=[st](VkCommandBuffer cmd,uint32_t eye,const TransferImage& dst)->bool{
         ::evr::fork::seq::record(cmd,eye,dst,true,st->xr->vk,output);   // fork (scubasteve2365): alternate eye lab capture, FORK_NOTES.md
@@ -1559,7 +1558,7 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
         // 0.1.28 (docs/ALT_EYE_REVIEW.md "Second round"): all four of those were slow on RigA. The phases now: GRID 320 (as before, the
         // reference), then GUIDE 320 / 160 / 80 (EyeWarp::forkGuide: the grid into a small image, the picture by one triangle).
         // In a GUIDE phase "pass start and clear" holds the grid into the guide and "its draw" the triangle over the picture.
-        const bool forkAlt=eyes==1||eyes==2;static int forkPhase=-1;static uint64_t forkPhaseAt=0,forkPhaseFrames=0;
+        const bool forkAlt=eyes==1||eyes==2;if(forkAlt&&!EyeWarp::forkAbFrom)EyeWarp::forkAbFrom=GetTickCount64();   /* fork 0.1.30: the mask cycle starts with Alternate eye */static int forkPhase=-1;static uint64_t forkPhaseAt=0,forkPhaseFrames=0;
         const uint64_t forkNow=GetTickCount64();static const char* const forkPhaseName[4]{"GRID 320","GUIDE 320","GUIDE 160","GUIDE 80"};
         static const unsigned forkPhaseCells[4]{320,320,160,80};static const bool forkCellsPinned=std::getenv("EVR_EYE_WARP_CELLS")!=nullptr;
         if(forkOffOn&&forkAlt){++forkPhaseFrames;const int ph=int((forkNow/15000)%4);
@@ -1587,17 +1586,20 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
             }
             {   // fork (0.1.30, fork/fork_splat.inl): the forward splat rebuild. EVR_FORK_SPLAT=1: always (mode 2 starts);
                 // EVR_FORK_SPLAT_CYCLE=1: 15 s the guide, 15 s the splat, each one's XR rate and whole rebuild GPU to gpu_timing.log
-                static const int sp=[]{char w[4]{};if(GetEnvironmentVariableA("EVR_FORK_SPLAT_CYCLE",w,sizeof w)==1&&w[0]=='1')return 2;
-                    return GetEnvironmentVariableA("EVR_FORK_SPLAT",w,sizeof w)==1&&w[0]=='1'?1:0;}();
+                // 0.1.30 default (no switch set): after the 72 s mask cycle, 120 s of the guide and the splat alternating, then the guide
+                static const int sp=[]{char w[4]{};const auto c=GetEnvironmentVariableA("EVR_FORK_SPLAT_CYCLE",w,sizeof w);if(c==1&&w[0]=='1')return 2;if(c==1&&w[0]=='0')return 0;
+                    if(GetEnvironmentVariableA("EVR_FORK_SPLAT",w,sizeof w)==1&&w[0]=='1')return 1;return 3;}();
+                const bool spWindow=sp==3&&EyeWarp::forkAbFrom&&forkNow>=EyeWarp::forkAbFrom+72000&&forkNow<EyeWarp::forkAbFrom+192000;
                 static int sv=-1;static uint64_t sat=0,sframes=0,sCount0=0;static double sSum0=0;
-                if(sp==2&&forkAlt&&state.warpFromOther){const int nowv=int((forkNow/15000)%2);++sframes;
+                if((sp==2||spWindow)&&forkAlt&&state.warpFromOther){const int nowv=int((forkNow/15000)%2);++sframes;
                     if(sv<0){sv=nowv;sat=forkNow;sframes=0;sSum0=state.warp->gpuSum;sCount0=state.warp->gpuCount;}
                     else if(nowv!=sv){const uint64_t n=state.warp->gpuCount-sCount0;char t[200];
                         std::snprintf(t,sizeof t,"Alternate eye, %s for %.1f s: %llu XR frames, %.1f XR frames/s; whole rebuild GPU %.2f ms (%llu timed)",sv?"SPLAT":"GUIDE",(forkNow-sat)/1000.0,
                             (unsigned long long)sframes,sframes*1000.0/double(std::max<uint64_t>(1,forkNow-sat)),n?(state.warp->gpuSum-sSum0)/double(n):0.0,(unsigned long long)n);
                         forkSubmitTiming::line(t);sv=nowv;sat=forkNow;sframes=0;sSum0=state.warp->gpuSum;sCount0=state.warp->gpuCount;}
                     state.warp->forkSplat=sv==1;}
-                else state.warp->forkSplat=sp==1&&forkAlt&&state.warpFromOther;
+                else{if(sp==3&&sv>=0&&sframes){const uint64_t n=state.warp->gpuCount-sCount0;char t[200];std::snprintf(t,sizeof t,"Alternate eye, %s for %.1f s: %llu XR frames, %.1f XR frames/s; whole rebuild GPU %.2f ms (%llu timed); the splat test ends",sv?"SPLAT":"GUIDE",(forkNow-sat)/1000.0,(unsigned long long)sframes,sframes*1000.0/double(std::max<uint64_t>(1,forkNow-sat)),n?(state.warp->gpuSum-sSum0)/double(n):0.0,(unsigned long long)n);forkSubmitTiming::line(t);}
+                    sv=-1;state.warp->forkSplat=sp==1&&forkAlt&&state.warpFromOther;}
             }if(phased&&!forkCellsPinned)state.warp->cells=forkPhaseCells[forkPhase];}
         for(uint32_t eye=0;eye<2;++eye){
             if(forkSkipRebuild||(eyes>>eye&1)||!xr.eyeWarpable(eye)||!state.warp||state.warpFailed)continue;

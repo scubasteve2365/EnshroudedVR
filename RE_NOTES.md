@@ -1310,3 +1310,10 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   Walk 0 1.02 / walk 3 0.91; masks 0.71 to 1.39 ms. Mode 3: 0.56 ms draw, 0.75 whole, same 100 fps. Flicker ratio 1.00
   standing and walking in both modes.
 - Verdict by the review's test: under 2 ms everywhere, so RigA's 10 ms is his PC, not the scene.
+
+### 0.1.30 (2026-11-15): PR 5, the mask cycle by default, the eye format line, and a forward splat rebuild
+
+- docs/riga_runs/0.1.30_lab/README.md. Splat (compute, Rift Apart's way): whole rebuild 0.5 to 0.9 ms against the guide's
+  1.6 to 2.9 at Steve's altar and in the trees; picture v3 close but a faint strip beside the character remains.
+- 0.1.30's default in Alternate eye: 72 s mask cycle (mask 60 = near-trivial pass), then 120 s guide / splat alternating,
+  then the guide. startup.log names the eye swapchain format (RigB 43 = R8G8B8A8_SRGB).
