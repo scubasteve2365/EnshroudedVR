@@ -692,6 +692,7 @@ inline void apply(float r,float g,float b,float a){
 }
 // HUD auto-hide (include/evr/hud_fade.hpp, user 2026-10-12): the kind of screen the game shows goes to the layer once
 // per eye pair (evrSetUiHud); the layer fades the HUD outside the middle of the UI image.
+inline bool forkScaledMotion(){static const bool on=[]{char v[4]{};return !(GetEnvironmentVariableA("EVR_FORK_SCALED_MOTION",v,sizeof v)==1&&v[0]=='0');}();return on;}   // fork 2026-11-16: world motion and stale pose at any World scale (=0: momotori's, == 1 only)
 namespace uiHudBridge {
 using SetFn=int(*)(int);
 inline bool requested=false,resolved=false;inline SetFn set=nullptr;inline int last=-1;
@@ -1511,7 +1512,8 @@ void submitLiveFrame(PairResources& pair){
         if(alternateEyes::worldMotion.valid&&alternateEyes::worldMotion.frame==liveFrame.frame){
             using WorldMotion=int(*)(uint64_t,const XrPosef*,int64_t);
             static const auto set=reinterpret_cast<WorldMotion>(GetProcAddress(module,"evrSetNativeXrWorldMotion"));
-            if(set)set(liveFrame.frame,&alternateEyes::worldMotion.motion,alternateEyes::worldMotion.dt);
+            const int r=set?set(liveFrame.frame,&alternateEyes::worldMotion.motion,alternateEyes::worldMotion.dt):-1;
+            {static unsigned told=0;if(told<6||(r&&told<30)){++told;logFile->event("fork_world_motion_set","\"frame\":"+std::to_string(liveFrame.frame)+",\"result\":"+std::to_string(r)+",\"eyes\":"+std::to_string(liveFrame.eyeMask)+",\"turn_y\":"+std::to_string(alternateEyes::worldMotion.motion.orientation.y));}}   // fork 2026-11-16 probe
         }
         if(!finish||finish(liveFrame.frame,images.data()))throw std::runtime_error("live native XR submission failed");
         for(size_t eye=0;eye<2;++eye)if(liveFrame.eyeMask>>eye&1){alternateEyes::drawn[eye]=alternateEyes::pendingDrawn[eye];alternateEyes::pendingDrawn[eye]={};}
@@ -1860,9 +1862,19 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
         alternateEyes::worldMotion={};
         if(liveXr){
             static game::StableAnchor lastAnchor{};static bool lastValid=false;static uint64_t lastFrame=0,lastSession=0;static int64_t lastTime=0;
-            if(lastValid&&lastSession==liveFrame.sessionGeneration&&liveFrame.frame==lastFrame+1&&anchor.worldUnitsPerMeter==1&&lastAnchor.worldUnitsPerMeter==1&&liveFrame.time>lastTime){
+            {static unsigned told=0;const bool ok=lastValid&&lastSession==liveFrame.sessionGeneration&&liveFrame.frame==lastFrame+1&&anchor.worldUnitsPerMeter>0&&anchor.worldUnitsPerMeter==lastAnchor.worldUnitsPerMeter&&(forkScaledMotion()||anchor.worldUnitsPerMeter==1)&&liveFrame.time>lastTime;
+             if(!ok&&told<12){++told;logFile->event("fork_world_motion_skip","\"frame\":"+std::to_string(liveFrame.frame)+",\"last_frame\":"+std::to_string(lastFrame)+",\"valid\":"+(lastValid?"true":"false")+",\"units\":"+std::to_string(anchor.worldUnitsPerMeter)+",\"time_ok\":"+(liveFrame.time>lastTime?"true":"false"));}}   // fork 2026-11-16 probe
+            if(lastValid&&lastSession==liveFrame.sessionGeneration&&liveFrame.frame==lastFrame+1&&anchor.worldUnitsPerMeter>0&&anchor.worldUnitsPerMeter==lastAnchor.worldUnitsPerMeter&&(forkScaledMotion()||anchor.worldUnitsPerMeter==1)&&liveFrame.time>lastTime){
                 const auto& eye=runtimeCameras.eyes[0];
-                const auto motion=compose(trackingOf(anchor,eye.position,eye.orientation),inverse(trackingOf(lastAnchor,eye.position,eye.orientation)));
+                // fork (scubasteve2365) 2026-11-16: with the fork's World scale the anchor's units per metre are not 1 (2.5 for Steve); momotori's
+                // motion needed 1 and was never made (no world motion in Alternate eye at any other scale: RE_NOTES.md "World motion"). The
+                // offset in metres of the tracking space, as stereoCameras / trackingPointFromWorld divide it.
+                auto trackingScaled=[&](const game::StableAnchor& a,const WorldPositionQ32& position,const Quat& orientation){
+                    const auto o=normalized(a.orientation);const auto root=cameraPosition(a.root,rotate(o,a.cameraOffsetGameUnits),1);const auto back=inverse(o);const double u=a.worldUnitsPerMeter;
+                    const Vec3 offset{float(relativeQ32(position.x,root.x)/u),float(relativeQ32(position.y,root.y)/u),float(relativeQ32(position.z,root.z)/u)};
+                    return compose(inverse(liveTrackingToAnchor),game::trackingPose(Pose{normalized(multiply(back,orientation)),rotate(back,offset)}));
+                };
+                const auto motion=compose(trackingScaled(anchor,eye.position,eye.orientation),inverse(trackingScaled(lastAnchor,eye.position,eye.orientation)));
                 if(finite(motion.position)&&length(motion.position)<5.f)alternateEyes::worldMotion={liveFrame.frame,true,motion,int64_t(liveFrame.time-lastTime)};
             }
             lastAnchor=anchor;lastValid=true;lastFrame=liveFrame.frame;lastSession=liveFrame.sessionGeneration;lastTime=liveFrame.time;
@@ -1873,11 +1885,13 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
             // world camera `drawn`; the tracking pose that this frame's anchor turns into that camera is the one its
             // picture is shown at.
             const uint32_t eye=liveFrame.eyeMask==1?1u:0u;const auto& d=alternateEyes::drawn[eye];
-            if(d.valid&&d.session==liveFrame.sessionGeneration&&anchor.worldUnitsPerMeter==1){
+            const bool forkScaled=forkScaledMotion();
+            if(d.valid&&d.session==liveFrame.sessionGeneration&&anchor.worldUnitsPerMeter>0&&(forkScaled||anchor.worldUnitsPerMeter==1)){   // fork 2026-11-16: any World scale (was == 1 only), the offset in metres below
                 const auto orientation=normalized(anchor.orientation);
                 const auto rootCamera=cameraPosition(anchor.root,rotate(orientation,anchor.cameraOffsetGameUnits),1);
                 const auto back=inverse(orientation);
-                const Vec3 offset{float(relativeQ32(d.position.x,rootCamera.x)),float(relativeQ32(d.position.y,rootCamera.y)),float(relativeQ32(d.position.z,rootCamera.z))};
+                const double u=anchor.worldUnitsPerMeter;
+                const Vec3 offset{float(relativeQ32(d.position.x,rootCamera.x)/u),float(relativeQ32(d.position.y,rootCamera.y)/u),float(relativeQ32(d.position.z,rootCamera.z)/u)};
                 const Pose local{normalized(multiply(back,d.orientation)),rotate(back,offset)};
                 const auto pose=compose(inverse(liveTrackingToAnchor),game::trackingPose(local));
                 if(finite(pose.position)&&length(offset)<50.f){alternateEyes::stale={liveFrame.frame,eye,true,pose};++alternateEyes::turned;}

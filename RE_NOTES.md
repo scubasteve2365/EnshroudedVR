@@ -1533,3 +1533,29 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
 
 - Step 7 now acts: a small gain walking (0.5 %), none standing. Steps 8 and 9 add nothing here. Not made the default for so
   little; EVR_FORK_SPLAT_STEPS=16 turns it on. The grid is still better while turning (12.42 vs 12.91), the splat walking.
+
+### World motion at any World scale: the main turning and walking error (2026-11-16 14:20 to 14:45, RigB)
+
+- Why the same-moment check's turning and walking errors were 10 to 13 for every rebuild (standing 0.5), with no holes: the
+  check saw no world motion at all (fork_mode_check "world_moved": false in all 162 checks of realeye2). Probe
+  (fork_world_motion_skip, hooks/view_resource_probe.cpp): anchor.worldUnitsPerMeter is 2.5, and momotori's world motion
+  and stale pose are made only when it is 1. The fork's World scale (0.1.7) writes it, so since then neither was made at any
+  scale but 1: Alternate eye did not carry the stick's turn or walk into the kept eye (eye_warp "kept_followed": 0).
+- Fix (hooks/view_resource_probe.cpp): both computed at any scale, the camera offset divided by the units per metre as
+  game_stereo.hpp's stereoCameras / trackingPointFromWorld do. EVR_FORK_SCALED_MOTION=0: momotori's (scale 1 only).
+- Same-moment check after the fix (realeye3, all 162 checks world_moved true):
+
+| Rebuild | Turn before / after | Walk before / after |
+|---|---|---|
+| 2 grid / guide (momotori) | 12.42 / 2.14 | 10.07 / 2.04 |
+| 5 splat (default) | 12.91 / 1.16 | 9.97 / 1.28 |
+| 8 splat + steps 7, 8, 9 | 12.89 / 1.15 | 9.94 / 1.26 |
+
+  About 90 % less error; the splat is now clearly the best rebuild while moving.
+- Real Alternate eye (fork/alt_motion_ab.py, alt_motion_ab): with the fix every rebuilt frame follows the stale pose
+  (kept_followed 4800 of 4800, 4200 of 4200), without it none. The rebuilt-vs-drawn flicker ratio is 1.00 either way (turn
+  1.0004 / 1.0006 on, 1.0012 / 1.0003 off), so that metric does not show the difference; the effect in the headset is not
+  verified here.
+- Audit split (audit_split, 14:00 to 14:30, Native, Ultra Performance, 144 Hz): normal 72.2 / 71.7 fps; mirror off 72.5 /
+  72.3, desktop UI off 72.5 / 71.3, submit timer off 72.2 / 71.0, buffered log 71.5 / 71.1, bug history off 70.8 / 71.2.
+  None is outside the noise: nothing to switch off.
