@@ -371,6 +371,9 @@ void begin(){
     say("settings: VR="+std::to_string(int(g.values.vr))+" Sync="+std::to_string(int(g.values.online))+" RenderScale="+evr::settings::text(g.values.renderScale)+" Dlss="+g.values.dlss+
         " Sharpness="+evr::settings::text(g.values.sharpness)+" GiQuality="+g.values.giQuality+" LogKeep="+std::to_string(g.values.keepLogs)+" RealCrouch="+std::to_string(int(g.values.realCrouch))+" CrouchDrop="+std::to_string(g.values.crouchDrop)+" SwingSpeed="+std::to_string(g.values.swingSpeed)+" ArmSwim="+std::to_string(int(g.values.armSwim))+" SnapTurn="+std::to_string(int(g.values.snapTurn))+" SnapTurnAngle="+std::to_string(g.values.snapTurnAngle)+" UiAutoHide="+std::to_string(int(g.values.uiAutoHide))+" MenuRefresh="+std::to_string(int(g.values.menuRefresh))+" AlternateEyes="+std::to_string(int(g.values.alternateEyes))+" AfwPacing="+std::to_string(g.values.afwPacing)+" FitView="+evr::settings::fitViewNames()[size_t(g.values.fitView)]+(given?" (from EVR_AUTO_INI)":""));
     say("settings: Style="+evr::settings::styleNames()[size_t(g.values.style)]+" PitchLock="+std::to_string(int(g.values.padPitchLock))+" Tilt="+std::to_string(g.values.padTilt));
+    // fork (scubasteve2365) 2026-11-16: [Fork] ModOff=1, the game without the mod for a lab A/B (the shimmer check): nothing
+    // set up, the game's settings left as they are; only this library's DirectInput forwarding stays.
+    if(evr::settings::get(g.iniText,"Fork","ModOff")=="1"){status("Off: [Fork] ModOff=1 in EnshroudedVR.ini (lab); the game runs without the mod");return;}
     if(!supportedBuild()){restoreRenderSettings();status("Off: this version of the game is not the one the mod was made for (the game was updated?); the game runs without the mod");return;}
     applyRecommendedGraphics();
     const bool hooks=exists(g.paths.bin+L"\\evr_hooks.dll");

@@ -1460,3 +1460,22 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
   native_ui_hud opacity 1 at frame 10873, hidden at 11489, about 6 s); switched Off again, back at once (c_off_again.png).
   No native_ui_hud lines at all while Off.
 
+### Shimmer on vegetation: the game's own (2026-11-16 12:33 to 12:44, RigB, flat)
+
+- Steve's save at the altar, his game settings, flat (VR=0) at the same view, four starts alternating the mod loaded and the mod
+  off (new lab switch [Fork] ModOff=1: the loader sets nothing up, loader.log "status: Off: [Fork] ModOff=1"). 90 frames of the
+  monitor at 72 a second each (fork/shimmer_ab.py), upper 45 % of the picture (trees against the sky). flicker = median
+  |b - (a + c) / 2| of three frames in a row, step = median |b - a|. Calm and dry, low sun (sheet.png).
+
+| Start | Mod | flicker | step | flicker / step |
+|---|---|---|---|---|
+| 0 | loaded, VR=0 | 0.548 | 0.716 | 0.765 |
+| 0 | off | 0.497 | 0.628 | 0.792 |
+| 1 | loaded, VR=0 | 0.713 | 0.925 | 0.771 |
+| 1 | off | 0.691 | 0.899 | 0.769 |
+
+- The same with the mod off: the leaves' frame-to-frame flicker is the game's (its temporal upscaler on thin foliage in the
+  wind), not the layer. The level moves with the light between rounds, not with the mod. Evidence: C:\VRLab\evidence\EnshroudedVR\2026-11-16\shimmer.
+- Not measured: whether the mod's Sharpening (Performance tab, 0.2 by default in VR) makes it look stronger in the headset.
+  Cheap thing for Steve to try: Sharpening 0.
+
