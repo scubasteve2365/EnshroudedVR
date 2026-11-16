@@ -1479,3 +1479,36 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
 - Not measured: whether the mod's Sharpening (Performance tab, 0.2 by default in VR) makes it look stronger in the headset.
   Cheap thing for Steve to try: Sharpening 0.
 
+
+### Shimmer mitigations in VR (2026-11-16 12:47 to 13:50, RigB, Native, Steve's altar and settings)
+
+- fork/vr_shimmer.py: one start per condition, two rounds, 48 right-eye frames (1400 x 1400 centre crop, upper half: trees against
+  the sky), flicker = median |b - (a + c) / 2|; XR fps over 10 s as the cost (RigB's null driver is not capped at 72 here).
+  Round-to-round noise is about 0.02. Evidence: C:\VRLab\evidence\EnshroudedVR\2026-11-16\vrshimmer (first run, no cost) and
+  vrshimmer2.
+
+| Setting (Ultra Performance unless named) | Flicker r1 / r2 | XR fps r1 / r2 |
+|---|---|---|
+| UltraPerformance, game default preset (L), DLSS 310.9.1 | 0.281 / 0.254 | 71.9 / 73.0 |
+| Performance (preset M) | 0.325 / 0.295 | 55.5 / 56.1 |
+| Quality (preset K) | 0.290 / 0.263 | 48.0 / 45.6 |
+| DLAA (preset K) | 0.466 / 0.542 | 30.8 / 32.2 |
+| Preset E forced (hook) | 0.295 / 0.296 | 81.0 / 82.1 |
+| Preset K forced | 0.248 / 0.258 | 73.7 / 75.5 |
+| Preset J forced | 0.250 / 0.274 | 73.6 / 74.2 |
+| Texture LOD bias -1 more (layer) | 0.255 / 0.274 | 70.9 / 71.7 |
+| Indirect lighting (dynamicGi) High | 0.261 / 0.241 | 66.5 / 66.7 |
+| Indirect lighting Ultra | 0.244 / 0.261 | 61.8 / 61.3 |
+| (first run) mod Sharpening 0.2 vs 0 | 0.432 / 0.420 vs 0.345 / 0.312 | - |
+
+- The game asks NGX for preset K (Quality, Balanced, DLAA), L (UltraPerformance), M (Performance), each with the top bit set
+  (0x8000000B ...). The hook (hooks/dlss_eval_observer.hpp forkPreset, EVR_FORK_DLSS_PRESET) replaced them (log
+  fork_dlss_preset); E took effect on the game's own DLL 310.9.1 (the CNN model: 13 % faster). So the newer DLL (310.9.16,
+  NVIDIA-signed, kept in C:\VRLab\reference\NVIDIA-DLSS\dll, not deployed) was not needed. The NGX log or indicator would need
+  an HKLM registry change (Steve's call): not done.
+- The game already sets the DLSS texture bias: its 16x anisotropic samplers have mipLodBias -1.585 (log2 of 1/3, Ultra
+  Performance). fork/fork_lod_bias.hpp (EVR_FORK_LOD_BIAS) added -1 to 29 samplers: no change beyond noise.
+- Reading: no setting cuts the shimmer by much. Sharpening raises it (keep 0). Preset E is a little worse. Preset K is a little
+  better than the default L in both rounds (about 0.25 vs 0.27) at no cost. Indirect lighting High or Ultra: about the same
+  flicker, 8 or 15 % slower. Lower fps means more change per frame, so DLAA's number is high partly from its 31 fps. The
+  headset is the judge: a DLSS preset row for Steve to compare.
