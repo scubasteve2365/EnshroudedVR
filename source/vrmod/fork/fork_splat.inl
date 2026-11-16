@@ -90,7 +90,8 @@ void makeSplatImages(uint32_t w, uint32_t h) {
 // true when it recorded the eye left out (else the caller draws it as before)
 // keptAt: where the own picture is in now's tracking space (the hooks' stale pose: a step or a turn by the stick moved the world
 // under the tracking space), as the guide's own pass uses it; null: the pose it was drawn at
-bool recordSplat(VkCommandBuffer c, uint32_t eye, const TransferImage& runtime, const XrView& now, const XrPosef* keptAt = nullptr) {
+// steps: the guide's steps 7 / 8 / 9 as flags 16 / 32 / 64 (the same-moment check's modes 6 to 8; EVR_FORK_SPLAT_STEPS for the real rebuild)
+bool recordSplat(VkCommandBuffer c, uint32_t eye, const TransferImage& runtime, const XrView& now, const XrPosef* keptAt = nullptr, int steps = -1) {
     const uint32_t other = 1 - eye;
     const Kept& src = kept[other];
     const Kept& own = kept[eye];
@@ -136,12 +137,15 @@ bool recordSplat(VkCommandBuffer c, uint32_t eye, const TransferImage& runtime, 
     VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER}; mb.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT; mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
     v.vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
     // the push constants: a kept eye's view to this eye's, as the grid's (constants()); flags 1 sRGB, 2 BGRA, 4 the own picture, 8 own motion
+    static const int envSteps = [] { char w[8]{}; return GetEnvironmentVariableA("EVR_FORK_SPLAT_STEPS", w, sizeof w) ? std::atoi(w) & 112 : 0; }();
+    const int stepFlags = steps >= 0 ? (steps & 112) : envSteps;
+    const float ownFrames = src.frame > own.frame ? float(std::min<uint64_t>(src.frame - own.frame, 4)) : 1.f;   // frames since the own picture
     const int fmt = (format == VK_FORMAT_R8G8B8A8_SRGB || format == VK_FORMAT_B8G8R8A8_SRGB ? 1 : 0) + (format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB ? 2 : 0);
     auto pushFor = [&](const Kept& k, int flags) {
         const auto kc = constants(k, now, 1.f, &k == &own ? keptAt : nullptr);
         std::array<float, 32> p{};
         for (int i = 0; i < 24; ++i) p[i] = kc[i];
-        p[24] = nearPlane; p[25] = farDistance; p[26] = float(flags); p[27] = 1.f;
+        p[24] = nearPlane; p[25] = farDistance; p[26] = float(flags | stepFlags); p[27] = ownFrames;
         p[28] = float(splatW); p[29] = float(splatH); p[30] = float(width); p[31] = float(height);
         v.vkCmdPushConstants(c, splatLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, 128, p.data());
     };

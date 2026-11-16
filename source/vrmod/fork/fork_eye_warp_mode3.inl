@@ -100,7 +100,11 @@
         const uint32_t other = 1 - eye;
         // keptAt: where the eye's own kept picture is now (the world moved under the tracking space: a turn by the stick, a
         // step), as momotori's real draw passes it (openxr_client.hpp staleEyePose)
-        if (mode == 4) recordOwnThenNearer(cmd, eye, target, now, keptAt, motion);
+        if (mode >= 5) {   // 2026-11-16: the splat (fork_splat.inl); 6, 7, 8: with the guide's steps 7, 7 + 8, 7 + 8 + 9
+            static const int steps[4]{0, 16, 48, 112};
+            if (!recordSplat(cmd, eye, target, now, keptAt, steps[std::min(mode - 5, 3)])) throw std::logic_error("mode check: splat inputs");
+        }
+        else if (mode == 4) recordOwnThenNearer(cmd, eye, target, now, keptAt, motion);
         else if (mode == 3) recordEye(cmd, eye, target, now, false, kept[other].valid, keptAt, nullptr, motion, 0, false);
         else if (mode == 2) recordEye(cmd, eye, target, now, true, true, keptAt, nullptr, 0, 0, false);
         else recordEye(cmd, eye, target, now, false, false, keptAt, nullptr, 0, 0, false);
