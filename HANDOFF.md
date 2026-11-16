@@ -2,7 +2,13 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
-## Latest: 0.1.37 (2026-11-16), Alternate eye world motion at World scale 2.5
+## Latest: 0.1.38 (2026-11-16), 0.1.37 plus sharper Alternate eye edges
+
+- 0.1.37's world motion fix, plus Catmull-Rom colour reads in the rebuild: same-moment error turning 0.93 to 0.84, walking
+  0.78 to 0.75, +0.03 ms (RE_NOTES.md "Catmull-Rom reads").
+- For Steve: Stereo Alternate eye, turn and walk; leaf outlines against the sky should hold better.
+
+## Before: 0.1.37 (2026-11-16), Alternate eye world motion at World scale 2.5
 
 - Since 0.1.7 (World scale) Alternate eye did not carry the stick's turning and walking into the kept eye at any scale but 1.
   Fixed; same-moment check error turning 12.9 to 1.2, walking 10.0 to 1.3 (RE_NOTES.md "World motion at any World scale").

@@ -66,8 +66,8 @@ def main():
             shutil.copy2(p, out)
         repro.stop()
         s.put_save_back()
-    names = ["mode1", "mode2", "mode3", "mode4", "mode5", "mode6", "mode7", "mode8"]
-    label = {"mode1": "1 own warped", "mode2": "2 grid/guide (momotori)", "mode3": "3 own first", "mode4": "4 own + nearer", "mode5": "5 splat (0.1.31)", "mode6": "6 splat + step 7", "mode7": "7 splat + steps 7, 8", "mode8": "8 splat + steps 7, 8, 9"}
+    names = ["mode1", "mode2", "mode3", "mode4", "mode5", "mode6", "mode7", "mode8", "mode9"]
+    label = {"mode1": "1 own warped", "mode2": "2 grid/guide (momotori)", "mode3": "3 own first", "mode4": "4 own + nearer", "mode5": "5 splat (0.1.31)", "mode6": "6 splat + step 7", "mode7": "7 splat + steps 7, 8", "mode8": "8 splat + steps 7, 8, 9", "mode9": "9 splat, Catmull-Rom reads"}
     for i, (phase, a) in enumerate(marks[:-1]):
         b = marks[i + 1][1]
         sel = rows[a:b]

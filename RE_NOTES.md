@@ -1559,3 +1559,24 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
 - Audit split (audit_split, 14:00 to 14:30, Native, Ultra Performance, 144 Hz): normal 72.2 / 71.7 fps; mirror off 72.5 /
   72.3, desktop UI off 72.5 / 71.3, submit timer off 72.2 / 71.0, buffered log 71.5 / 71.1, bug history off 70.8 / 71.2.
   None is outside the noise: nothing to switch off.
+
+### What is left of the Alternate eye error, and Catmull-Rom reads (2026-11-16 14:40 to 15:00, RigB, 0.1.37 / 0.1.38)
+
+- Per region, splat (mode 5) against the real right eye, 4 checks while moving (realeye3, same-*-err5.png, err_sheet.png):
+  sharp edges (top 10 % gradient, mostly leaves and branches against the sky, the character's outline) 39 to 40 % of the
+  error on 9 % of the picture (mean 4.9 to 5.6); upper half inside the trees 29 to 34 %; grass 24 to 28 %; the character's
+  box 4 to 5 %. 60 to 84 % of the pixels off by more than 24 lie on edges. No holes. A thin strip at the right border (the
+  part the drawn left eye does not see) comes from the own picture.
+- Candidate for the edges: colour reads with a Catmull-Rom filter (9 bilinear taps, shaders/fork_splat.comp sampleCR, flag
+  128) instead of one bilinear tap, which softens thin edges at part-pixel offsets. Same-moment check mode 9 (realeye4):
+
+| Rebuild | Stand (49) | Turn (38) | Walk (40) |
+|---|---|---|---|
+| 2 grid / guide (momotori) | 0.42 | 1.16 | 1.06 |
+| 5 splat, bilinear (0.1.37) | 0.42 | 0.93 | 0.78 |
+| 9 splat, Catmull-Rom | 0.42 | 0.84 | 0.75 |
+
+  Pixels off by more than 24: 0.0010 / 0.0011 turning (a trace of ringing). Cost in real alternation (eye_warp gpu_mean_ms,
+  two starts each): bilinear 1.218 / 1.223 ms, Catmull-Rom 1.259 / 1.249 ms, about +0.03 ms.
+- 0.1.38: Catmull-Rom is the default (EVR_FORK_SPLAT_STEPS default 128; =0 the bilinear reads). Verified: the real rebuild
+  runs 1.253 ms (the Catmull-Rom cost).
