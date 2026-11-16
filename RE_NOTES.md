@@ -1387,3 +1387,25 @@ Steve's Flame Altar, most likely costly first:
 | ui-capture.request file-exists check | ui_draw_capture.hpp:241 | every present | none |
 | CPU waits: previous transfer fence, UI fence, mirror slot fence | stereo_transfer.hpp:249, ui_transfer.hpp:226/250, desktop_mirror.hpp:79 | every frame | (one frame of slack each) |
 | Fork rebuild timestamps / occlusion queries | eye_warp.hpp:226-228, 729-754 | every rebuild (the splat skips the marks) | none |
+
+### Real-eye scoring (Rift Apart's "Testing"), 2026-11-16 10:57, RigB at Steve's Flame Altar
+
+fork/realeye.py: Native, every 30 frames the right eye made by each rebuild from its one-frame-old picture plus this frame's
+left eye and compared with the real right eye of the same frame (paired: all modes on the same frames). Median per phase,
+mean grey difference / share of pixels off by more than 24 / brightest 2 % difference (docs/riga_runs/realeye):
+
+| Rebuild | Standing (51 checks) | Turning (42) | Walking (41) |
+|---|---|---|---|
+| 1 own picture warped | 0.81 / 0.0007 / 0.40 | 8.80 / 0.059 / 10.8 | 6.40 / 0.038 / 1.58 |
+| 2 momotori's grid | 0.92 / 0.0019 / 0.40 | 7.20 / 0.042 / 7.88 | 6.40 / 0.038 / 1.56 |
+| 3 own first | 0.82 / 0.0007 / 0.40 | 8.80 / 0.059 / 10.8 | 6.40 / 0.038 / 1.58 |
+| 4 own + nearer | 0.82 / 0.0007 / 0.40 | 8.80 / 0.059 / 10.8 | 6.40 / 0.038 / 1.58 |
+| 5 splat (0.1.31) | 0.83 / 0.0012 / 0.40 | 7.47 / 0.045 / 10.8 | 6.11 / 0.035 / 1.58 |
+| 6, 7, 8 splat + steps 7 / 7, 8 / 7, 8, 9 | same as 5 | same as 5 | same as 5 |
+
+- The splat is the best or near best: walking it is lowest; turning only the grid is lower (7.20 against 7.47), and on the
+  brightest pixels while turning the grid is clearly lower (7.9 against 10.8): the own picture's highlights from a turned head.
+- Steps 7 to 9 changed nothing measurable here. Steps 7 and 8 act only on own texels with object motion; the motion fix ran
+  4 times in this start (vulkan.jsonl afw_motion_fix), so the own picture most likely had no valid motion in the check:
+  **not exercised, not proven useless**. Step 9 acts only where neither picture has anything. Default stays off.
+- Next for this tool: make sure the check frames carry the own eye's object motion, and score with something moving.
