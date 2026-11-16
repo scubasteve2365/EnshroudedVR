@@ -1343,3 +1343,23 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
 - docs/riga_runs/0.1.31/README.md. Splat v6 by default: whole rebuild 0.71 to 0.74 ms (RigB 1.07 to 1.18), Alternate eye
   70 to 72 XR fps for 3 minutes then 72.0 steady, game GPU 61 to 66 % busy. The RigA slowdown is gone with the compute
   rebuild. Native not used in this start; fpsVR not fetched yet.
+
+### Rift Apart's guide (docs/Alternate_Eye_Depth_Rebuild_Guide_RiftApart.md) against 0.1.31 (2026-11-16)
+
+| Guide step | 0.1.31 | Evidence |
+|---|---|---|
+| 1 Native stereo first, kept | Done | Native is the default Stereo; native runs in every RigA log (0.1.29: 66 to 69 XR fps). |
+| 2 Plain alternate eye (skip one eye per tick, send its last image) | Done (momotori) | gpu_timing.log "left eye only / right eye only, both eyes 0"; EVR_FORK_SPLAT... off phases of 0.1.20 to 0.1.26 ran plain. |
+| 3 Depth, motion vectors, projection from DLSS's inputs | Done (momotori) | hooks/dlss_eval_observer.hpp depth notes (keepPicture), layer/eye_motion_fix.hpp; kept R32 depth + R16G16 object motion per eye. |
+| 4 Both eyes' cameras every tick | Done (momotori) | the eye left out is rebuilt at this frame's pose (native_xr.hpp, snapshot.views[eye]). |
+| 5 First rebuild from the drawn eye: forward splat, nearest wins, 3 x 3 crack close, colour where depth agrees (7 %) | Done (0.1.30 / 0.1.31) | fork/fork_splat.inl, shaders/fork_splat.comp stages 0 to 2; 7 % check; docs/riga_runs/0.1.30_lab, 0.1.31_lab. |
+| 6 Own last image first, drawn eye where nearer or nothing | Done (0.1.31, v6) | splat v6; frame step 0.45 / 0.27 against the guide's 0.42 / 0.39 at Steve's altar / trees. |
+| 7 Move the held image by the things' own motion | Not done | v6 uses the own picture's object motion only to switch to the drawn eye (step 8); held texels are not moved by it. |
+| 8 Moving things from the drawn eye | Partly | v6: an own texel that moved by itself 1.5 depth texels or more over its frame is not used (drawn eye instead). The guide's test is 0.003 x distance per tick, where both images see the same surface. |
+| 9 Gaps and edges: holes from the background side (radius 8); four depth texels per output pixel, the one the source depth agrees with best | Partly | Holes: v6 takes the own picture at the pixel's place (v3's background side, radius 4, was dropped in v4). Edges: v6 tries the landings within a texel nearest first, confirms with the drawn eye's depth at the exact place, then refines the place twice; not the guide's four-texel pick. |
+| 10 DLSS motion vectors in alternate eye (object part doubled) | Done (momotori) | layer/eye_motion_fix.hpp + shaders/eye_motion_fix.comp: camera part from depth and the two cameras, object part times objectScale (2 with one eye a frame), fed to DLSS instead of the game's (EVR_AFW_MOTION_FIX, default on). |
+| Testing: score against the real eye in native | Partly | fork/mode_check.py (same-moment check of modes 1 to 3: both eyes drawn, right eye rebuilt from left, compared with the real right); not wired to the splat yet. |
+| Testing: paired tests (same frame, two settings) | Not done | |
+| Testing: source-view tint | Not done | |
+| Testing: GPU-side counters | Partly | occlusion pixel counts of the grid / fill (0.1.25); none in the splat. |
+| Testing: motion blur, grain off for comparisons | Not checked | Steve's game settings are used as they are; to check in local_settings.json. |
