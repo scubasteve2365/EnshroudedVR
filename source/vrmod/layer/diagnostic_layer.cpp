@@ -271,6 +271,7 @@ void desktopMirrorOwnedSource(VkDevice device,VkImage image,uint32_t width,uint3
 #include "desktop_mirror.hpp"
 #include "mod_update_check.hpp"
 #include "screen_xr.hpp"
+#include "../fork/fork_lod_bias.hpp"   // fork (scubasteve2365): the game's samplers, EVR_FORK_LOD_BIAS
 extern "C"
     __declspec(dllexport) PFN_vkVoidFunction VKAPI_CALL evrGetInstanceProcAddr(VkInstance, const char *);
 extern "C" __declspec(dllexport) PFN_vkVoidFunction VKAPI_CALL evrGetDeviceProcAddr(VkDevice, const char *);
@@ -1287,6 +1288,19 @@ VKAPI_ATTR void VKAPI_CALL evrCmdFillBuffer(VkCommandBuffer c,VkBuffer b,VkDevic
     }catch(...){}
     deviceFn<PFN_vkCmdFillBuffer>(c,"vkCmdFillBuffer")(c,b,offset,size,value);
 }
+// fork (scubasteve2365) 2026-11-16: the game's samplers, logged, and EVR_FORK_LOD_BIAS added (fork/fork_lod_bias.hpp)
+VKAPI_ATTR VkResult VKAPI_CALL evrForkCreateSampler(VkDevice d,const VkSamplerCreateInfo* info,const VkAllocationCallbacks* a,VkSampler* p){
+    namespace lb=::evr::fork::lodbias;
+    VkSamplerCreateInfo copy=*info;const float add=lb::bias();const bool mip=info->maxLod>0.f&&info->mipmapMode==VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    if(add!=0.f&&mip){copy.mipLodBias=info->mipLodBias+add;++lb::changed;}
+    const auto r=deviceFn<PFN_vkCreateSampler>(d,"vkCreateSampler")(d,&copy,a,p);
+    try{const unsigned k=++lb::seen;
+        if(k<=64||(k&(k-1))==0)note("fork_sampler","\"n\":"+std::to_string(k)+",\"bias\":"+std::to_string(info->mipLodBias)+",\"added\":"+std::to_string(copy.mipLodBias-info->mipLodBias)+
+            ",\"aniso\":"+(info->anisotropyEnable?std::to_string(info->maxAnisotropy):std::string("0"))+",\"min\":"+std::to_string(int(info->minFilter))+",\"mip_mode\":"+std::to_string(int(info->mipmapMode))+
+            ",\"max_lod\":"+std::to_string(info->maxLod)+",\"changed_total\":"+std::to_string(lb::changed.load()));
+    }catch(...){}
+    return r;
+}
 static PFN_vkVoidFunction intercept(const char *name)
 {
     // clang-format off
@@ -1327,6 +1341,7 @@ static PFN_vkVoidFunction intercept(const char *name)
     MAP(vkCreateDevice, evrCreateDevice)
     MAP(vkDestroyDevice, evrDestroyDevice)
     MAP(vkCreateSwapchainKHR, evrCreateSwapchainKHR)
+    MAP(vkCreateSampler, evrForkCreateSampler)   // fork: fork/fork_lod_bias.hpp
     MAP(vkGetSwapchainImagesKHR, evrGetSwapchainImagesKHR)
     MAP(vkDestroySwapchainKHR, evrDestroySwapchainKHR)
     MAP(vkQueuePresentKHR, evrQueuePresentKHR)

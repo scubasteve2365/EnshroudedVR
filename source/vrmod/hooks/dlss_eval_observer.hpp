@@ -211,8 +211,20 @@ inline void logSet(const char* kind,void* params,const char* name,uint32_t value
             ",\"value\":"+std::to_string(value)+",\"caller\":"+hex(reinterpret_cast<uintptr_t>(_ReturnAddress())-baseAddress)+",\"thread\":"+std::to_string(GetCurrentThreadId()));
     }catch(...){++failures;}
 }
-__declspec(noinline) void __fastcall setUI(void* params,const char* name,uint32_t value){const CallbackScope callback;logSet("ui",params,name,value);originalSetUI(params,name,value);}
-__declspec(noinline) void __fastcall setI(void* params,const char* name,uint32_t value){const CallbackScope callback;logSet("i",params,name,value);originalSetI(params,name,value);}
+// fork (scubasteve2365) 2026-11-16, shimmer tests: EVR_FORK_DLSS_PRESET=<n> (NVSDK_NGX_DLSS_Hint_Render_Preset: 5 E, 6 F, 10 J,
+// 11 K ...) replaces the preset the game asks for in every "DLSS.Hint.Render.Preset.*" it sets (the game sets 0, then its own
+// choice with the top bit set: 0x8000000B K for Quality, 0x8000000C UltraPerformance, 0x8000000D Performance; build 310.9.1).
+// Not set: unchanged. Logged once per name ("fork_dlss_preset").
+inline uint32_t forkPreset(const char* name,uint32_t value){
+    static const long forced=[]{char v[16]{};const auto n=GetEnvironmentVariableA("EVR_FORK_DLSS_PRESET",v,sizeof v);return n&&n<sizeof v?std::strtol(v,nullptr,0):-1L;}();
+    if(forced<0||!name||std::strncmp(name,"DLSS.Hint.Render.Preset.",24))return value;
+    const uint32_t now=value==0?0u:uint32_t(forced);
+    static std::atomic<unsigned> told{0};
+    if(value&&told.fetch_add(1)<12)try{logFile->event("fork_dlss_preset","\"name\":"+jsonString(name)+",\"game\":"+std::to_string(value)+",\"set\":"+std::to_string(now));}catch(...){}
+    return now;
+}
+__declspec(noinline) void __fastcall setUI(void* params,const char* name,uint32_t value){const CallbackScope callback;value=forkPreset(name,value);logSet("ui",params,name,value);originalSetUI(params,name,value);}
+__declspec(noinline) void __fastcall setI(void* params,const char* name,uint32_t value){const CallbackScope callback;value=forkPreset(name,value);logSet("i",params,name,value);originalSetI(params,name,value);}
 inline void verify(){
     for(const auto& [r,pat]:{std::pair<uintptr_t,const char*>{setUIRva,setUIPattern},{setIRva,setIPattern}}){
         const auto bytes=parsePattern(pat);
