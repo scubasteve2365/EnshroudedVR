@@ -1,0 +1,11 @@
+fpsVR per phase, 0.1.30 on RigA (History_1794770429)
+  19:20:45 to 19:20:58 NATIVE         log   0.0 XR fps | fpsVR 11 s: fps 62.0 gpu  15.2 ms cpu  44.2 ms gpu  75%
+  19:21:00 to 19:22:10 MASKS (guide)  log   0.0 XR fps | fpsVR 68 s: fps 61.9 gpu  15.8 ms cpu  30.6 ms gpu  95%
+  19:22:09.900000 to 19:22:13 SPLAT          log  69.8 XR fps | fpsVR  1 s: fps 72.0 gpu   9.1 ms cpu  12.6 ms gpu  63%
+  19:22:13 to 19:22:28 GUIDE          log  59.3 XR fps | fpsVR 13 s: fps 60.5 gpu  16.3 ms cpu  31.4 ms gpu  95%
+  19:22:28 to 19:22:43 SPLAT          log  72.1 XR fps | fpsVR 13 s: fps 72.0 gpu   9.4 ms cpu  13.7 ms gpu  67%
+  19:22:43 to 19:22:58 GUIDE          log  37.1 XR fps | fpsVR 13 s: fps 37.0 gpu  10.6 ms cpu  13.5 ms gpu  62%
+  19:22:58 to 19:23:13 SPLAT          log  71.6 XR fps | fpsVR 13 s: fps 72.0 gpu   9.2 ms cpu  13.0 ms gpu  63%
+  19:23:13 to 19:23:28 GUIDE          log  36.9 XR fps | fpsVR 13 s: fps 37.0 gpu  10.7 ms cpu  14.4 ms gpu  65%
+  19:23:28 to 19:23:43 SPLAT          log  71.7 XR fps | fpsVR 13 s: fps 72.0 gpu   9.5 ms cpu  13.9 ms gpu  63%
+  19:23:43 to 19:23:58 GUIDE          log  37.0 XR fps | fpsVR 13 s: fps 37.0 gpu  11.0 ms cpu  14.4 ms gpu  64%

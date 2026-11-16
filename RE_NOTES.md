@@ -1317,3 +1317,16 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   1.6 to 2.9 at Steve's altar and in the trees; picture v3 close but a faint strip beside the character remains.
 - 0.1.30's default in Alternate eye: 72 s mask cycle (mask 60 = near-trivial pass), then 120 s guide / splat alternating,
   then the guide. startup.log names the eye swapchain format (RigB 43 = R8G8B8A8_SRGB).
+
+### Steve's 0.1.30 run on RigA (2026-11-15 19:20): the compute splat is fast there; throttling only changed pacing
+
+- docs/riga_runs/0.1.30/README.md. Eye swapchain format on RigA 43 (R8G8B8A8_SRGB), as RigB.
+- SPLAT 0.37 to 0.39 ms, 72 XR fps, fpsVR 9.2 to 9.5 ms at 63 to 67 %. GUIDE timer 8.5 to 9.5 ms; 59 fps in the first
+  minute, then held at 36 / 37 (half of 72) with the GPU 62 % busy. Mask 60 (near-trivial pass of the old shader) 7.36 ms
+  against RigB's 1.01.
+- Steve had changed Enshrouded's SteamVR throttling from Fixed (72, prediction 0) to Auto before this start (the whole run
+  behaves the same way; the 36 lock never appeared before). Fixed throttling did not cause the slowdown; Auto adds the
+  half-rate lock to the guide. RigB with throttling 0 / prediction 0: identical to Auto (masks 1.00 to 1.62, guide 1.61,
+  splat 0.66, 100 fps).
+- The guide's timer overlaps other GPU work on RigA (9.4 ms inside a 10.6 ms frame at 62 % busy): a span, not a cost.
+- Next: make the splat's picture good enough to be the Alternate eye rebuild; it already avoids RigA's problem.
