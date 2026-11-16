@@ -1286,7 +1286,7 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
             // XR and desktop copies (2026-10-22: the UI's part held a picture's frame 55..121 ms; only its one UI picture is kept, below).
             const bool capture=uiReadback&&!bugBurst;
             UiFade uiFade;bool uiProbe=false;
-            if(const int requested=uiHudMode.load()){
+            if(const int requested=::evr::fork::hudprompt::fadeOn.load()?uiHudMode.load():0){   // fork: the menu's Auto-fade HUD (Off: never faded)
                 // The look at the previous frame's UI decides this frame's opacity (one frame late).
                 const auto now=GetTickCount64();const auto at=uiHudAt.load();
                 const auto mode=requested==1&&now>=at&&now-at<=1000?HudMode::Gameplay:HudMode::Forced;

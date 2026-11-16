@@ -17,6 +17,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 
 namespace evr::fork::hudprompt {
@@ -53,7 +54,15 @@ inline UiRect reachPastBand(const uint8_t* cells, unsigned w, unsigned h, const 
     return out;
 }
 
+// Steve 2026-11-16: "can we make the HUD autofade turn off?" The mod menu's HUD tab row "Auto-fade HUD" ([Fork] HudAutoFade,
+// Off by default) switches momotori's fade (layer/native_xr.hpp) live: 0 the HUD always fully shown, 1 his fade (and the
+// prompt fix above). It needs his [Picture] UiAutoHide=1 (the default) at the start, which only lets the game's hooks report
+// the screen; whether anything fades is this flag. Off until the menu says otherwise.
+inline std::atomic<int> fadeOn{0};
+
 }  // namespace evr::fork::hudprompt
+
+extern "C" __declspec(dllexport) void evrForkSetHudFade(int on) noexcept { ::evr::fork::hudprompt::fadeOn = on ? 1 : 0; }
 
 // EVR_FORK_HUD_PROMPT=0 in the game's environment ([Environment] in the mod ini): momotori's fixed areas only (for an A/B).
 inline bool forkHudPromptOn() {

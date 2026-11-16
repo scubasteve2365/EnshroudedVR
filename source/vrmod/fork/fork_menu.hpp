@@ -360,6 +360,9 @@ inline std::vector<Tab> enshroudedTabs() {
     t.push_back({"HUD", {
         choiceRow("hud_mode", "HUD", "Fork", "HudMode", {"Fixed", "Follows head", "Hidden"}, {"Fixed", "Head", "Hidden"}, 0,
                   "Fixed: the HUD stays in place in the room. Follows head: it moves with your view. Hidden: no HUD."),
+        choiceRow("hud_autofade", "Auto-fade HUD", "Fork", "HudAutoFade", {"Off", "On"}, {"0", "1"}, 0,
+                  "On: the HUD fades out 5 s after its last change and comes back when something changes; button prompts stay. "
+                  "Off: the HUD is always shown. Changes at once."),
         choiceRow("hud_element", "Adjust", "", "", {"Whole HUD", "Health and buffs", "Compass", "Quest", "Action bar"}, {"0", "1", "2", "3", "4"}, 0,
                   "Which part the three rows below move and size: the whole HUD, or one element on its own (its place is "
                   "added to the whole HUD's). Each element keeps its own values."),
@@ -423,8 +426,8 @@ inline Tab developerTab() {
         choiceRow("motion_fix", "DLSS motion fix", "", "", {"Off", "On"}, {"0", "1"}, 1,
                   "Lab: momotori's fix of the DLSS motion vectors in Alternate eye (the object part doubled for the two-frame history). "
                   "Changes at once, not saved."),
-        choiceRow("hud_autohide", "HUD auto-hide", "Picture", "UiAutoHide", {"Off", "On"}, {"0", "1"}, 1,
-                  "On: momotori's HUD fades out 5 s after its last change and comes back when something changes. Next start.", true),
+        choiceRow("hud_autohide", "HUD auto-hide hooks", "Picture", "UiAutoHide", {"Off", "On"}, {"0", "1"}, 1,
+                  "Lab: momotori's screen reports that the HUD tab's Auto-fade HUD needs. Off: no fade at all, whatever that row says. Next start.", true),
     }};
 }
 

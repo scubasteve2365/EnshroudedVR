@@ -800,6 +800,12 @@ private:
             const auto pace = self ? reinterpret_cast<Pace>(GetProcAddress(self, "evrSetAfwPacing")) : nullptr;
             if (pace && p->choice != pacingLive_) { const int r = pace(p->choice); pacingLive_ = p->choice; if (r == 1) say("Alternate eye pacing Fill: only in a game started in Alternate eye"); }
         }
+        if (const Row* a = menu_.find("hud_autofade")) {   // 2026-11-16: live, the layer's fade (fork_hud_prompt.hpp)
+            HMODULE self = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&snapshot::busy), &self);
+            using Fade = void (*)(int);
+            if (const auto set = self ? reinterpret_cast<Fade>(GetProcAddress(self, "evrForkSetHudFade")) : nullptr) set(a->choice);
+        }
         if (const Row* f = menu_.find("motion_fix"))
             if (hooks)
                 if (const auto set = reinterpret_cast<void (*)(int)>(GetProcAddress(hooks, "evrForkSetMotionFix"))) set(f->choice);
