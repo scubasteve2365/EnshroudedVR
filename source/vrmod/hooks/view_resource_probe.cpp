@@ -5058,6 +5058,11 @@ extern "C" __declspec(dllexport) void evrForkSetPitchLock(int on) noexcept {game
 // fork (scubasteve2365) 0.1.10: momotori's pause-menu pad settings from the mod menu (hooks/pad_settings.hpp press): the view's
 // tilt in degrees, and third (1) or first (0) person. FORK_NOTES.md
 extern "C" __declspec(dllexport) void evrForkSetMotionFix(int on) noexcept {dlssEval::forkMotionFixLive=on!=0;}   // fork: lab switch
+// fork (scubasteve2365) 2026-11-16: momotori's VR bug report from the mod menu (his pause-menu panel, L3, is off): 1 armed, 0 busy or absent
+extern "C" __declspec(dllexport) int evrForkBugReport() noexcept {
+    try{if(!bugReport::installed)return 0;std::lock_guard<std::mutex> lock(bugReport::mutex);const int before=bugReport::phase.load();
+        bugReport::pressHit(bugReport::Hit::BugReport,"mod menu");const bool armed=bugReport::phase.load()!=before;if(armed)bugReport::forkFromMenu=true;return armed?1:0;}catch(...){return 0;}
+}
 extern "C" __declspec(dllexport) void evrForkSetTilt(int degrees) noexcept {game::padTiltDegrees=std::clamp(degrees,evr::settings::padTiltLow,evr::settings::padTiltHigh);}
 extern "C" __declspec(dllexport) void evrForkSetThirdPerson(int third) noexcept {if((game::padStyle.load()==2)!=(third!=0)&&game::padStyle.load()!=0)padSettings::switchStyle();}
 extern "C" __declspec(dllexport) void evrForkSetWorldScale(double s) noexcept {if(s>=0.25&&s<=4.0)evr::fork::worldScale=s;}

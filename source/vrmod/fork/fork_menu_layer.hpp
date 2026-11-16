@@ -732,6 +732,18 @@ private:
             say("menu closed by its Close row");
         } else if (id == "reset_defaults") {
             resetDefaults(xr);
+        } else if (id == "snapshot_now") {
+            menu_.closeNow("snapshot");
+            say("snapshot: the menu closed, the picture follows");
+            snapshot::startEyeSnap([this](const std::string& s) { say(s); });
+        } else if (id == "bug_report") {
+            using Fn = int (*)();
+            const HMODULE hooks = hooksModule();
+            const auto press = hooks ? reinterpret_cast<Fn>(GetProcAddress(hooks, "evrForkBugReport")) : nullptr;
+            const int r = press ? press() : -1;
+            menu_.note = r == 1 ? "VR bug report: recording." : r == 0 ? "VR bug report: one is already running." : "VR bug report: not in this build.";
+            say(std::string("bug report from the menu: ") + std::to_string(r));
+            if (r == 1) menu_.closeNow("bug report");
         } else if (id == "snapshot" || id == "snapshot_series") {
             menu_.closeNow("snapshot");
             say(id + ": the menu closed, pictures follow");

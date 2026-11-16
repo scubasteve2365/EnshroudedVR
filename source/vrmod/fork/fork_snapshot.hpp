@@ -25,6 +25,8 @@
 #include <thread>
 #include <vector>
 
+#include "fork_version.hpp"
+
 namespace evr::fork::snapshot {
 
 inline std::atomic<bool> busy{false};
@@ -56,8 +58,8 @@ inline bool readPpm(const std::wstring& path, uint32_t& w, uint32_t& h, std::vec
     rgb.resize(size_t(w) * h * 3);
     return bool(in.read(reinterpret_cast<char*>(rgb.data()), std::streamsize(rgb.size())));
 }
-// Left | right side by side, as a JPEG (WIC, quality 0.9).
-inline bool writePair(const std::wstring& path, uint32_t w, uint32_t h, const std::vector<uint8_t>& l, const std::vector<uint8_t>& r) {
+// Left | right side by side, as a JPEG (WIC, quality 0.9; `quality` 0.95 for the Snapshot) or, png true, a PNG (lossless).
+inline bool writePair(const std::wstring& path, uint32_t w, uint32_t h, const std::vector<uint8_t>& l, const std::vector<uint8_t>& r, bool png = false, float quality = 0.9f) {
     const uint32_t W = w * 2;
     std::vector<uint8_t> bgr(size_t(W) * h * 3);
     for (uint32_t y = 0; y < h; ++y)
@@ -74,14 +76,16 @@ inline bool writePair(const std::wstring& path, uint32_t w, uint32_t h, const st
     IWICBitmapFrameEncode* frame = nullptr;
     IPropertyBag2* bag = nullptr;
     if (SUCCEEDED(factory->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
-        SUCCEEDED(factory->CreateEncoder(GUID_ContainerFormatJpeg, nullptr, &encoder)) && SUCCEEDED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) &&
+        SUCCEEDED(factory->CreateEncoder(png ? GUID_ContainerFormatPng : GUID_ContainerFormatJpeg, nullptr, &encoder)) && SUCCEEDED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) &&
         SUCCEEDED(encoder->CreateNewFrame(&frame, &bag))) {
-        PROPBAG2 option{};
-        option.pstrName = const_cast<LPOLESTR>(L"ImageQuality");
-        VARIANT value{};
-        value.vt = VT_R4;
-        value.fltVal = 0.9f;
-        bag->Write(1, &option, &value);
+        if (!png) {
+            PROPBAG2 option{};
+            option.pstrName = const_cast<LPOLESTR>(L"ImageQuality");
+            VARIANT value{};
+            value.vt = VT_R4;
+            value.fltVal = quality;
+            bag->Write(1, &option, &value);
+        }
         WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;
         ok = SUCCEEDED(frame->Initialize(bag)) && SUCCEEDED(frame->SetSize(W, h)) && SUCCEEDED(frame->SetPixelFormat(&format)) &&
              format == GUID_WICPixelFormat24bppBGR && SUCCEEDED(frame->WritePixels(h, W * 3, UINT(bgr.size()), bgr.data())) &&
@@ -93,6 +97,77 @@ inline bool writePair(const std::wstring& path, uint32_t w, uint32_t h, const st
     if (stream) stream->Release();
     factory->Release();
     return ok;
+}
+
+// 2026-11-16 (Steve: "a snapshot button that saves the current eye picture, so I can show you things"): both eyes of one
+// frame at full size, as the headset got them (fork_eye_snap.hpp, Native and Alternate eye alike), about half a second after
+// the menu closes. snaps\snap-<time>.png (lossless, for Steve), .jpg (what RigA's file watcher may send to the lab: it takes
+// .jpg from the game folder, not .png) and .txt (the build, the mod's settings file and the game's graphics settings),
+// listed in snaps\index.txt. Nothing runs on the GPU or reads back until the button is pressed.
+inline void startEyeSnap(std::function<void(const std::string&)> say) {
+    if (busy.exchange(true)) { say("snapshot: one is still being saved"); return; }
+    std::thread([say] {
+        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        std::string result;
+        try {
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));   // the menu's panel is gone
+            HMODULE self = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&startEyeSnap), &self);
+            using Ask = void (*)();
+            using Done = uint64_t (*)();
+            const auto ask = self ? reinterpret_cast<Ask>(GetProcAddress(self, "evrForkEyeSnap")) : nullptr;
+            const auto done = self ? reinterpret_cast<Done>(GetProcAddress(self, "evrForkEyeSnapDone")) : nullptr;
+            if (!ask || !done) throw std::runtime_error("the eye snapshot is not in this build");
+            const uint64_t before = done();
+            ask();
+            for (int i = 0; i < 200 && done() == before; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            if (done() == before) throw std::runtime_error("no eye pictures in 10 s (no VR world running?)");
+            const std::wstring dir = newestStartFolder();
+            uint32_t w0 = 0, h0 = 0, w1 = 0, h1 = 0;
+            std::vector<uint8_t> l, r;
+            if (!readPpm(dir + L"\\eyesnap-eye-0.ppm", w0, h0, l) || !readPpm(dir + L"\\eyesnap-eye-1.ppm", w1, h1, r) || w0 != w1 || h0 != h1)
+                throw std::runtime_error("the eye pictures could not be read");
+            const std::wstring snaps = modFolder() + L"\\snaps";
+            CreateDirectoryW(snaps.c_str(), nullptr);
+            SYSTEMTIME t{};
+            GetLocalTime(&t);
+            wchar_t stamp[32];
+            swprintf_s(stamp, L"%04d%02d%02d-%02d%02d%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+            const std::wstring base = snaps + L"\\snap-" + stamp;
+            const bool png = writePair(base + L".png", w0, h0, l, r, true);
+            const bool jpg = writePair(base + L".jpg", w0, h0, l, r, false, 0.95f);
+            {
+                std::ofstream info(base + L".txt");
+                char when[32];
+                std::snprintf(when, sizeof when, "%04d-%02d-%02d %02d:%02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+                info << "Enshrouded VR " << evr::fork::kVersion << " (" << evr::fork::kBase << "), snapshot " << when << "\n";
+                info << "both eyes as the headset got them, left | right, " << w0 << " x " << h0 << " each\n\n";
+                info << "[mod settings: EnshroudedVR\\EnshroudedVR.ini]\n";
+                { std::ifstream ini(modFolder() + L"\\EnshroudedVR.ini"); info << ini.rdbuf() << "\n"; }
+                wchar_t profile[MAX_PATH * 2]{};
+                if (GetEnvironmentVariableW(L"USERPROFILE", profile, DWORD(std::size(profile)))) {
+                    info << "\n[game graphics settings: local_settings.json]\n";
+                    std::ifstream game(std::wstring(profile) + L"\\Saved Games\\keen games\\Enshrouded\\local_settings.json");
+                    info << game.rdbuf() << "\n";
+                }
+            }
+            std::string narrow(base.begin() + long(snaps.size()) + 1, base.end());
+            {
+                std::ofstream index(snaps + L"\\index.txt", std::ios::app);
+                if (jpg) index << narrow << ".jpg\n";
+                index << narrow << ".txt\n";
+            }
+            DeleteFileW((dir + L"\\eyesnap-eye-0.ppm").c_str());
+            DeleteFileW((dir + L"\\eyesnap-eye-1.ppm").c_str());
+            if (!png && !jpg) throw std::runtime_error("the pictures could not be written");
+            result = "snapshot saved in EnshroudedVR\\snaps: " + narrow + (png ? ".png" : "") + (jpg ? ", .jpg" : "") + ", .txt";
+        } catch (const std::exception& e) {
+            result = std::string("snapshot failed: ") + e.what();
+        }
+        say(result);
+        CoUninitialize();
+        busy = false;
+    }).detach();
 }
 
 // series: false = one pair, true = 5 pairs 1 s apart.

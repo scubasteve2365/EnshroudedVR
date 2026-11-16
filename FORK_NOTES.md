@@ -166,3 +166,5 @@ firewall log shows no connection from the mod.
 The game itself still uses Steam and its own online code. On RigB the firewall rule from SETUP_GUIDE.md step 4 blocks
 it. Not verified yet that the game opens a solo world with that rule in place.
 | fork/fork_splat.inl, shaders/fork_splat.comp (new); include/evr/eye_warp.hpp (draw: recordSplat first; EYE_WARP_API + vkCreateComputePipelines, vkCmdDispatch; include; destroySplat), CMakeLists.txt (fork_splat_compute.h), layer/native_xr.hpp (forkSplat per frame) | 0.1.30 / 0.1.31: the forward splat rebuild, default for Alternate eye since 0.1.31 (EVR_FORK_SPLAT=0: the guide) |
+| hooks/pad_settings.hpp (frame: no panel or pad reads over the pause menu unless EVR_FORK_PAUSE_PANEL=1), hooks/bug_report.hpp (forkFromMenu: begins at once), hooks/view_resource_probe.cpp (evrForkBugReport) | 0.1.32: momotori's pause-menu controls only in the mod menu |
+| fork/fork_eye_snap.hpp (new; layer/native_xr.hpp afterCopy and afterWarp call eyesnap::record), fork/fork_snapshot.hpp (startEyeSnap, PNG), fork/fork_menu.hpp + fork_menu_layer.hpp (Snapshot, VR bug report rows) | 0.1.32: Snapshot of both eyes at full size |

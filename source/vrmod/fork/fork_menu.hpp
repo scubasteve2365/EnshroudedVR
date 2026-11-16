@@ -333,6 +333,10 @@ inline std::vector<Tab> enshroudedTabs() {
         actionRow("reset_defaults", "Reset to defaults",
                   "Puts every setting of this menu back to its default: world scale, pitch, HUD and menu places, sounds and the rest. "
                   "The game's own graphics settings are not changed (use Load VR baseline settings for those).", true),
+        actionRow("snapshot_now", "Snapshot",
+                  "Closes the menu and saves both eyes, as you see them, with the settings, in EnshroudedVR\snaps (a PNG, a JPEG and a text file)."),
+        actionRow("bug_report", "VR bug report",
+                  "momotori's bug report: records the next 30 seconds (and keeps the 10 before) for a report. Closes the menu."),
         actionRow("close", "Close", "Closes this menu (as B or Esc do)."),
     }});
     t.push_back({"Performance", {

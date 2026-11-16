@@ -41,6 +41,7 @@ constexpr RECT noticeBox{1000,18,1200,66};   // right of the settings' button (9
 inline bool installed=false;
 enum class Phase {Idle,Armed,Recording,Making,Done};
 inline std::atomic<int> phase{int(Phase::Idle)};
+inline std::atomic<bool> forkFromMenu{false};   // fork (scubasteve2365) 2026-11-16: armed from the mod menu (evrForkBugReport), not from the pause menu
 inline std::mutex mutex;
 inline std::string language;inline evr::bugreport::Texts texts;
 // The panel over the start menu: its place on the UI image and its picture's size (the picture is drawn at about
@@ -429,7 +430,7 @@ inline void frame(const evr::motion::HandFrame& f,const evr::motion::GestureHead
          static bool pressed=false;if(pressAt&&!pressed&&liveFrame.frame>=pressAt&&screen==2&&phase.load()==int(Phase::Idle)){pressed=true;pressHit(Hit::BugReport,"test");}}
         while(nextTestPress<testPresses.size()&&liveFrame.frame>=testPresses[nextTestPress].frame&&screen==2){pressHit(testPresses[nextTestPress].hit,"test",testPresses[nextTestPress].value);++nextTestPress;}
         const auto p=Phase(phase.load());
-        if(p==Phase::Armed&&screen==1&&lastScreen!=1)begin(now);
+        if(p==Phase::Armed&&screen==1&&(lastScreen!=1||forkFromMenu.exchange(false)))begin(now);   // fork: armed from the mod menu during play: at once
         else if(p==Phase::Recording){sample(f,head,now);if(now-startMs>=evr::bugreport::windowMs)finish(now,"time");}
         else if(p==Phase::Making&&!maker&&makerWaitUntil){   // waiting for the window's last seconds to be written
             if(historySaved()>=makerWaitSaves||now>=makerWaitUntil){makerWaitUntil=0;launchMaker();}

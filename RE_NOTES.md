@@ -1363,3 +1363,8 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
 | Testing: source-view tint | Not done | |
 | Testing: GPU-side counters | Partly | occlusion pixel counts of the grid / fill (0.1.25); none in the splat. |
 | Testing: motion blur, grain off for comparisons | Not checked | Steve's game settings are used as they are; to check in local_settings.json. |
+
+### 0.1.32 (2026-11-16): items 1 and 2 of Steve's list
+
+- docs/riga_runs/0.1.32_lab/README.md. Pause menu panel off (EVR_FORK_PAUSE_PANEL=1 back); Snapshot (both eyes, full size,
+  PNG + JPEG + settings text, nothing on the GPU until pressed); VR bug report from the mod menu (starts at once).

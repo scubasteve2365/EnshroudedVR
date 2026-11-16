@@ -1,0 +1,118 @@
+Enshrouded VR 0.1.31 (momotori 0.9.22), snapshot 2026-11-16 08:21:11
+both eyes as the headset got them, left | right, 3486 x 3031 each
+
+[mod settings: EnshroudedVR\EnshroudedVR.ini]
+; Enshrouded VR MOD - how the settings come. Your own values are in EnshroudedVR.ini beside this file
+; ("Enshrouded VR setting.exe" writes them). They are read when the game starts.
+
+[Mode]
+VR=1                ; 1 = play in VR with the headset, 0 = play on the monitor without VR
+Style=PadThird        ; with VR=1: Motion = motion controllers (full VR), PadFirst = first person played with a gamepad, PadThird = the game's third-person view played with a gamepad
+
+[Pad]
+PitchLock=0         ; PadThird: 1 = the view stays level (the camera's up and down from the right stick is left out), 0 = it follows the game camera; also changed in the game
+Tilt=1.0              ; PadFirst / PadThird: the view tilted down by this many degrees (0 .. 90) for playing lying down; 90 = lying on your back, looking at the ceiling is looking ahead
+
+[Online]
+Sync=0              ; 1 = other VR players' bodies are shown (and yours is sent while you play in VR); 0 = off
+
+[Picture]
+RenderScale=0.8324     ; VR picture size: 1.0 = the size OpenXR recommends (default), 0.8 and 0.7 are smaller and faster
+Sharpness=0.0       ; VR: 0 .. 1
+AlternateEyes=1     ; VR: 1 = one eye drawn a frame, the other shows its last picture (faster; a test); 0 = both eyes
+EyeWarp=2           ; VR, with AlternateEyes=1: 2 = the eye left out is made from the eye drawn in the frame, its last picture only in the holes (PureDark's way, a test); 1 = its last picture warped to the frame's pose; 0 = as it was drawn
+UiAutoHide=1        ; VR: 1 = the HUD (health, quick slots...) fades out 5 s after its last change and comes back when something changes; 0 = always shown
+MenuRefresh=0       ; VR: 1 = if the character in the inventory flickers black: while a menu is open the game's own view is not drawn; 0 = off
+FitView=Auto        ; VR: how each eye's picture is fitted to the headset's view - Auto = fitted only when the mod finds ALVR; Normal = as always; Fit = always fitted (choose it if the view is cross-eyed)
+
+[Body]
+RealCrouch=1        ; VR: 1 = lowering your head makes the character sneak; also changed in the game (start menu, VR settings)
+CrouchDrop=30       ; VR: how far (percent of your standing eye height, 10 .. 50) the head comes down for it
+ArmSwim=1           ; VR: 1 = in the water, strokes of your arms (open hands, thumbs off the sticks) swim, as in VHVR; 0 = the stick only
+SnapTurn=0          ; VR: 1 = the right stick turns you in steps of SnapTurnAngle (push it to the side, let it come back for the next); 0 = smooth turning; also changed in the game
+SnapTurnAngle=30    ; VR: degrees a snap turn step (10 .. 90, steps of 5); also changed in the game
+
+[Melee]
+SwingSpeed=100      ; VR: the speed a swing needs to attack, percent (50 .. 150; lower = a lighter swing attacks); also changed in the game
+HitStop=1           ; VR: 1 = when a melee stroke hits, the shown hand and weapon pause a moment (0.1 .. 0.3 s); 0 = no pause; also changed in the game
+
+[Log]
+Keep=8              ; how many of the newest log folders (EnshroudedVR\logs) stay; 0 = all
+[Fork]
+MenuSound=1
+WorldScale=2.5
+Controller=Auto
+Picture=Panel
+WorldScaleMeaning=2
+
+
+[game graphics settings: local_settings.json]
+{
+	"version": 13,
+	"graphics": {
+		"windowMode": "Fullscreen",
+		"windowPosition": {
+			"x": 0,
+			"y": 0
+		},
+		"windowSize": {
+			"x": 0,
+			"y": 0
+		},
+		"forceWindowClientSizeResolution": {
+			"x": 0,
+			"y": 0
+		},
+		"forceFullscreenResolution": {
+			"x": 0,
+			"y": 0
+		},
+		"renderScale": "1",
+		"automaticRenderScale": true,
+		"vsync": false,
+		"tripleBuffering": false,
+		"hdrSettings": {
+			"enableHdr": false
+		},
+		"nvidiaReflex": "On",
+		"nvidiaReflexDefaultOff": "Off",
+		"amdAntiLag": "DriverDefault",
+		"fpsCap": 0,
+		"render": {
+			"preset": "Custom",
+			"antiAliasing": "Dlss",
+			"fsr2": "Balance",
+			"fsr3": "Quality",
+			"dlss": "UltraPerformance",
+			"xess": "Performance",
+			"shadows": "Low",
+			"contactShadows": "Disabled",
+			"dynamicGi": "Performance",
+			"reflections": "Performance",
+			"water": "Performance",
+			"fog": "Low",
+			"ssao": "Disabled",
+			"distantObjects": "Low",
+			"decoObjects": "Disabled",
+			"detailScattering": "Disabled",
+			"voxelMeshQuality": "Low",
+			"tessellation": "Disabled",
+			"pointLightShadows": "Low",
+			"textureAnisotropy": "Ultra",
+			"models": "Performance"
+		},
+		"renderPreferences": {
+			"sharpness": "0",
+			"bloomStrength": "0",
+			"brightness": "0"
+		},
+		"useDefaultRenderSettings": false
+	},
+	"sound": {
+		"muteInBackground": true,
+		"voiceChat": {
+			"activationMode": "MuteMic",
+			"microphoneVolume": "1"
+		}
+	}
+}
