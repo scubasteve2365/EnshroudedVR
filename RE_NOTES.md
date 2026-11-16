@@ -1424,3 +1424,8 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
 - Shimmer on vegetation: present flat (VR=0, mod loaded, VR off): leaf edges against the sky change from frame to frame
   (flat_shimmer_diff.png). Flat DLSS Quality vs Ultra Performance did not separate it from the wind sway and rain (tree box
   frame difference 2.95 to 3.64 vs 2.83 to 3.23). Next: a calm, dry moment; and a run without the mod's DLLs.
+- Audit A/B, 2026-11-16 11:11 to 11:31, RigB at Steve's altar, his settings, 72 Hz, Native (GPU-bound; Alternate eye sits at a
+  100 fps ceiling on RigB and does not show it): normal 73.5 / 73.5 XR fps, lean (EVR_DESKTOP_MIRROR=0, EVR_DESKTOP_UI=0,
+  EVR_FORK_SUBMIT_TIMING=0, EVR_LOG_BUFFERED=1, EVR_BUG_HISTORY=0) 74.2 / 74.3: about 1 % faster. Not split per switch yet.
+  Costs of each: the mirror is the game on the monitor (Steve's call); buffered logs can lose the last lines in a crash; the
+  history is the bug report's 10 s before the press; the submit timer is ours (diagnostic, can be off by default).
