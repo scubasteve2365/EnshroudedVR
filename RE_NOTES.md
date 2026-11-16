@@ -1337,3 +1337,9 @@ one queue in its family or the mod's own queue exists); without async the CPU wa
   moving or a hole), per-pixel refined colour place, edges confirmed by the drawn eye's depth. At Steve's altar and trees:
   frame step 0.45 / 0.27 against the guide's 0.42 / 0.39, flicker ratio 1.00 standing, walking and turning; 1.0 to 1.1 ms
   against the guide's 1.6 to 3.0. Default in 0.1.31; EVR_FORK_SPLAT=0 for the guide; test phases off.
+
+### Steve's 0.1.31 run on RigA (2026-11-15 20:07): Alternate eye holds 72
+
+- docs/riga_runs/0.1.31/README.md. Splat v6 by default: whole rebuild 0.71 to 0.74 ms (RigB 1.07 to 1.18), Alternate eye
+  70 to 72 XR fps for 3 minutes then 72.0 steady, game GPU 61 to 66 % busy. The RigA slowdown is gone with the compute
+  rebuild. Native not used in this start; fpsVR not fetched yet.

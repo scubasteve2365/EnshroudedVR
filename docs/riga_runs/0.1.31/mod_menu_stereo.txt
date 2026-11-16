@@ -1,0 +1,2 @@
+20:07:53  Stereo: this world started without the eye-skip policy; it applies at the next start
+20:08:17  Stereo now Alternate eye (during play)
