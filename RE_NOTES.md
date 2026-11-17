@@ -1600,3 +1600,24 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
   single-eye frame; log fork_shadow_share_skipped). Native keeps the copy. EVR_FORK_SHARE_SINGLE_EYE=1: copies as before.
   blink_fix, two rounds: fixed 0 / 0 flashes in both eyes, old 30 / 7 in one eye; XR fps 106.9 / 106.8 fixed, 106.9 / 106.4 old
   (the copy saves no shadow pass: each eye draws its own map, the copy only overwrote it).
+
+### Rebuilt Stereo improvement candidates, scored (2026-11-17, RigB, Steve's altar, 0.1.39)
+
+- fork/realeye.py with REALEYE_ROUTE facing the altar's flame for the standing phase (realeye5), medians:
+
+| Rebuild | Stand (48, flame in view) | Turn (39) | Walk (40) |
+|---|---|---|---|
+| 2 grid / guide (momotori) | 0.54 | 1.60 | 0.81 |
+| 5 splat, bilinear | 0.54 | 1.09 | 0.74 |
+| 9 splat, Catmull-Rom (0.1.38 default) | 0.54 | 1.08 | 0.71 |
+| 10 = 9 + effects from the drawn eye (flag 256) | 0.64 | 1.09 | 0.72 |
+
+  Mode 10 (where both pictures see the same surface but the colours differ a lot, take the drawn eye) is worse everywhere
+  (bright pixels 1.25 to 2.79 standing): the drawn eye's colour there brings its own parallax error. Rejected; flag 256 stays
+  for the check only.
+- Shares of the error of mode 9 in the 4 moving captures (same-*.ppm): the right-border strip that only the eye's own picture
+  covers is 0 to 44 px of 3486 wide and 0 to 6 % of the error (only while turning right); sharp edges 19 to 41 %; the rest,
+  spread thin over the picture, 54 to 81 % (about the standing level: one frame of time between the pictures).
+- Ranking for Steve's list: (1) edges, already improved by 0.1.38's Catmull-Rom reads, the largest share left; (2) the border
+  strip, small, fixable only by drawing a few % wider than the view (a cost); (3) animated effects from the drawn eye: worse,
+  rejected; (4) the rest is the one-frame time difference itself.
