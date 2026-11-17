@@ -50,7 +50,7 @@ def fps(mode, secs=8):
         return None
     t0 = time.time()
     time.sleep(secs)
-    v = pc.xr_fps_since(t0)
+    v = pc.xr_fps_since(t0 - 5)
     return float(np.median(v)) if v else None
 
 
@@ -60,12 +60,21 @@ def main():
     rows = ROWS
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings_rows.json")):
         rows = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings_rows.json")))
+    if os.environ.get("SETTINGS_ONLY"):
+        keep = os.environ["SETTINGS_ONLY"].split(",")
+        rows = [r for r in rows if r[0] in keep]
     res = []
     try:
         s.put_save_back()
         if mode == "vr":
             repro.start(STEVE17)
             pc.request("stereo=0")
+            if os.environ.get("SETTINGS_DAY"):   # 2026-11-17: sunny daytime, facing the altar's flame (a point light)
+                import eye_blink as eb
+                eb.wait_day(out, float(os.environ["SETTINGS_DAY"]))
+            for step in filter(None, os.environ.get("SETTINGS_ROUTE", "").split("|")):
+                lab("pad", step)
+                time.sleep(1)
         else:
             sab.stage(True)
             sab.settings()
