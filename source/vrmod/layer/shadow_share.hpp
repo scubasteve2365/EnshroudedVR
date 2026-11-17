@@ -47,6 +47,13 @@ inline std::mutex shareMutex;
 inline std::unordered_map<VkImage,Image> images;
 inline Pair pairs[2];inline Order orders[2];
 inline uint64_t copies[2]{},transitions=0,failures=0;
+// fork (scubasteve2365) 2026-11-17: Rebuilt Stereo's one-eye shadow blink (Steve on 0.1.38: "sun spots under trees blink on and
+// off in ONE eye", "an almost cyclic count"; RigB: one eye's shadows lifted about 30 % for one frame every 30 frames, none with
+// EVR_SHARE_SHADOW_MAP=0). A copy takes the first eye's layer drawn this present or one before; with one eye drawn a frame that
+// is the first eye's map of the frame before, under that frame's fit. layer/native_xr.hpp sets this a few presents ahead
+// whenever a frame draws one eye: no copies until then. EVR_FORK_SHARE_SINGLE_EYE=1: copies as before.
+inline std::atomic<uint64_t> singleEyeUntil{0};inline std::atomic<uint64_t> singleEyeSkips{0};
+inline bool copyInSingleEye(){static const bool yes=[]{const char* v=std::getenv("EVR_FORK_SHARE_SINGLE_EYE");return v&&!std::strcmp(v,"1");}();return yes;}
 // The present in which each eye's summary was last drawn (= its map redrawn, with its cascade fit of that moment).
 inline uint64_t redrawn[2]{};
 inline std::map<std::string,uint64_t> said;
@@ -169,6 +176,9 @@ inline void barriers(VkCommandBuffer c,const Entry* entries,uint32_t count){
                 im.layerDirty[l]=false;p.lastCopyPresent=present;
             }
         }
+        if(!due.empty()&&!copyInSingleEye()&&present<singleEyeUntil.load()){   // fork: not in Rebuilt Stereo (see singleEyeUntil)
+            const auto n=singleEyeSkips.fetch_add(1)+1;if(n<=3||n%3600==0)say("fork_shadow_share_skipped","\"present\":"+std::to_string(present)+",\"count\":"+std::to_string(n));
+            due.clear();}
         for(const auto& d:due)copy(c,d.kind,d.a,d.la,d.b,d.lb,d.w,d.h,d.layer);
     }catch(const std::exception& e){++failures;say("shadow_share_failed","\"reason\":"+jsonString(e.what()));}
     catch(...){++failures;say("shadow_share_failed","\"reason\":\"unknown\"");}

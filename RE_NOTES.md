@@ -1580,3 +1580,23 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
   two starts each): bilinear 1.218 / 1.223 ms, Catmull-Rom 1.259 / 1.249 ms, about +0.03 ms.
 - 0.1.38: Catmull-Rom is the default (EVR_FORK_SPLAT_STEPS default 128; =0 the bilinear reads). Verified: the real rebuild
   runs 1.253 ms (the Catmull-Rom cost).
+
+### Rebuilt Stereo's one-eye shadow blink: momotori's shadow map copy (2026-11-17, RigB, Steve's altar in daylight)
+
+- Steve on 0.1.38: sun spots under trees blink on and off in one eye only, not always the same eye, never in Native, sometimes
+  starting up to about 10 s after switching back; "an almost cyclic count".
+- Measured (fork/eye_blink.py, fork/blink_ab.py; both eyes now captured: fork_seq_capture.hpp "N E" request): one eye's
+  shadowed areas are lifted about 30 to 45 % for one drawn frame (and the rebuilt frame after it, which reuses it), exactly every
+  30 frames (flashes at frames 9 and 39, 14 and 44, 7 and 37, 15 and 45 of 48-frame runs); grey 20..60 x1.30..1.34, grey above 60
+  unchanged: shadows, not exposure. Native: none.
+- Not the cause: a per-eye frame number for the cascade schedule (hooks/shadow_projection_bridge.hpp +0x168, the game's frame
+  counter, verified live): flashes with and without (blink_ab: 20 / 28 and 30 / 4). Left in, off by default
+  (EVR_FORK_SHADOW_EYE_FRAMES=1). momotori's shadow history probe no longer matches this game build (signature changed).
+- The cause: layer/shadow_share.hpp copies the first eye's sun shadow map layer into the second eye's when the first eye drew it
+  "this present or one before" (the one before was for the desktop present between the eyes in Native). In Rebuilt Stereo the
+  first eye was drawn the frame before, so the second eye got last frame's map under last frame's cascade fit.
+  EVR_SHARE_SHADOW_MAP=0 (blink_share): normal 24 / 27 flashes in one eye per 8 x 48 frames, sharing off 0 / 0 in both eyes.
+- Fix (0.1.39): no copies while frames draw one eye (layer/native_xr.hpp sets shadowShare::singleEyeUntil 4 presents ahead on each
+  single-eye frame; log fork_shadow_share_skipped). Native keeps the copy. EVR_FORK_SHARE_SINGLE_EYE=1: copies as before.
+  blink_fix, two rounds: fixed 0 / 0 flashes in both eyes, old 30 / 7 in one eye; XR fps 106.9 / 106.8 fixed, 106.9 / 106.4 old
+  (the copy saves no shadow pass: each eye draws its own map, the copy only overwrote it).

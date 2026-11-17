@@ -2,7 +2,15 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
-## Latest: 0.1.38 (2026-11-16), 0.1.37 plus sharper Alternate eye edges
+## Latest: 0.1.39 (2026-11-17), one-eye shadow blink fixed, "Rebuilt Stereo" name
+
+- The blink: momotori's shadow map copy gave one eye last frame's map every 30 frames in Rebuilt Stereo. No copies in single-eye
+  frames now: 0 flashes (was 30 and 7 per 384 frames), same fps. RE_NOTES.md "one-eye shadow blink".
+- "Alternate eye" is "Rebuilt Stereo" in the menu, README, log lines and the snapshot .txt; ini keys unchanged.
+- For Steve: Rebuilt Stereo at the altar in daylight, look at the sun spots under the trees for a minute, also after switching
+  Stereo back and forth.
+
+## Before: 0.1.38 (2026-11-16), 0.1.37 plus sharper Alternate eye edges
 
 - 0.1.37's world motion fix, plus Catmull-Rom colour reads in the rebuild: same-moment error turning 0.93 to 0.84, walking
   0.78 to 0.75, +0.03 ms (RE_NOTES.md "Catmull-Rom reads").

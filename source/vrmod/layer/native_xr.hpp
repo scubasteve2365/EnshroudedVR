@@ -1072,6 +1072,7 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
         // The eyes drawn in this frame (alternate-eye rendering: one of them). Pictures of the eyes wait for a frame of
         // both (evrBeginNativeXr asks for one when they are waiting).
         const uint32_t eyes=snapshot.eyeMask;
+        if(eyes!=3)shadowShare::singleEyeUntil=presents.load()+4;   // fork: no shadow map copies in Rebuilt Stereo (shadow_share.hpp)
         static const bool singleCapture=[]{const auto f=std::getenv("EVR_CAPTURE_SINGLE");return f&&!std::strcmp(f,"1");}();
         const bool both=eyes==3||singleCapture;   // with EVR_CAPTURE_SINGLE the picture of the eye drawn is taken alone
         // A game frame of the refresh thread's time (afw_pacing.hpp, pacing 2): its eyes go into the slots and are kept from

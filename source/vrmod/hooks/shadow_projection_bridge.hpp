@@ -100,6 +100,22 @@ void __fastcall prepare(void* object,const void* parameters){
         else if(leftBlock.valid&&leftBlock.serial==pair.serial){local=leftBlock.block;shared=true;
             const auto n=++sharedUses[1];if(n<=3||n%600==0)try{logFile->event("shadow_cascades_shared","\"serial\":"+std::to_string(pair.serial)+",\"count\":"+std::to_string(n)+",\"right_eye_uses_left_camera_block\":true");}catch(...){}}
     }
+    // fork (scubasteve2365) 2026-11-17, Rebuilt Stereo's one-eye shadow blink (Steve on 0.1.38: "sun spots under trees blink on
+    // and off in ONE eye", not in Native): +0x168 is the frame number the cascade schedule compares (cascade 0 every frame, 1
+    // every 2nd, 2 and 3 every 4th). With one eye drawn a frame, each eye sees every other number, so one eye can miss cascade 1
+    // (or 2 and 3) for good and its shadows jump only when the game redraws them anyway. Here each eye gets its own count,
+    // one step per drawing of that eye, started at the game's number. EVR_FORK_SHADOW_EYE_FRAMES=1 turns it on (off by default).
+    if(use&&c.eye<2)try{
+        // off by default: it did not change the blink (RigB 2026-11-17, blink_ab); the cause was the shadow map copy (layer/shadow_share.hpp)
+        static const bool perEye=[]{char v[4]{};return GetEnvironmentVariableA("EVR_FORK_SHADOW_EYE_FRAMES",v,sizeof v)==1&&v[0]=='1';}();
+        static std::array<uint32_t,2> eyeFrame{};static std::array<bool,2> started{};static unsigned told=0;
+        uint32_t game=0;std::memcpy(&game,local.data()+0x168,4);
+        if(!started[c.eye]){eyeFrame[c.eye]=game;started[c.eye]=true;}else ++eyeFrame[c.eye];
+        if(perEye&&!shared)std::memcpy(local.data()+0x168,&eyeFrame[c.eye],4);
+        if(told<40||(told<400&&told%40==0)){logFile->event("fork_shadow_frame","\"eye\":"+std::to_string(c.eye)+",\"game\":"+std::to_string(game)+",\"eye_count\":"+std::to_string(eyeFrame[c.eye])+
+            ",\"next_u32\":"+std::to_string(read<uint32_t>(reinterpret_cast<uintptr_t>(local.data())+0x16c))+",\"per_eye\":"+(perEye&&!shared?"true":"false")+",\"frame\":"+std::to_string(liveFrame.frame)+",\"eyes\":"+std::to_string(liveFrame.eyeMask));}
+        ++told;
+    }catch(...){}
     // Exactly one original call. 13fa30 consumes this block synchronously and
     // copies the resulting cascade data into its own native object.
     original(object,use?local.data():parameters);

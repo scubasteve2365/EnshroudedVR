@@ -192,7 +192,15 @@ void main() {
     // step 8: the drawn eye for a moving thing only where it sees the same surface (within 5 %); else the own picture (carried by
     // step 7). v6: the drawn eye wherever the own thing moves.
     const bool sameSurface = best < 1e29 && ownW < 1e29 && abs(drawnW - ownW) <= 0.05 * ownW;
-    const bool takeDrawnForMotion = ownMoves && ((flags() & 32) == 0 || sameSurface);
+    bool takeDrawnForMotion = ownMoves && ((flags() & 32) == 0 || sameSurface);
+    // 2026-11-17, flag 256: animated effects (fire, smoke, sparks) write no depth and have no motion vectors, so the own picture
+    // shows them a frame late. Where both pictures see the same surface but the colours differ a lot, the drawn eye (this
+    // frame's) is taken.
+    if ((flags() & 256) != 0 && sameSurface && !takeDrawnForMotion) {
+        const vec3 a = textureLod(ownTex, ownUv, 0.0).rgb, b = textureLod(colourTex, bestUv, 0.0).rgb;
+        const float la = dot(a, vec3(0.2126, 0.7152, 0.0722)), lb = dot(b, vec3(0.2126, 0.7152, 0.0722));
+        takeDrawnForMotion = abs(la - lb) > 0.06 + 0.25 * min(la, lb);
+    }
     if (ownW < 1e29 && !takeDrawnForMotion && !(drawnW < ownW * 0.95)) colour = readColour(ownTex, ownUv);
     else if (best < 1e29) colour = readColour(colourTex, bestUv);
     else if (ownW < 1e29) colour = readColour(ownTex, ownUv);
