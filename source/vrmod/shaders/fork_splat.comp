@@ -230,5 +230,18 @@ void main() {
     int fmt = flags();
     if ((fmt & 1) != 0) colour = toSrgb(clamp(colour, 0.0, 1.0));
     if ((fmt & 2) != 0) colour = colour.bgr;
+    // 2026-11-17, flag 512: at a depth edge of the drawn eye (its depth around the landing point differs by more than 10 %), the
+    // own picture and the drawn eye are blended half and half where both see this place (the edges carry the largest share of
+    // the rebuild's error: RE_NOTES.md "Rebuilt Stereo improvement candidates").
+    if ((flags() & 512) != 0 && best < 1e29 && ownW < 1e29) {
+        const vec2 px = 1.0 / pc.sizes.xy;
+        float dmin = 1e30, dmax = 0.0;
+        for (int k = 0; k < 4; ++k) {
+            const vec2 o = k == 0 ? vec2(px.x, 0) : k == 1 ? vec2(-px.x, 0) : k == 2 ? vec2(0, px.y) : vec2(0, -px.y);
+            const float d = distanceOf(texelFetch(depthTex, clamp(ivec2((bestUv + o) * pc.sizes.xy), ivec2(0), ssize - 1), 0).r);
+            dmin = min(dmin, d); dmax = max(dmax, d);
+        }
+        if (dmax > dmin * 1.1) colour = 0.5 * (readColour(ownTex, ownUv) + readColour(colourTex, bestUv));
+    }
     imageStore(outImg, g, vec4(colour, 1.0));
 }

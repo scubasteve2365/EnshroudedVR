@@ -127,6 +127,28 @@ int main(int argc, char** argv) {
         const auto img = p.draw(m, "fork 0.9.22", "Insert");
         ck(img.size() == size_t(kWidth) * kHeight * 4 && img[3] == kPanelAlpha);
         if (argc > 1) writeBmp(argv[1], img);
+        // 2026-11-17: every row, the Developer tab's too, has a one-line tooltip (fork_menu_briefs.hpp)
+        {
+            auto all = enshroudedTabs();
+            all.push_back(developerTab());
+            for (const auto& tab : all)
+                for (const auto& r : tab.rows)
+                    if (briefOf(r.id).empty()) throw std::runtime_error("no tooltip for row " + r.id);
+            ck(true);
+            // with a third argument (a folder): each tab drawn with its first row selected, menu-<k>-<tab>.bmp (Steve's review set)
+            if (argc > 2) {
+                Menu shot;
+                shot.tabs = all;
+                shot.open = true;
+                for (size_t k = 0; k < all.size(); ++k) {
+                    shot.tab = int(k);
+                    shot.row = 0;
+                    std::string name = all[k].name;
+                    for (auto& c : name) if (!std::isalnum(static_cast<unsigned char>(c))) c = '_';
+                    writeBmp((std::string(argv[2]) + "/menu-" + std::to_string(k) + "-" + name + ".bmp").c_str(), p.draw(shot, "fork 0.9.22", "Insert"));
+                }
+            }
+        }
         std::cout << "PASS " << n << " checks\n";
         return 0;
     } catch (const std::exception& e) {

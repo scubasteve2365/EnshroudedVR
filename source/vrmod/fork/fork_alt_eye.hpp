@@ -82,13 +82,13 @@ std::string sameMomentCheck(EyeWarp* warp, const TransferImage& realRight, const
     if (worldMotion) keptAt = compose(*worldMotion, keptAt);
     const float frames = float(frame - warp->keptFrame(1));
     o << ",\"frames\":" << frames << ",\"world_moved\":" << (worldMotion ? "true" : "false");
-    for (int mode = 1; mode <= 10; ++mode) {   // 5: the splat (0.1.31's Alternate eye rebuild); 6 to 8: + the guide's steps 7, 8, 9
+    for (int mode = 1; mode <= 11; ++mode) {   // 5: the splat (0.1.31's Alternate eye rebuild); 6 to 8: + the guide's steps 7, 8, 9
         std::vector<uint8_t> made, real;
         const float motion = mode >= 3 ? frames * motionGain() : 0.f;   // mode 4: mode 3 with the nearer-wins pass
         const auto c = warp->checkMode(mode, 1, realRight, snapshot.views[1], motion, mode == 1, &keptAt, capture ? &made : nullptr, capture && mode == 1 ? &real : nullptr);
         o << ",\"mode" << mode << "\":{\"mean\":" << c.mean << ",\"off24\":" << c.offShare << ",\"bright\":" << c.bright << ",\"holes\":" << c.holes << '}';
         if (capture) {
-            if (mode <= 10) warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-mode" + std::to_string(mode) + ".ppm", made);
+            if (mode <= 11) warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-mode" + std::to_string(mode) + ".ppm", made);
             if (mode == 1) warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-real.ppm", real);
         }
     }

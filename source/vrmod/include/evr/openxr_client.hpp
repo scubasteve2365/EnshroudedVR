@@ -889,6 +889,8 @@ class OpenXrClient : private OpenXrDispatch
                              std::min(cfg.maxImageRectWidth, sp.graphicsProperties.maxSwapchainImageWidth),
                              std::min(cfg.maxImageRectHeight, sp.graphicsProperties.maxSwapchainImageHeight));
             auto &t = targets[eye];
+            if (forkEdgeMargin() > 0.f)   // fork: the edge margin's pixels (the same density)
+                size[0] = std::min<uint32_t>(uint32_t(std::lround(size[0] * (1.f + forkEdgeMargin()))), std::min(cfg.maxImageRectWidth, sp.graphicsProperties.maxSwapchainImageWidth));
             t.width = size[0];
             t.height = size[1];
             XrSwapchainCreateInfo sc{XR_TYPE_SWAPCHAIN_CREATE_INFO};
@@ -1173,7 +1175,21 @@ class OpenXrClient : private OpenXrDispatch
     // The fov the game's frames are drawn with and the frames are submitted with (the visibility crop, the symmetric and
     // turned frustums, one field for both eyes) - for the game's frames (gameFrame: the crop is decided, the lens mask
     // looked for and the choice logged) and for the refresh thread's (2026-10-23), which shows the same pictures.
+    // fork (scubasteve2365) 2026-11-17, Rebuilt Stereo's edge margin: EVR_FORK_EDGE_MARGIN=<percent> (0..10; the mod menu's
+    // "Rebuilt Stereo edge margin" through the loader) draws each eye that much wider to the left and right, and its picture that
+    // much wider in pixels, so a rebuilt eye has the strip at the view's side that neither picture had while turning (RE_NOTES.md
+    // "border strip"). The submitted field is the drawn one: the runtime shows only its own part.
+    static float forkEdgeMargin(){static const float m=[]{const char* v=std::getenv("EVR_FORK_EDGE_MARGIN");const float p=v?float(std::atof(v)):0.f;return p>0.f&&p<=10.f?p/100.f:0.f;}();return m;}
     void shapeViews(std::array<XrView, 2> &views, bool gameFrame)
+    {
+        shapeViewsOwn(views, gameFrame);
+        if (const float m = forkEdgeMargin(); m > 0.f)
+            for (auto& v : views) {
+                v.fov.angleLeft = std::atan(std::tan(v.fov.angleLeft) * (1.f + m));
+                v.fov.angleRight = std::atan(std::tan(v.fov.angleRight) * (1.f + m));
+            }
+    }
+    void shapeViewsOwn(std::array<XrView, 2> &views, bool gameFrame)
     {
         if (gameFrame && &views == &pending.snapshot.views)
         {

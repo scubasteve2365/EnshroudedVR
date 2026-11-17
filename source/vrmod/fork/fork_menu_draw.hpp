@@ -3,6 +3,7 @@
 // momotori's bugReport::render do). Layout and colours from docs/MENU_DESIGN.md and docs/menu_mockup.png: the game's navy
 // panel, gold edges, white text; Georgia for headings, Bahnschrift for rows (both Windows fonts, nothing ships).
 // Output: width x height, R G B A bytes, alpha premultiplied (the quad uses BLEND_TEXTURE_SOURCE_ALPHA).
+#include "fork_menu_briefs.hpp"
 #include "fork_menu.hpp"
 #include <windows.h>
 #include <string>
@@ -126,7 +127,8 @@ public:
                 const auto& r = rows[i];
                 const bool selected = int(i) == m.row;
                 const bool blocked = !r.blocked.empty();
-                const int h = 52;
+                // 2026-11-17: long tabs get shorter rows, so the explanation box keeps about 170 px for the tooltip and its text
+                const int h = std::min(52, std::max(32, (kHeight - 70 - 12 - 170 - 16 - 140) / std::max<int>(1, int(rows.size()))));
                 if (selected) {
                     fill({28, y, kWidth - 28, y + h - 4}, sel);
                     currentRow = &r;
@@ -148,7 +150,8 @@ public:
         frame({28, ey, kWidth - 28, ey + eh}, gold, 2);
         if (currentRow) {
             text(wide(currentRow->label), {48, ey + 10, kWidth - 48, ey + 42}, fonts_.tipTitle, gold, DT_LEFT | DT_SINGLELINE);
-            std::wstring body = wide(currentRow->tip);
+            const std::string brief = briefOf(currentRow->id);   // 2026-11-17: the one-line tooltip first (fork_menu_briefs.hpp)
+            std::wstring body = brief.empty() || brief == currentRow->tip ? wide(currentRow->tip) : wide(brief) + L"\n\n" + wide(currentRow->tip);
             if (!currentRow->blocked.empty()) body += L"\nNot available: " + wide(currentRow->blocked);
             else if (currentRow->nextLaunch) body += L"\nApplies at the next start of the game.";
             if (!currentRow->info.empty() && currentRow->kind != Kind::Info) body += L"\n" + wide(currentRow->info);

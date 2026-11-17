@@ -355,6 +355,10 @@ inline std::vector<Tab> enshroudedTabs() {
                   {"0", "11", "10", "5"}, 0,
                   "Which DLSS model each eye uses. Game default: K for Quality, L for Ultra Performance, M for Performance. K was a little "
                   "steadier on leaves than the default in the lab at no cost; E is about 13 % faster with a little more shimmer. Next start.", true),
+        choiceRow("edge_margin", "Rebuilt Stereo edge margin", "Fork", "EdgeMargin", {"Off", "Small (2%)", "Medium (4%)"}, {"0", "2", "4"}, 0,
+                  "Rebuilt Stereo only: while you turn, a thin strip at the side of the view has nothing fresh to rebuild from. Small and "
+                  "Medium draw each eye 2 % or 4 % wider (more pixels, the same sharpness) so that strip is outside your view. "
+                  "Costs a little frame rate in Native too. Next start.", true),
         choiceRow("stereo", "Stereo", "Picture", "AlternateEyes", {"Native", "Rebuilt Stereo"}, {"0", "1"}, 0,
                   "Native: both eyes drawn every frame (the default and the best picture). Rebuilt Stereo: one eye drawn each frame, "
                   "the other rebuilt from the eye just drawn and its own last picture, by depth. Faster (on the lab PC about 51 "

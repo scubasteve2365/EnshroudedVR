@@ -101,8 +101,8 @@
         // keptAt: where the eye's own kept picture is now (the world moved under the tracking space: a turn by the stick, a
         // step), as momotori's real draw passes it (openxr_client.hpp staleEyePose)
         if (mode >= 5) {   // 2026-11-16: the splat (fork_splat.inl); 6, 7, 8: with the guide's steps 7, 7 + 8, 7 + 8 + 9
-            static const int steps[6]{0, 16, 48, 112, 128, 384};   // 9: the splat with Catmull-Rom colour reads
-            if (!recordSplat(cmd, eye, target, now, keptAt, steps[std::min(mode - 5, 5)])) throw std::logic_error("mode check: splat inputs");
+            static const int steps[7]{0, 16, 48, 112, 128, 384, 640};   // 11: Catmull-Rom + edge blend   // 9: the splat with Catmull-Rom colour reads
+            if (!recordSplat(cmd, eye, target, now, keptAt, steps[std::min(mode - 5, 6)])) throw std::logic_error("mode check: splat inputs");
         }
         else if (mode == 4) recordOwnThenNearer(cmd, eye, target, now, keptAt, motion);
         else if (mode == 3) recordEye(cmd, eye, target, now, false, kept[other].valid, keptAt, nullptr, motion, 0, false);
