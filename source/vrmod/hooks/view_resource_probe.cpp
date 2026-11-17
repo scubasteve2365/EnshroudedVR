@@ -1844,7 +1844,10 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
             rootCamera::logSample(sample,frame.frame);
             if(rootCamera::mode==2){anchor=rootCamera::renderAnchor(sample,anchor.root,anchor.orientation);anchorHeightCalibrated=rootCamera::calibratedEntity!=0;}}
         anchor=sceneryAnchor(anchor);
-        anchor.worldUnitsPerMeter=evr::fork::worldScale.load();   // fork (scubasteve2365): menu World scale (0.1.7: 300% = you 3x bigger, the world a miniature), after the pad camera's anchor replaces this one, FORK_NOTES.md
+        // fork 2026-11-17 (Steve): World scale is for third person only; momotori's first person (pad style 1) is always life size (100 %).
+        // The menu's value is kept and comes back on the switch to third person; nothing is written to the ini.
+        anchor.worldUnitsPerMeter=game::padStyle.load()==1?1.0:evr::fork::worldScale.load();
+        {static double told=-1;if(anchor.worldUnitsPerMeter!=told){told=anchor.worldUnitsPerMeter;logFile->event("fork_world_scale_used","\"scale\":"+std::to_string(told)+",\"pad_style\":"+std::to_string(game::padStyle.load())+",\"menu\":"+std::to_string(evr::fork::worldScale.load()));}}   // fork (scubasteve2365): menu World scale (0.1.7: 300% = you 3x bigger, the world a miniature), after the pad camera's anchor replaces this one, FORK_NOTES.md
         runtimeCameras=game::stereoCameras(anchor,liveXr?liveTrackingToAnchor:recordedXr.trackingToAnchor,frame.views,3,frame.time,frame.frame,
                                          anchor.root,read<float>(input+0x70),read<float>(input+0x74));
         if(liveXr){alternateEyes::current=runtimeCameras;alternateEyes::nearZ=read<float>(input+0x70);alternateEyes::farZ=read<float>(input+0x74);alternateEyes::currentFrame=liveFrame.frame;}

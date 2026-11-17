@@ -323,7 +323,8 @@ inline std::vector<Tab> enshroudedTabs() {
         actionRow("recenter", "Recenter", "Puts the view, the HUD and this menu back in front of you, where you look now."),
         numberRow("world_scale", "World scale", "Fork", "WorldScale", 0.25, 4.0, 0.05, 0.25, 1.0, 100, "%", 0,
                   "How big you are in the world. 100% is the game's own size. Higher makes you bigger, so the character and the world look "
-                  "smaller, like a table-top miniature (300%: three times smaller). Lower makes them look bigger."),
+                  "smaller, like a table-top miniature (300%: three times smaller). Lower makes them look bigger. Third person only: first "
+                  "person is always 100%, and this value comes back when you switch to third person."),
         choiceRow("pitch", "Decoupled pitch", "Pad", "PitchLock", {"Off", "On"}, {"0", "1"}, 1,
                   "On: the camera's up and down tilt does not tilt your view; the world stays level and you look up and down with your head. Off: the view follows the camera's tilt."),
         choiceRow("controller", "Controller", "Fork", "Controller", {"Auto", "Xbox", "PlayStation"}, {"Auto", "Xbox", "PlayStation"}, 0,

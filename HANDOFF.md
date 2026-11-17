@@ -2,7 +2,12 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
-## Latest: 0.1.40 (2026-11-17), tooltips, edge margin, step 7
+## Latest: 0.1.41 (2026-11-17), World scale third person only
+
+- First person is always life size; the menu's World scale comes back in third person. Game graphics settings apply in VR only
+  after a restart (RE_NOTES.md "Steve's 0.1.40 run").
+
+## Before: 0.1.40 (2026-11-17), tooltips, edge margin, step 7
 
 - Every menu row has a one-line tooltip. Performance tab: "Rebuilt Stereo edge margin" (Off / Small / Medium, about 1 to 2 %
   frame rate, next start). Guide step 7 on (free). Layout proposal waiting for Steve: docs/MENU_LAYOUT_PROPOSAL.md.

@@ -181,3 +181,4 @@ it. Not verified yet that the game opens a solo world with that rule in place.
 | shaders/fork_splat.comp (flag 256, effects from the drawn eye; check mode 10), fork/realeye.py (REALEYE_ROUTE) | lab: Rebuilt Stereo improvement candidates |
 | include/evr/openxr_client.hpp (forkEdgeMargin: shapeViews widens, swapchain wider), loader/loader.cpp ([Fork] EdgeMargin), fork/fork_menu.hpp (edge_margin row), fork/fork_splat.inl (default steps 144) | 0.1.40: Rebuilt Stereo edge margin option, guide step 7 on |
 | fork/fork_menu_briefs.hpp (new), fork/fork_menu_draw.hpp (brief first, shorter rows on long tabs), fork/fork_menu_tests.cpp (every row has a brief; tab pictures) | 0.1.40: one-line tooltips |
+| hooks/view_resource_probe.cpp (worldUnitsPerMeter 1 in pad first person), fork/fork_menu.hpp + fork_menu_briefs.hpp (World scale text) | 0.1.41: World scale third person only |

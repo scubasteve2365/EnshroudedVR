@@ -12,7 +12,7 @@ inline const std::unordered_map<std::string, std::string>& briefs() {
         // General
         {"vr_status", "Shows whether VR is running, and why not if it did not start."},
         {"recenter", "Puts the view, HUD and menu in front of you again."},
-        {"world_scale", "How big you are compared with the world. 100% is life size; higher makes the world look smaller."},
+        {"world_scale", "Third person only: how big you are compared with the world (higher makes it look smaller). First person is always 100%."},
         {"pitch", "On: the view stays level when the camera tilts up or down. Recommended: On (more comfortable)."},
         {"controller", "Which button pictures the menu shows. Auto is right for most pads."},
         {"auto_recenter", "Recenters the view by itself when a world starts. Recommended: On."},

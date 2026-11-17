@@ -1647,3 +1647,26 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
 - Menu: a one-line tooltip for every row (fork/fork_menu_briefs.hpp, shown first in the explanation box; fork_menu_tests checks
   every row has one); long tabs get shorter rows so the box keeps room. Pictures of every tab: docs/menu (fork_menu_tests.exe
   <bmp> <folder>). Layout proposal for Steve: docs/MENU_LAYOUT_PROPOSAL.md.
+
+### Steve's 0.1.40 run (2026-11-17 12:58, RigA) and what applies live (2026-11-17, RigB)
+
+- His start: mod Resolution 100 % (eye 3496 x 3040), Rebuilt Stereo, Sharpness 0, [Fork] DlssPreset=11 (K). Game settings at
+  that start (game_settings.log): DLSS Balanced, render scale 1, shadows Medium, contact shadows on, indirect lighting High,
+  SSAO Medium, point light shadows Medium, models Quality, texture filtering High. His 0.1.38 starts (2026-11-16 19:10) also
+  had DLSS Balanced (loader.log "dlss Balanced->Balanced"); on 2026-11-15 he had Ultra Performance, shadows Low, GI
+  Performance, SSAO off, models Performance, render scale 0.9.
+- At Balanced the game itself asks for preset K (0x8000000B), so the K row changed nothing for him.
+- fpsVR (72 Hz): 0.1.38 run 2026-11-16 19:11 GPU median 7.8 / p90 10.5 / p99 18.2 ms, CPU 10.5 / 12.2 / 18.4, reprojected
+  10 %; 0.1.40 run 2026-11-17 12:58 GPU 9.9 / 13.3 / 19.5, CPU 10.9 / 16.4 / 24.0, reprojected 40 %. The GPU's p90 is at the
+  72 Hz budget (13.9 ms) and the CPU's p90 above it: both limit.
+- Live in VR or not (RigB, Native, his 2026-11-17 settings, game paused menu then play): DLSS Balanced to Ultra Performance in
+  the game's own menu: written to local_settings.json at once, XR fps 37.5 / 37.1 before, 37.1 after, 36.8 after closing the
+  menu. Shadows Medium to Performance: no change either. After a restart (back to back, same spot): Balanced Native 36.0 /
+  36.3 fps, Rebuilt Stereo 57.9 / 58.8; Ultra Performance Native 51.1 / 49.0, Rebuilt Stereo 77.2 / 77.1. The game's graphics
+  settings apply in VR only at the next start (verified for DLSS mode and shadows).
+
+### 0.1.41 (2026-11-17): World scale is third person only
+
+- hooks/view_resource_probe.cpp: in momotori's first person (pad style 1) the anchor's units per metre are 1 (life size); the
+  menu's value is kept and used again in third person; the ini is not written. Log fork_world_scale_used on each change. RigB:
+  scale 2.5 (pad style 2), view=PadFirst 1.0, view=PadThird 2.5; EnshroudedVR.ini still WorldScale=2.5.
