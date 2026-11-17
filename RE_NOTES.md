@@ -1621,3 +1621,29 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
 - Ranking for Steve's list: (1) edges, already improved by 0.1.38's Catmull-Rom reads, the largest share left; (2) the border
   strip, small, fixable only by drawing a few % wider than the view (a cost); (3) animated effects from the drawn eye: worse,
   rejected; (4) the rest is the one-frame time difference itself.
+
+### 0.1.40 (2026-11-17): step 7 on, edge margin option, ideas scored, menu tooltips
+
+- Guide step 7 cost in the real rebuild (fork/step7_cost.py, eye_warp gpu_mean_ms, 2 starts each): 128 (without) 1.265 / 1.272
+  ms, 144 (with) 1.269 / 1.250 ms: nothing measurable. On by default since 0.1.40 (EVR_FORK_SPLAT_STEPS default 144). Steps 8
+  and 9 stay off (no gain).
+- Edge margin (include/evr/openxr_client.hpp forkEdgeMargin, EVR_FORK_EDGE_MARGIN percent; menu "Rebuilt Stereo edge margin"
+  Off / Small 2 % / Medium 4 %, [Fork] EdgeMargin through the loader, next start): each eye drawn that much wider left and
+  right with that many more pixels (swapchain 3486 to 3695 at 6 %); the field submitted is the one drawn. Cost (Native, Ultra
+  Performance, XR fps, 2 rounds, margin_cost): 0 % 71.4 / 72.4, 2 % 70.5 / 72.3, 4 % 70.8 / 71.0, 6 % 70.5 / 71.2, about 1 to
+  2 %. Its gain is the border strip (0 to 6 % of the turning error, 0 to 44 px), computed from the strip's width, not measured
+  in the headset.
+- Ideas scored with the same-moment check (realeye6 Ultra Performance, realeye7 Quality), medians stand / turn / walk:
+
+| Rebuild | Ultra Performance | Quality (depth 2x finer) |
+|---|---|---|
+| 2 grid / guide | 0.42 / 1.19 / 0.97 | 0.46 / 1.16 / 1.01 |
+| 9 splat, Catmull-Rom (default) | 0.39 / 0.87 / 0.75 | 0.41 / 0.90 / 0.75 |
+| 11 = 9 + 50/50 blend at drawn-eye depth edges (flag 512) | 1.68 / 2.02 / 1.98 | 1.30 / 1.69 / 1.50 |
+
+  The edge blend is much worse: rejected. A finer depth (Quality renders twice as fine each way) gives the same error: a
+  higher-resolution depth for the splat would not help. Temporal smoothing of the rebuilt eye at edges was not built: it holds
+  the edge a frame longer, the same kind of lag that made "effects from the drawn eye" and the edge blend worse.
+- Menu: a one-line tooltip for every row (fork/fork_menu_briefs.hpp, shown first in the explanation box; fork_menu_tests checks
+  every row has one); long tabs get shorter rows so the box keeps room. Pictures of every tab: docs/menu (fork_menu_tests.exe
+  <bmp> <folder>). Layout proposal for Steve: docs/MENU_LAYOUT_PROPOSAL.md.

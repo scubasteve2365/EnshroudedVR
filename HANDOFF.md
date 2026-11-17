@@ -2,7 +2,12 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
-## Latest: 0.1.39 (2026-11-17), one-eye shadow blink fixed, "Rebuilt Stereo" name
+## Latest: 0.1.40 (2026-11-17), tooltips, edge margin, step 7
+
+- Every menu row has a one-line tooltip. Performance tab: "Rebuilt Stereo edge margin" (Off / Small / Medium, about 1 to 2 %
+  frame rate, next start). Guide step 7 on (free). Layout proposal waiting for Steve: docs/MENU_LAYOUT_PROPOSAL.md.
+
+## Before: 0.1.39 (2026-11-17), one-eye shadow blink fixed, "Rebuilt Stereo" name
 
 - The blink: momotori's shadow map copy gave one eye last frame's map every 30 frames in Rebuilt Stereo. No copies in single-eye
   frames now: 0 flashes (was 30 and 7 per 384 frames), same fps. RE_NOTES.md "one-eye shadow blink".

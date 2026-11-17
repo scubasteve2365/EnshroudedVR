@@ -36,7 +36,7 @@ def main():
         xr = os.path.join(folder, "native-xr", "openxr.jsonl")
         return sum(1 for l in open(xr, encoding="utf-8", errors="replace") if '"fork_mode_check"' in l) if os.path.exists(xr) else 0
     try:
-        repro.start("")
+        repro.start(os.environ.get("REALEYE_GAME", ""))   # e.g. dlss=Quality
         pc.request("stereo=0")   # Native: both eyes drawn, the check needs them
         if os.environ.get("REALEYE_ROUTE"):   # e.g. face the altar's flame first (stand phase: an animated effect in view)
             for step in os.environ["REALEYE_ROUTE"].split("|"):

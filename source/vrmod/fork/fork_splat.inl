@@ -137,7 +137,7 @@ bool recordSplat(VkCommandBuffer c, uint32_t eye, const TransferImage& runtime, 
     VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER}; mb.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT; mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
     v.vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
     // the push constants: a kept eye's view to this eye's, as the grid's (constants()); flags 1 sRGB, 2 BGRA, 4 the own picture, 8 own motion
-    static const int envSteps = [] { char w[8]{}; return GetEnvironmentVariableA("EVR_FORK_SPLAT_STEPS", w, sizeof w) ? std::atoi(w) & 1008 : 128; }();   // default 128 since 0.1.38 (Catmull-Rom reads; RE_NOTES.md)
+    static const int envSteps = [] { char w[8]{}; return GetEnvironmentVariableA("EVR_FORK_SPLAT_STEPS", w, sizeof w) ? std::atoi(w) & 1008 : 144; }();   // 144 since 0.1.40: + guide step 7 (free, RE_NOTES.md)   // default 128 since 0.1.38 (Catmull-Rom reads; RE_NOTES.md)
     const int stepFlags = steps >= 0 ? (steps & 1008) : envSteps;   // 128: Catmull-Rom colour reads (2026-11-16)
     const float ownFrames = src.frame > own.frame ? float(std::min<uint64_t>(src.frame - own.frame, 4)) : 1.f;   // frames since the own picture
     const int fmt = (format == VK_FORMAT_R8G8B8A8_SRGB || format == VK_FORMAT_B8G8R8A8_SRGB ? 1 : 0) + (format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB ? 2 : 0);
