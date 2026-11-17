@@ -30,6 +30,7 @@ struct State {
     uint32_t x0 = 0, y0 = 0, w = 0, h = 0;
     VkFormat format = VK_FORMAT_UNDEFINED;
     int count = 0, next = -1;
+    uint32_t eye = 1;   // 2026-11-16: "N E" in the request picks the eye (0 left, 1 right, the default)
     uint64_t calls = 0;
 };
 inline State state;
@@ -40,7 +41,9 @@ inline void arm(evr::Vulkan& v, const TransferImage& dst, const std::string& out
     const auto request = std::filesystem::path(output) / "native-xr" / "fork-seq.request";
     if (writing.load() || state.next >= 0 || !std::filesystem::exists(request, ec)) return;
     int n = 16;
-    { std::ifstream in(request); in >> n; }
+    int e = 1;
+    { std::ifstream in(request); in >> n; if (!(in >> e)) e = 1; }
+    state.eye = e == 0 ? 0u : 1u;
     std::filesystem::remove(request, ec);
     if (n < 2 || n > 48) n = 16;
     state.w = std::min<uint32_t>(dst.width, 1400);
@@ -65,7 +68,7 @@ inline void arm(evr::Vulkan& v, const TransferImage& dst, const std::string& out
     state.rebuilt.assign(size_t(n), 0);
     state.count = n;
     state.next = 0;
-    startup::line("seq capture armed: the next " + std::to_string(n) + " right-eye pictures, centre crop " + std::to_string(state.w) + " x " + std::to_string(state.h));
+    startup::line("seq capture armed: the next " + std::to_string(n) + (state.eye ? " right" : " left") + "-eye pictures, centre crop " + std::to_string(state.w) + " x " + std::to_string(state.h));
 }
 
 inline void writeLater(evr::Vulkan* v, std::string dir) {
@@ -94,7 +97,7 @@ inline void writeLater(evr::Vulkan* v, std::string dir) {
             }
             v->vkUnmapMemory(v->device, state.memory[size_t(k)]);
         }
-        startup::line("seq capture written: " + std::to_string(state.count) + " right-eye pictures in " + dir);
+        startup::line("seq capture written: " + std::to_string(state.count) + (state.eye ? " right" : " left") + "-eye pictures in " + dir);
         state.next = -1;
         writing = false;
     }).detach();
@@ -102,12 +105,13 @@ inline void writeLater(evr::Vulkan* v, std::string dir) {
 
 // From momotori's afterCopy (rebuilt=false) and afterWarp (rebuilt=true), first thing, with the image in dst.layout.
 inline void record(VkCommandBuffer cmd, uint32_t eye, const TransferImage& dst, bool rebuilt, evr::Vulkan& v, const std::string& output) noexcept {
-    if (eye != 1) return;
+    if (eye > 1) return;
     try {
         if (state.next < 0) {
-            if (++state.calls % 30 == 0) arm(v, dst, output);
+            if (eye == 1 && ++state.calls % 30 == 0) arm(v, dst, output);
             return;
         }
+        if (eye != state.eye) return;
         if (state.next >= state.count || writing.load()) return;
         auto barrier = [&](VkImageLayout from, VkImageLayout to, VkAccessFlags src, VkAccessFlags dstAccess) {
             VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};

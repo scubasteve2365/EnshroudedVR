@@ -38,7 +38,8 @@ Settings (the mod menu)
   times smaller), Decoupled pitch, Controller
   names, Automatic recenter at start.
 - Performance: Resolution (100 % is the size your headset asks for), Sharpening, Load VR baseline settings, Load best
-  VR performance, Stereo (Native, or Alternate eye: faster, with small errors on moving things and lights; next start).
+  VR performance, Stereo (Native, or Rebuilt Stereo: one eye drawn each frame and the other rebuilt from it, faster, with small
+  errors on moving things and lights; changes at once).
 - HUD: Fixed, Follows head or Hidden; size and place of the whole HUD or of each part (health, compass, quest, action bar).
 - Mod Menu: size and place of the menu, and its navigation sound (down to Off).
 - Experimental: Picture. Auto picks the best way to show the HUD and menus for your headset software: drawn into each
@@ -53,7 +54,7 @@ Game settings
 Performance tips
 - SteamVR: Settings > Video > Per-application video settings > Enshrouded > Throttling Behavior: set it to Fixed at your
   headset's rate, and turn Motion Smoothing off, so the frame rate does not drop by itself.
-- Lower Resolution in the mod menu, use "Load best VR performance", or try Stereo: Alternate eye.
+- Lower Resolution in the mod menu, use "Load best VR performance", or try Stereo: Rebuilt Stereo.
 
 PlayStation pads
 - The game reads PlayStation pads through Steam Input. If yours does nothing in the game, turn on Steam Input for

@@ -788,7 +788,7 @@ private:
             if (r != stereoLive_ || s->choice != stereoChoice_) {
                 stereoLive_ = r;
                 stereoChoice_ = s->choice;
-                if (r == 0) say(std::string("Stereo now ") + (s->choice ? "Alternate eye" : "Native") + " (during play)");
+                if (r == 0) say(std::string("Stereo now ") + (s->choice ? "Rebuilt Stereo" : "Native") + " (during play)");
                 else if (r == -1) say("Stereo: this world started without the eye-skip policy; it applies at the next start");
             }
             if (Row* row = menu_.find("stereo")) row->nextLaunch = r == -1;
@@ -798,7 +798,7 @@ private:
             GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&snapshot::busy), &self);
             using Pace = int (*)(int);
             const auto pace = self ? reinterpret_cast<Pace>(GetProcAddress(self, "evrSetAfwPacing")) : nullptr;
-            if (pace && p->choice != pacingLive_) { const int r = pace(p->choice); pacingLive_ = p->choice; if (r == 1) say("Alternate eye pacing Fill: only in a game started in Alternate eye"); }
+            if (pace && p->choice != pacingLive_) { const int r = pace(p->choice); pacingLive_ = p->choice; if (r == 1) say("Rebuilt Stereo pacing Fill: only in a game started in Alternate eye"); }
         }
         if (const Row* a = menu_.find("hud_autofade")) {   // 2026-11-16: live, the layer's fade (fork_hud_prompt.hpp)
             HMODULE self = nullptr;

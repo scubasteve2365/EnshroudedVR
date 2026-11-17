@@ -198,7 +198,13 @@ inline void startEyeSnap(std::function<void(const std::string&)> say) {
                 char when[32];
                 std::snprintf(when, sizeof when, "%04d-%02d-%02d %02d:%02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
                 info << "Enshrouded VR " << evr::fork::kVersion << " (" << evr::fork::kBase << "), snapshot " << when << "\n";
-                info << "both eyes as the headset got them, left | right, " << w0 << " x " << h0 << " each\n\n";
+                info << "both eyes as the headset got them, left | right, " << w0 << " x " << h0 << " each\n";
+                {   // 2026-11-17: the Stereo row's name (the ini key stays AlternateEyes)
+                    std::ifstream ini(modFolder() + L"\\EnshroudedVR.ini");
+                    std::string line, stereo = "Native";
+                    while (std::getline(ini, line)) if (line.rfind("AlternateEyes=1", 0) == 0) stereo = "Rebuilt Stereo";
+                    info << "Stereo: " << stereo << " (EnshroudedVR.ini AlternateEyes)\n\n";
+                }
                 info << "[mod settings: EnshroudedVR\\EnshroudedVR.ini]\n";
                 { std::ifstream ini(modFolder() + L"\\EnshroudedVR.ini"); info << ini.rdbuf() << "\n"; }
                 wchar_t profile[MAX_PATH * 2]{};

@@ -355,8 +355,8 @@ inline std::vector<Tab> enshroudedTabs() {
                   {"0", "11", "10", "5"}, 0,
                   "Which DLSS model each eye uses. Game default: K for Quality, L for Ultra Performance, M for Performance. K was a little "
                   "steadier on leaves than the default in the lab at no cost; E is about 13 % faster with a little more shimmer. Next start.", true),
-        choiceRow("stereo", "Stereo", "Picture", "AlternateEyes", {"Native", "Alternate eye"}, {"0", "1"}, 0,
-                  "Native: both eyes drawn every frame (the default and the best picture). Alternate eye: one eye drawn each frame, "
+        choiceRow("stereo", "Stereo", "Picture", "AlternateEyes", {"Native", "Rebuilt Stereo"}, {"0", "1"}, 0,
+                  "Native: both eyes drawn every frame (the default and the best picture). Rebuilt Stereo: one eye drawn each frame, "
                   "the other rebuilt from the eye just drawn and its own last picture, by depth. Faster (on the lab PC about 51 "
                   "instead of 32 frames a second, the rebuild costs about 1.7 ms), with small errors on moving things and lights. "
                   "Changes at once."),
@@ -394,9 +394,9 @@ inline std::vector<Tab> enshroudedTabs() {
                   "momotori's view switch (his pause menu's RT): third person or first person, with the pad. Changes at once."),
         numberRow("view_tilt", "View tilt", "Pad", "Tilt", 0, 90, 1, 10, 0, 1, " deg", 0,
                   "momotori's view tilt (his pause menu's D-pad): turns the view down by this many degrees, for playing reclined. Changes at once."),
-        choiceRow("afw_pacing", "Alternate eye pacing", "Picture", "AfwPacing", {"Every refresh", "Half rate", "Fill"}, {"0", "1", "2"}, 0,
-                  "With Stereo on Alternate eye: Every refresh: a frame for every refresh the game can make. Half rate: a steady two "
-                  "refreshes a frame. Fill: the mod's own frame for every refresh (only when the game started in Alternate eye). Changes at once."),
+        choiceRow("afw_pacing", "Rebuilt Stereo pacing", "Picture", "AfwPacing", {"Every refresh", "Half rate", "Fill"}, {"0", "1", "2"}, 0,
+                  "With Stereo on Rebuilt Stereo: Every refresh: a frame for every refresh the game can make. Half rate: a steady two "
+                  "refreshes a frame. Fill: the mod's own frame for every refresh (only when the game started in Rebuilt Stereo). Changes at once."),
         choiceRow("real_crouch", "Real crouch", "Body", "RealCrouch", {"Off", "On"}, {"0", "1"}, 1,
                   "Motion controllers only: crouching in the room makes the character sneak."),
         numberRow("crouch_drop", "Crouch depth", "Body", "CrouchDrop", 10, 50, 1, 5, 30, 1, "%", 0,
@@ -425,10 +425,10 @@ inline Tab developerTab() {
         actionRow("snapshot", "Snapshot", "Closes the menu and saves both eyes as one picture in EnshroudedVR\\snaps about a second later."),
         actionRow("snapshot_series", "Snapshot series",
                   "Closes the menu and saves 5 pictures of both eyes, 1 s apart, from 3 s after closing, in EnshroudedVR\\snaps."),
-        choiceRow("alt_method", "Alternate eye method", "Fork", "AltEyeMethod", {"Depth rebuild (2)", "Own eye first (3)"}, {"2", "3"}, 0,
-                  "Which rebuild Stereo: Alternate eye uses. 2: momotori's (the default). 3: the fork's own-eye-first test. Next start.", true),
+        choiceRow("alt_method", "Rebuilt Stereo method", "Fork", "AltEyeMethod", {"Depth rebuild (2)", "Own eye first (3)"}, {"2", "3"}, 0,
+                  "Which rebuild Stereo: Rebuilt Stereo uses. 2: momotori's (the default). 3: the fork's own-eye-first test. Next start.", true),
         choiceRow("motion_fix", "DLSS motion fix", "", "", {"Off", "On"}, {"0", "1"}, 1,
-                  "Lab: momotori's fix of the DLSS motion vectors in Alternate eye (the object part doubled for the two-frame history). "
+                  "Lab: momotori's fix of the DLSS motion vectors in Rebuilt Stereo (the object part doubled for the two-frame history). "
                   "Changes at once, not saved."),
         choiceRow("hud_autohide", "HUD auto-hide hooks", "Picture", "UiAutoHide", {"Off", "On"}, {"0", "1"}, 1,
                   "Lab: momotori's screen reports that the HUD tab's Auto-fade HUD needs. Off: no fade at all, whatever that row says. Next start.", true),

@@ -68,7 +68,7 @@ inline void writeLater(evr::Vulkan* v, std::string dir) {
             }
             v->vkUnmapMemory(v->device, eye.memory);
         }
-        startup::line(std::string("eye snapshot written (") + (eyes[0].rebuilt || eyes[1].rebuilt ? "one eye rebuilt" : "both eyes drawn") + "), " +
+        startup::line(std::string("eye snapshot written (") + (eyes[0].rebuilt || eyes[1].rebuilt ? "Rebuilt Stereo, one eye rebuilt" : "both eyes drawn") + "), " +
                       std::to_string(eyes[0].w) + " x " + std::to_string(eyes[0].h));
         freeEyes(*v);   // the buffers are not kept (about 40 MB an eye)
         mask = 0;
