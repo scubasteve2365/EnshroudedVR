@@ -32,6 +32,7 @@ inline const std::unordered_map<std::string, std::string>& briefs() {
         {"edge_margin", "Rebuilt Stereo: draws a little wider so the view's sides stay clean while turning. Costs a little speed. Next start."},
         // HUD
         {"hud_mode", "Where the HUD sits: fixed in the room, following your head, or hidden."},
+        {"reticle", "A small aiming dot in the middle of your view, on what you look at. Default: first person only."},
         {"hud_autofade", "On: the HUD fades when nothing changes for 5 s. Off: always shown. Recommended: your taste."},
         {"hud_element", "Picks which part of the HUD the rows below move and size."},
         {"hud_lock", "On: the chosen part cannot be moved by accident."},

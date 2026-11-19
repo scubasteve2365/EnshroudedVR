@@ -2,7 +2,12 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
-## Latest: 0.1.41 (2026-11-17), World scale third person only
+## Latest: 0.1.42 (2026-11-18), first person fixes and a reticle
+
+- First person Rebuilt Stereo works like third person (the rebuild used the menu's world scale). Right stick looks up and down in
+  pad first person. Reticle (HUD tab: Off / First person only / Always). RE_NOTES.md "0.1.42".
+
+## Before: 0.1.41 (2026-11-17), World scale third person only
 
 - First person is always life size; the menu's World scale comes back in third person. Game graphics settings apply in VR only
   after a restart (RE_NOTES.md "Steve's 0.1.40 run").

@@ -1670,3 +1670,24 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
 - hooks/view_resource_probe.cpp: in momotori's first person (pad style 1) the anchor's units per metre are 1 (life size); the
   menu's value is kept and used again in third person; the ini is not written. Log fork_world_scale_used on each change. RigB:
   scale 2.5 (pad style 2), view=PadFirst 1.0, view=PadThird 2.5; EnshroudedVR.ini still WorldScale=2.5.
+
+### 0.1.42 (2026-11-18): first person Rebuilt Stereo fixed, stick looks up and down in first person, reticle
+
+- First person Rebuilt Stereo (Steve: "doesn't quite work right"). Same-moment check in the pad's first person (realeye.py with
+  REALEYE_REQUEST="stereo=0|view=PadFirst"), before: splat stand 1.08 / turn 7.32 / walk 12.12 (realeye_fp2), near things doubled
+  (the altar's rim twice). Check modes 12 (the previous frame's world motion) and 13 (none) ruled out a one-frame offset. Cause:
+  since 0.1.41 the game draws first person at world scale 1, but the rebuild's eye separation (fork/fork_warp_scale.hpp
+  forkWarpWorldScale) still came from the menu's World scale (2.5). Fix: the hooks tell the layer the scale they draw with
+  (evrForkSetWarpWorldScale, layer/native_xr.hpp) whenever it changes; the menu no longer sets it. After (realeye_fp3): stand 0.41,
+  turn 0.97, walk 1.37. Third person after (realeye_tp): stand 0.44, turn 0.86, walk 0.97 (before 0.39 / 0.87 / 0.75; the grid
+  moved the same way, 0.97 to 1.10 walking: the scene, not the change; third person's scale path gives 2.5 as before).
+  Swinging was not scored.
+- Pad first person looks up and down with the right stick (Steve: "vertical head lock off"): hooks/root_camera_bridge.hpp anchor()
+  takes the game camera's pitch in pad style 1 (EVR_FORK_FIRST_PERSON_PITCH=0: level as before). Third person keeps Decoupled
+  pitch; the menu value is not changed or written. RigB mirror shots (2026-11-18\fp): stick up shows the sky, down the ground.
+- Reticle (fork/fork_reticle.hpp): the plain game shows none for melee (flat, mod off, Rusty Sword idle and with LT; Steve has no
+  ranged weapon on his bar, so ranged not checked). A dot straight ahead of the left eye at the distance under the middle of the
+  view (the kept left-eye depth's centre 3 x 3 texels, read one frame late, fork_splat.inl forkCopyCentre), drawn into both eyes
+  with momotori's dot, only during play and not while his motion-controller aim mark shows. Menu (HUD tab) "Reticle": Off / First
+  person only (default) / Always, live. RigB: fork_reticle distance 6.8 m ahead, 0.70 m looking down; the dot's two pictures sit
+  closer together far away and further apart near, as they should (2026-11-18\ret r0_zoom.png, r1_zoom.png).

@@ -38,6 +38,9 @@ def main():
     try:
         repro.start(os.environ.get("REALEYE_GAME", ""))   # e.g. dlss=Quality
         pc.request("stereo=0")   # Native: both eyes drawn, the check needs them
+        if os.environ.get("REALEYE_REQUEST"):   # e.g. view=PadFirst (first person)
+            pc.request(os.environ["REALEYE_REQUEST"].replace("|", chr(10)))
+            time.sleep(2)
         if os.environ.get("REALEYE_ROUTE"):   # e.g. face the altar's flame first (stand phase: an animated effect in view)
             for step in os.environ["REALEYE_ROUTE"].split("|"):
                 f.lab("pad", step)
@@ -70,8 +73,8 @@ def main():
             shutil.copy2(p, out)
         repro.stop()
         s.put_save_back()
-    names = ["mode1", "mode2", "mode3", "mode4", "mode5", "mode6", "mode7", "mode8", "mode9", "mode10", "mode11"]
-    label = {"mode1": "1 own warped", "mode2": "2 grid/guide (momotori)", "mode3": "3 own first", "mode4": "4 own + nearer", "mode5": "5 splat (0.1.31)", "mode6": "6 splat + step 7", "mode7": "7 splat + steps 7, 8", "mode8": "8 splat + steps 7, 8, 9", "mode9": "9 splat, Catmull-Rom reads", "mode10": "10 + effects from the drawn eye", "mode11": "11 9 + edge blend"}
+    names = ["mode1", "mode2", "mode3", "mode4", "mode5", "mode6", "mode7", "mode8", "mode9", "mode10", "mode11", "mode12", "mode13"]
+    label = {"mode1": "1 own warped", "mode2": "2 grid/guide (momotori)", "mode3": "3 own first", "mode4": "4 own + nearer", "mode5": "5 splat (0.1.31)", "mode6": "6 splat + step 7", "mode7": "7 splat + steps 7, 8", "mode8": "8 splat + steps 7, 8, 9", "mode9": "9 splat, Catmull-Rom reads", "mode10": "10 + effects from the drawn eye", "mode11": "11 9 + edge blend", "mode12": "12 9, previous frame motion", "mode13": "13 9, no world motion"}
     for i, (phase, a) in enumerate(marks[:-1]):
         b = marks[i + 1][1]
         sel = rows[a:b]

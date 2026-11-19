@@ -63,7 +63,7 @@ inline float motionFor(uint32_t eye, int64_t now) {
 // After the frame's eyes were copied and kept: the check, if this is its frame. Returns the log fields, empty if none.
 template <class Snapshot>
 std::string sameMomentCheck(EyeWarp* warp, const TransferImage& realRight, const Snapshot& snapshot, uint64_t frame, uint32_t eyes,
-                            const std::string& output, const XrPosef* worldMotion) {
+                            const std::string& output, const XrPosef* worldMotion, const XrPosef* prevMotion = nullptr) {
     const unsigned n = sameMomentEvery();
     if (!n || !warp || eyes != 3 || frame % n != 0) return {};
     if (!warp->keptThisFrame(0, frame) || warp->keptFrame(1) + 1 != frame) return {};
@@ -91,6 +91,19 @@ std::string sameMomentCheck(EyeWarp* warp, const TransferImage& realRight, const
             if (mode <= 11) warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-mode" + std::to_string(mode) + ".ppm", made);
             if (mode == 1) warp->writePpm(output + "/native-xr/same-" + std::to_string(frame) + "-real.ppm", real);
         }
+    }
+    // 2026-11-18, first person: mode 12 = mode 9 with the previous frame's world motion (a one-frame offset?), mode 13 = mode 9 with
+    // no world motion at all (the kept pose as drawn)
+    {
+        XrPosef prevAt = warp->keptView(1).pose;
+        if (prevMotion) prevAt = compose(*prevMotion, prevAt);
+        XrPosef noneAt = warp->keptView(1).pose;
+        const auto c12 = warp->checkMode(9, 1, realRight, snapshot.views[1], frames * motionGain(), false, &prevAt, nullptr, nullptr);
+        const auto c13 = warp->checkMode(9, 1, realRight, snapshot.views[1], frames * motionGain(), false, &noneAt, nullptr, nullptr);
+        o << ",\"mode12\":{\"mean\":" << c12.mean << ",\"off24\":" << c12.offShare << ",\"bright\":" << c12.bright << ",\"holes\":" << c12.holes << '}'
+          << ",\"mode13\":{\"mean\":" << c13.mean << ",\"off24\":" << c13.offShare << ",\"bright\":" << c13.bright << ",\"holes\":" << c13.holes << '}'
+          << ",\"prev_motion\":" << (prevMotion ? "true" : "false");
+        if (worldMotion) o << ",\"motion_xyz\":[" << worldMotion->position.x << ',' << worldMotion->position.y << ',' << worldMotion->position.z << "],\"motion_qy\":" << worldMotion->orientation.y;
     }
     ++checks;
     return o.str();

@@ -300,7 +300,14 @@ inline game::StableAnchor anchor(const Sample& s){
      before=lastYaw;}
     // Lowered while sneaking (controllerUiFixture::sneakView, 2026-10-22).
     if(viewDrop)height-=viewDrop();
-    game::StableAnchor a;a.root=s.stable.position;a.orientation=euler(lastYaw,0,0);a.cameraOffsetGameUnits={0,height,0};
+    // fork (scubasteve2365) 2026-11-18 (Steve: "first person with a gamepad: vertical head lock off"): in the pad's first person
+    // (pad style 1) the view also takes the game camera's up and down, so the right stick looks up and down as in third person
+    // with Decoupled pitch off. Third person and motion controllers keep the level view. EVR_FORK_FIRST_PERSON_PITCH=0: level.
+    float pitch=0;
+    {static const bool firstPitch=[]{char v[4]{};return !(GetEnvironmentVariableA("EVR_FORK_FIRST_PERSON_PITCH",v,sizeof v)==1&&v[0]=='0');}();
+     if(firstPitch&&game::padStyle.load()==1){const auto f=rotate(normalized(s.unshaken.orientation),{0,0,-1});pitch=std::asin(std::clamp(f.y,-1.f,1.f));
+        pitch=std::clamp(pitch,-1.4f,1.4f);}}
+    game::StableAnchor a;a.root=s.stable.position;a.orientation=euler(lastYaw,pitch,0);a.cameraOffsetGameUnits={0,height,0};
     return a;
 }
 // The third-person pad style with the pitch lock (2026-10-25): the game camera's place and its heading only - the view stays

@@ -175,3 +175,26 @@ bool recordSplat(VkCommandBuffer c, uint32_t eye, const TransferImage& runtime, 
     return true;
 }
 public:   // as before this file (fork_eye_warp_mode3.inl follows)
+// fork 2026-11-18, the reticle (fork/fork_reticle.hpp): the kept eye's depth at its middle (3 x 3 texels) into a small host buffer;
+// forkCentreMetres reads the last copy (one frame late) as the distance in tracked metres.
+VkBuffer forkCentreBuf{};VkDeviceMemory forkCentreMem{};float* forkCentreMap=nullptr;
+void forkCopyCentre(VkCommandBuffer c,uint32_t eye){
+    if(eye>1)return;auto& k=kept[eye];if(!k.depth||!k.depthWritten||k.depthWidth<4||k.depthHeight<4)return;
+    if(!forkCentreBuf){
+        VkBufferCreateInfo b{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};b.size=64;b.usage=VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+        vkCheck(v.vkCreateBuffer(v.device,&b,nullptr,&forkCentreBuf),"reticle buffer");VkMemoryRequirements req{};v.vkGetBufferMemoryRequirements(v.device,forkCentreBuf,&req);
+        forkCentreMem=v.allocate(req,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);vkCheck(v.vkBindBufferMemory(v.device,forkCentreBuf,forkCentreMem,0),"reticle memory");
+        void* m=nullptr;vkCheck(v.vkMapMemory(v.device,forkCentreMem,0,64,0,&m),"reticle map");forkCentreMap=static_cast<float*>(m);for(int i=0;i<9;++i)forkCentreMap[i]=0;
+    }
+    barrier(c,k.depth,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_ACCESS_TRANSFER_READ_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT);
+    VkBufferImageCopy r{};r.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};r.imageOffset={int32_t(k.depthWidth/2)-1,int32_t(k.depthHeight/2)-1,0};r.imageExtent={3,3,1};
+    v.vkCmdCopyImageToBuffer(c,k.depth,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,forkCentreBuf,1,&r);
+    barrier(c,k.depth,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_ACCESS_TRANSFER_READ_BIT,VK_ACCESS_SHADER_READ_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+}
+float forkCentreMetres()const{
+    if(!forkCentreMap)return 0;float raw=0;for(int i=0;i<9;++i){const float d=forkCentreMap[i];if(std::isfinite(d)&&d>raw)raw=d;}   // the nearest (reversed depth)
+    const float game=raw>1e-7f?nearPlane/raw:farDistance;const float m=std::min(game,farDistance)/forkWarpScale();
+    return std::clamp(m,0.3f,200.f);
+}
+public:
+

@@ -2,6 +2,7 @@
 #include <evr/native_xr_bridge.hpp>
 #include "../fork/fork_seq_capture.hpp"   // fork (scubasteve2365): alternate eye lab capture
 #include "../fork/fork_eye_snap.hpp"   // fork (scubasteve2365): the mod menu's Snapshot, both eyes at full size
+#include "../fork/fork_reticle.hpp"   // fork (scubasteve2365): the reticle
 #include "../fork/fork_hud_prompt.hpp"   // fork (scubasteve2365): HUD auto-hide keeps a whole button prompt
 #include <evr/capture_burst.hpp>
 #include <evr/stereo_transfer.hpp>
@@ -738,6 +739,7 @@ int createLiveNativeXr(VkInstance instance,VkPhysicalDevice physical,VkDevice de
                         const bool object=eyeMotion::takeObjectMotion(uint32_t(eye),objectImage,objectWidth,objectHeight);
                         st->warp->keep(cmd,uint32_t(eye),src,note.depth,e.layout,note.width,note.height,note.format,snapshot.views[eye],snapshot.frame,
                             object?objectImage:VK_NULL_HANDLE,objectWidth,objectHeight);
+                        if(eye==0&&::evr::fork::reticle::mode.load())st->warp->forkCopyCentre(cmd,0);   // fork: the reticle's distance (fork/fork_reticle.hpp)
                         const auto n=st->warp->keeps;
                         if(n<=2||n%1200==0)st->log->event("eye_warp_kept","\"frame\":"+std::to_string(snapshot.frame)+",\"eye\":"+std::to_string(eye)+",\"keeps\":"+std::to_string(n)+",\"depth\":"+handleText(note.depth)+
                             ",\"depth_size\":["+std::to_string(note.width)+','+std::to_string(note.height)+"],\"depth_format\":"+std::to_string(note.format)+",\"depth_layout\":"+std::to_string(e.layout)+",\"depth_usage\":"+std::to_string(e.usage));
@@ -792,6 +794,24 @@ int createLiveNativeXr(VkInstance instance,VkPhysicalDevice physical,VkDevice de
                  }}
                 // The aim mark: the aimed place as this eye sees it (the pose and field of view the eye image is
                 // submitted with), a dot there.
+                // fork (scubasteve2365) 2026-11-18: the reticle (fork/fork_reticle.hpp), straight ahead of the left eye at the distance
+                // of what is under the middle of the view, drawn into both eyes during play; not with momotori's aim mark.
+                {static uint64_t told=0;Vec3 tmp{};
+                 if(eye<2&&!aimMarkFailed.load()&&st->warp&&::evr::fork::reticle::wanted()&&!aimMarkNow(tmp)&&uiHudMode.load()==1&&GetTickCount64()-uiHudAt.load()<=1000)try{
+                    const auto& views=st->xr->pendingFrame().views;const auto& left=views[0].pose;
+                    const Quat q{left.orientation.x,left.orientation.y,left.orientation.z,left.orientation.w};
+                    const float d=st->warp->forkCentreMetres();
+                    if(d>0){
+                        const Vec3 f=rotate(q,Vec3{0,0,-1});const Vec3 point{left.position.x+f.x*d,left.position.y+f.y*d,left.position.z+f.z*d};
+                        const auto& view=views[eye];
+                        const auto place=aim::eyePlace(view.pose,view.fov.angleLeft,view.fov.angleRight,view.fov.angleUp,view.fov.angleDown,point,dst.width,dst.height);
+                        if(place.on){
+                            if(!st->eyeMark){st->eyeMark=std::make_unique<EyeMark>(st->xr->vk,st->xr->format);st->log->event("aim_mark_enabled","\"format\":"+std::to_string(st->xr->format));}
+                            st->eyeMark->record(cmd,dst,{place.x,place.y,place.radius,1.f},drawn);drawn=true;
+                            if(eye==0&&(told<4||++told%600==0)){if(told<4)++told;st->log->event("fork_reticle","\"distance_m\":"+std::to_string(d)+",\"pixel\":["+std::to_string(place.x)+","+std::to_string(place.y)+"],\"mode\":"+std::to_string(::evr::fork::reticle::mode.load()));}
+                        }
+                    }
+                 }catch(const std::exception& e){aimMarkFailed=true;st->log->event("fork_reticle_failed","\"reason\":"+jsonString(e.what()));}}
                 Vec3 aimed{};
                 if(eye<2&&!aimMarkFailed.load()&&aimMarkNow(aimed)){
                     try{
@@ -1053,6 +1073,10 @@ extern "C" __declspec(dllexport) int evrSetNativeXrStalePose(uint64_t frame,uint
 }
 // The world's motion under the tracking space from the last game frame to this one (hooks: alternateEyes::worldMotion),
 // for the refresh thread (drawRefresh). 0 taken, 1 refused, 2 no session.
+// fork (scubasteve2365) 2026-11-18: the world scale the game draws with now (hooks: 1 in the pad's first person since 0.1.41, else
+// the menu's World scale), for the eye rebuild's separation (fork/fork_warp_scale.hpp). The menu row alone gave 2.5 in first person.
+extern "C" __declspec(dllexport) void evrForkSetFirstPerson(int on) noexcept {::evr::fork::reticle::firstPerson=on?1:0;}   // fork: the reticle's First person only
+extern "C" __declspec(dllexport) void evrForkSetWarpWorldScale(float s) noexcept {if(std::isfinite(s)&&s>=0.25f&&s<=4.f)::evr::forkWarpWorldScale.store(s);}
 extern "C" __declspec(dllexport) int evrSetNativeXrWorldMotion(uint64_t frame,const XrPosef* motion,int64_t dt) noexcept
 {
     if(!liveNativeXr||!motion)return 2;auto& state=*liveNativeXr;
@@ -1653,7 +1677,7 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
         // The self-check of the third stage: on a frame that drew both eyes, every 120th, eye 1 made from eye 0 against eye 1 as drawn.
         if(state.warp&&!state.warpFailed&&::evr::fork::alt::sameMomentEvery())try{   // fork (scubasteve2365): same-moment check of modes 1, 2, 3, FORK_NOTES.md
             TransferImage real;real.image=xr.targets[1].images[snapshot.imageIndices[1]].image;real.width=xr.targets[1].width;real.height=xr.targets[1].height;real.format=xr.format;real.layout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-            const auto& wm=state.pendingMotion;const auto f=::evr::fork::alt::sameMomentCheck(state.warp.get(),real,snapshot,frame,eyes,output,wm.valid&&wm.frame==frame?&wm.perFrame:nullptr);if(!f.empty())state.log->event("fork_mode_check",f);
+            const auto& wm=state.pendingMotion;const auto f=::evr::fork::alt::sameMomentCheck(state.warp.get(),real,snapshot,frame,eyes,output,wm.valid&&wm.frame==frame?&wm.perFrame:nullptr,[&]()->const XrPosef*{const auto& m=state.motions[(frame-1)%state.motions.size()];return m.valid&&m.frame==frame-1?&m.perFrame:nullptr;}());if(!f.empty())state.log->event("fork_mode_check",f);
         }catch(const std::exception& e){state.log->event("fork_mode_check_failed","\"reason\":"+jsonString(e.what()));}
         if(state.warpCheck&&eyes==3&&state.warp&&!state.warpFailed&&++state.warpCheckFrames%state.warpCheckEvery==0&&state.warp->keptThisFrame(0,frame)&&state.warp->keptThisFrame(1,frame)){
             try{// EVR_EYE_WARP_CHECK_CAPTURE=N: the first N checks from EVR_EYE_WARP_CAPTURE_FROM also write the made and the drawn picture and their difference (x4, holes blue) as native-xr/check-<frame>-{made,drawn,diff}.ppm.

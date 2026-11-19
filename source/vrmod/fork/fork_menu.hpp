@@ -369,6 +369,9 @@ inline std::vector<Tab> enshroudedTabs() {
     t.push_back({"HUD", {
         choiceRow("hud_mode", "HUD", "Fork", "HudMode", {"Fixed", "Follows head", "Hidden"}, {"Fixed", "Head", "Hidden"}, 0,
                   "Fixed: the HUD stays in place in the room. Follows head: it moves with your view. Hidden: no HUD."),
+        choiceRow("reticle", "Reticle", "Fork", "Reticle", {"Off", "First person only", "Always"}, {"0", "1", "2"}, 1,
+                  "A small dot where you are looking, at the distance of what is there, so it does not look doubled. First person "
+                  "only (the default) shows it only in first person; Always also in third person. Hidden in menus. Changes at once."),
         choiceRow("hud_autofade", "Auto-fade HUD", "Fork", "HudAutoFade", {"Off", "On"}, {"0", "1"}, 0,
                   "On: the HUD fades out 5 s after its last change and comes back when something changes; button prompts stay. "
                   "Off: the HUD is always shown. Changes at once."),

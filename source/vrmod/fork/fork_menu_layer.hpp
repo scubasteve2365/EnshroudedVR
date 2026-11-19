@@ -10,6 +10,7 @@
 // The picture is drawn on the CPU (fork_menu_draw.hpp) and copied into the swapchain only when it changed, on the game
 // thread with the client's queue lock. Plain log: EnshroudedVR\logs\mod_menu.log. Settings: EVR_SETTINGS_INI, saved at
 // every change. [Environment] EVR_FORK_MENU=0 turns the whole menu off.
+#include "fork_reticle.hpp"
 #include "fork_warp_scale.hpp"   // the eye rebuild's world scale
 #include "fork_menu.hpp"
 #include "fork_menu_draw.hpp"
@@ -575,7 +576,8 @@ private:
             using Scale = void(*)(double);
             if (const Row* w = menu_.find("world_scale"))
             {   if (const auto set = hooks ? reinterpret_cast<Scale>(GetProcAddress(hooks, "evrForkSetWorldScale")) : nullptr) set(w->number);
-                if (w->number >= 0.25 && w->number <= 4.0) evr::forkWarpWorldScale.store(float(w->number));   // the eye rebuild's separation (include/evr/eye_warp.hpp)
+                // the eye rebuild's separation now follows the scale the game draws with (hooks: evrForkSetWarpWorldScale, 2026-11-18);
+                // here only before the hooks have told it (no world yet)
             }
         }
     }
@@ -800,6 +802,7 @@ private:
             const auto pace = self ? reinterpret_cast<Pace>(GetProcAddress(self, "evrSetAfwPacing")) : nullptr;
             if (pace && p->choice != pacingLive_) { const int r = pace(p->choice); pacingLive_ = p->choice; if (r == 1) say("Rebuilt Stereo pacing Fill: only in a game started in Alternate eye"); }
         }
+        if (const Row* r = menu_.find("reticle")) ::evr::fork::reticle::mode = r->choice;   // 2026-11-18: live (fork_reticle.hpp)
         if (const Row* a = menu_.find("hud_autofade")) {   // 2026-11-16: live, the layer's fade (fork_hud_prompt.hpp)
             HMODULE self = nullptr;
             GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&snapshot::busy), &self);
