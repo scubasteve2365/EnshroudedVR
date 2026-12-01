@@ -23,8 +23,7 @@ Enshrouded build 27063612 (RE_NOTES.md "Port to Enshrouded build 27063612"): mom
 - Every address of `hooks/` and `layer/` now belongs to the fork's port; a momotori merge would conflict on most of them. Take his
   fixes as cherry-picks of logic, never his address changes.
 - The build check is `include/evr/game_build.hpp` `supported()` (the header, or the critical signatures).
-- Old executables and the matcher's caches: RigB `C:\VRLab
-e\EnshroudedVR\exe` (not in git). For the next update: keep the
+- Old executables and the matcher's caches: RigB `C:/VRLab/re/EnshroudedVR/exe` (not in git). For the next update: keep the
   current exe before Steam replaces it, or fetch it with the Steam console's `download_depot` (manifest from Steam's depotcache).
 - Stage B (planned, after Steve plays again): each fixed address becomes a pattern scanned at start, file by file.
 
