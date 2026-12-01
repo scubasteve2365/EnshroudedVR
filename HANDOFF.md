@@ -2,7 +2,14 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
-## Latest: 0.1.43 (2026-12-01), Light test row for the cave lamp mismatch
+## Latest: 0.1.44 (2026-12-01), port to Enshrouded build 27063612 (independent of momotori)
+
+- The game update of 2026-12-01 (27054636 then 27063612) turned the mod off. Ported by the fork (FORK_NOTES.md "Independent since
+  0.1.44", RE_NOTES.md "Port to Enshrouded build 27063612"). RigB: VR runs, both eyes, Native and Rebuilt Stereo, third and first
+  person, HUD, menu. Still off: head visibility shader, shadow receiver / GI probe replacement shaders, two motion-controller
+  observers. Light test row kept for the cave test.
+
+## Before: 0.1.43 (2026-12-01), Light test row for the cave lamp mismatch
 
 - Steve's cave snap (2026-11-30): rock by a hanging lantern lit in the left eye, dark in the right, Rebuilt Stereo. Not
   reproduced on RigB outdoors (altar day and night). Saves load at the spawn point, so a cave save cannot bring RigB there.

@@ -11,6 +11,22 @@ changes momotori's code, so an upstream merge knows where to look.
 | `main` | Steve's mod: `upstream` plus the fork's changes. Started equal to upstream 0.9.22 (commit `8ce1559`, game build 26430625) |
 | feature branches | One per piece of work, merged into `main` when proven |
 
+## Independent since 0.1.44 (2026-12-01)
+
+Steve: "yeah, lets go independent". The fork ports game updates itself and no longer waits for momotori. The first port was
+Enshrouded build 27063612 (RE_NOTES.md "Port to Enshrouded build 27063612"): momotori's own carry-over tools
+(`vrmod/tools/match_functions.py`, `apply_rematch.py`) plus hand fixes, then structure checks live on RigB. Consequences:
+
+- `upstream` stays a mirror for reference. momotori's 0.9.23 to 0.9.27 are not merged; cherry-pick candidates: 0.9.23 freeze fix
+  and freeze recorder, 0.9.24 freeze at VR start and the mod's environment kept out of other programs, 0.9.25 DLSS model choice
+  and one hand untracked, 0.9.26 held items list, 0.9.27 VR with NVIDIA's presentation layer in the driver.
+- Every address of `hooks/` and `layer/` now belongs to the fork's port; a momotori merge would conflict on most of them. Take his
+  fixes as cherry-picks of logic, never his address changes.
+- The build check is `include/evr/game_build.hpp` `supported()` (the header, or the critical signatures).
+- Old executables and the matcher's caches: RigB `C:\VRLabe\EnshroudedVR\exe` (not in git). For the next update: keep the
+  current exe before Steam replaces it, or fetch it with the Steam console's `download_depot` (manifest from Steam's depotcache).
+- Stage B (planned, after Steve plays again): each fixed address becomes a pattern scanned at start, file by file.
+
 ## Rules
 
 1. New code (seated camera, mod menu, HUD panels, installer) goes in **new files**, under `source/vrmod/fork/` or a
