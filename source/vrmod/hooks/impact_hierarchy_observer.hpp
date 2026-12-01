@@ -21,8 +21,8 @@ inline void capture(uintptr_t sp,void* context,void* query,uint32_t bytes){
   if(bytes!=queryBytes||reinterpret_cast<uintptr_t>(query)!=sp+queryAt)throw std::runtime_error("impact hierarchy query ABI differs");
   const auto slots=read<std::array<uintptr_t,slotCount>>(reinterpret_cast<uintptr_t>(query));
   if(slots[0]!=reinterpret_cast<uintptr_t>(context)||!slots[slotImpact])throw std::runtime_error("impact hierarchy query identity missing");
-  const auto index=read<uint32_t>(slots[0]+8);if(!index||index>0x10265fe)throw std::runtime_error("impact entity index bounds");
-  const auto state=read<uintptr_t>(slots[0]),entityTable=read<uintptr_t>(state+0x830);const auto entity=read<uint32_t>(entityTable+uintptr_t(index-1)*16);
+  const auto index=read<uint32_t>(slots[0]+8);if(!index||index>0x1000000)throw std::runtime_error("impact entity index bounds");
+  const auto state=read<uintptr_t>(slots[0]),entityTable=read<uintptr_t>(state+0x838);const auto entity=read<uint32_t>(entityTable+uintptr_t(index-1)*16);
   const auto hierarchy=slots[slotHierarchy]?read<std::array<uint8_t,16>>(slots[slotHierarchy]):std::array<uint8_t,16>{};uint32_t root=entity,parent=0;
   if(slots[slotHierarchy]){std::memcpy(&parent,hierarchy.data(),4);std::memcpy(&root,hierarchy.data()+4,4);}
   const auto sequence=slots[slotSequence]?read<std::array<uint8_t,24>>(slots[slotSequence]):std::array<uint8_t,24>{};uint32_t sequenceId=0;std::memcpy(&sequenceId,sequence.data(),4);

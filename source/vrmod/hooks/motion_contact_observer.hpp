@@ -28,8 +28,8 @@ inline Snapshot snapshot(unsigned kind,void* arguments,void* vm){
  s.args=read<uintptr_t>(reinterpret_cast<uintptr_t>(arguments));s.table=read<uintptr_t>(v);s.data=read<uintptr_t>(v+0x10);s.scope=read<uintptr_t>(v+0x30);
  // Exact read-only equivalent of native 8d3490, called by startQuery.
  const auto task=read<uintptr_t>(s.scope);const auto index=read<uint32_t>(task+8);
- if(index>0x10265fe)throw std::runtime_error("contact task entity index outside diagnostic bound");
- if(index){const auto state=read<uintptr_t>(task);s.scopeEntity=read<uint32_t>(read<uintptr_t>(state+0x830)+uintptr_t(index-1)*16);}
+ if(index>0x1000000)throw std::runtime_error("contact task entity index outside diagnostic bound");
+ if(index){const auto state=read<uintptr_t>(task);s.scopeEntity=read<uint32_t>(read<uintptr_t>(state+0x838)+uintptr_t(index-1)*16);}
  for(unsigned i=0;i<counts[kind];++i){auto& a=s.values[i];a.id=read<uint32_t>(s.args+i*4);if(!a.id)continue;
   // Native code uses the low 16-bit slot and its 16-bit byte offset.
   a.descriptor=read<std::array<uint8_t,24>>(s.table+uintptr_t(a.id&0xffff)*24);

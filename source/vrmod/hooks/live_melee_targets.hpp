@@ -322,7 +322,7 @@ struct Record {uintptr_t layout=0,data=0;uint32_t row=0;bool valid=false;};
 inline Record record(uintptr_t address){
  std::array<uint8_t,0x38> raw{};Record r;if(!block(address,raw.data(),raw.size()))return r;
  std::memcpy(&r.layout,raw.data()+0x18,8);std::memcpy(&r.data,raw.data()+0x20,8);std::memcpy(&r.row,raw.data()+0x30,4);
- r.valid=r.layout&&r.data&&r.row<=0x10265fe;return r;
+ r.valid=r.layout&&r.data&&r.row<=0x1000000;return r;
 }
 // Once per tick of the local player's Actor, on the game's simulation thread.
 inline void tick(uintptr_t world,uint32_t local){
@@ -349,7 +349,7 @@ inline void tick(uintptr_t world,uint32_t local){
   // A slice of the World's entity map.
   std::array<uint8_t,0x58> map{};if(!block(world+0x148,map.data(),map.size()))throw std::runtime_error("live target entity map unreadable");
   uintptr_t bitmap=0,keys=0,values=0;uint64_t capacity=0;std::memcpy(&bitmap,map.data()+8,8);std::memcpy(&capacity,map.data()+0x10,8);std::memcpy(&keys,map.data()+0x28,8);std::memcpy(&values,map.data()+0x40,8);
-  if(!bitmap||!keys||!values||!capacity||capacity>0x101820||(capacity&(capacity-1)))throw std::runtime_error("live target entity map bounds");
+  if(!bitmap||!keys||!values||!capacity||capacity>0x100000||(capacity&(capacity-1)))throw std::runtime_error("live target entity map bounds");
   if(cursor>=capacity){cursor=0;++fullScans;layouts.clear();
    if(censusLogs<4||fullScans%500==0){++censusLogs;
     logFile->event("live_targets_census","\"full_scans\":"+std::to_string(fullScans)+",\"entities_within_60m\":"+std::to_string(census.entities)+",\"health\":"+std::to_string(census.health)+

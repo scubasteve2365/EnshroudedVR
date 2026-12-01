@@ -17,8 +17,8 @@ inline Owner owner(void* scope){
  const auto root=rootCamera::snapshot();if(!root.entity||read<uint32_t>(slots[9]+4)!=root.entity)return o;
  uint32_t seq=read<uint32_t>(slots[13]);if(!seq)return o;
  const auto state=read<uintptr_t>(slots[0]),world=read<uintptr_t>(state+0x30);const auto actor=actionSequenceObserver::forWorld(world,root.entity);if(!actor.active||actor.sequence!=seq)return o;
- const auto index=read<uint32_t>(slots[0]+8);if(!index||index>0x10265fe)throw std::runtime_error("owned Impact VM entity index");
- o.query=q;o.world=world;o.root=root.entity;o.item=read<uint32_t>(slots[10]+8);o.entity=read<uint32_t>(read<uintptr_t>(state+0x830)+uintptr_t(index-1)*16);o.event=read<std::array<uint8_t,24>>(slots[13]);o.impact=read<std::array<uint8_t,20>>(slots[17]);
+ const auto index=read<uint32_t>(slots[0]+8);if(!index||index>0x1000000)throw std::runtime_error("owned Impact VM entity index");
+ o.query=q;o.world=world;o.root=root.entity;o.item=read<uint32_t>(slots[10]+8);o.entity=read<uint32_t>(read<uintptr_t>(state+0x838)+uintptr_t(index-1)*16);o.event=read<std::array<uint8_t,24>>(slots[13]);o.impact=read<std::array<uint8_t,20>>(slots[17]);
  if(!world||o.item!=actor.usedItem||read<uint32_t>(slots[9])!=root.entity)return {};return o;
 }
 inline std::string labels(const Owner& o){return "\"world\":"+hex(o.world)+",\"entity\":"+std::to_string(o.entity)+",\"root\":"+std::to_string(o.root)+",\"item\":"+std::to_string(o.item)+",\"scope\":"+hex(o.query)+",\"event_bytes\":"+jsonString(nativeImpactComponents::asHex(o.event))+",\"impact_bytes\":"+jsonString(nativeImpactComponents::asHex(o.impact));}

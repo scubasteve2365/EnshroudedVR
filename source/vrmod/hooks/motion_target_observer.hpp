@@ -23,7 +23,7 @@ inline void capture(void* context,void* query,uint32_t bytes){
  const unsigned health=read<uint16_t>(slots[11]);if(health>=nativeImpactComponents::componentCapacity)throw std::runtime_error("target Health type outside bounds");
  std::lock_guard<std::mutex> lock(mutex);if(!scans.count(world)&&scans.size()>=4)return;auto& scan=scans[world];if(scan.complete)return;
  const auto map=world+0x148,bitmap=read<uintptr_t>(map+8),keys=read<uintptr_t>(map+0x28),values=read<uintptr_t>(map+0x40);const auto capacity=read<uint64_t>(map+0x10);
- if(!bitmap||!keys||!values||!capacity||capacity>0x101820||(capacity&(capacity-1)))throw std::runtime_error("target World map bounds");
+ if(!bitmap||!keys||!values||!capacity||capacity>0x100000||(capacity&(capacity-1)))throw std::runtime_error("target World map bounds");
  if(!scan.capacity){
   scan.healthType=nativeImpactComponents::componentType(world,health);scan.healthAttribute=nativeAttributes::lookup(slots[3],0x8eb84995);
   if(scan.healthType.qualifiedName!="keen::ecs::Health"||scan.healthType.bytes!=68||scan.healthAttribute.name!="Health")throw std::runtime_error("target Health runtime identity differs");

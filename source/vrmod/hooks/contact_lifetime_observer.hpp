@@ -21,7 +21,7 @@ inline Presence presence(uintptr_t world,uint32_t entity){
  const auto map=world+0x148;
  const auto header=read<std::array<uintptr_t,11>>(map);
  const auto bitmap=header[1],capacity=header[2],keys=header[5],values=header[8];uint32_t count=0;std::memcpy(&count,reinterpret_cast<const uint8_t*>(header.data())+0x54,4);
- if(!world||!entity||!bitmap||!keys||!values||!capacity||capacity>0x101820||(capacity&(capacity-1))||count>capacity)throw std::runtime_error("lifetime presence map bounds");
+ if(!world||!entity||!bitmap||!keys||!values||!capacity||capacity>0x100000||(capacity&(capacity-1))||count>capacity)throw std::runtime_error("lifetime presence map bounds");
  Presence out;out.capacity=capacity;out.count=count;out.counter=read<uint32_t>(world+0x4c0);out.worldKind=read<uint8_t>(world+8);
  auto bucket=uint64_t(nativeImpactComponents::hashEntity(entity))&(capacity-1);bool stopped=false;
  for(uint64_t n=0;n<capacity;++n){

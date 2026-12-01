@@ -1738,3 +1738,41 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
   setting 0 lent true / atlas lent true, 1 true / false, 3 false / false. Same-frame MAD 6.27 / 4.43, 5.56 / 3.71, 4.88 / 5.89
   (foliage noise, no lamps here: not a verdict).
 - The snapshot .txt now has "this frame: left eye drawn, right eye rebuilt" (or the other way, or both drawn).
+
+### Port to Enshrouded build 27063612 (2026-12-01, fork 0.1.44; Steve: "lets go independent")
+
+- Game update: Steam build 26430625 (enshrouded.exe 5d9ef2f140b8...) to 27054636 (9dc2f50dbc4e..., 07:52) to 27063612 (20f1d447dffb...,
+  TimeDateStamp 1796136902, SizeOfImage 0x2a7c000). 0.1.43 on RigA said "Off: this version of the game is not the one the mod was made
+  for" (the build gate). momotori had no port yet (his latest 0.9.27, 2026-11-24, for 26430625).
+- Old exe for the comparison: Steam console `download_depot 1203620 1203621 7226436020230696061 2394347199373614354` (manifest from
+  RigB's depotcache, dated with the old install); exact sha256. Kept in C:\VRLab\re\EnshroudedVR\exe (also 27054636 and 27063612, the
+  matcher caches and reports). The rest of the 29.5 GB download deleted (CLEANUP_LOG).
+- Addresses: momotori's tools/match_functions.py + apply_rematch.py, hooks and layer: 837 addresses, 195 patterns rebuilt; hooks 395 of
+  421 sites matched (the rest structure offsets). By hand: 10 in-function patterns whose bytes changed (fog camera load rbp+0x2b6a8 ->
+  0x2b6e8, vfx gates, transparent constants rbp+0x3fd0 -> 0x3fe0 and rows 0x4840 -> 0x4850, UI sender 0x47d4e0 -> 0x480af0, bow spawn),
+  3 call-byte arrays, 34 call sites / tables the tool does not scan (struct-initializer arrays: stable frustum callers, view collectors
+  0x1e1ba0 -> 0x1e40f0 and 0x1bc810 -> 0x1beb00, attachment callers, vfx model callers, ...), and literals the tool took for addresses
+  (bounds 0x1000000 and 0x100000, 0x7d0000, settings offset 0x34088) put back.
+- Structure changes found live (RigB, each with a log line or dump; the build check passes, the hook then fails on its own check):
+  | Object | 26430625 | 27063612 | How found |
+  |---|---|---|---|
+  | ECS query task state: tick / entity tables | +0x820 / +0x830 | +0x828 / +0x838 | EVR_LAYOUT_DUMP=1 state dump (root camera "invalid entity/tick table"); both tried in root_camera, +8 in 10 observers |
+  | Graphics backend: instance / physical / device | +0x778 / 0x780 / 0x788 | +0x788 / 0x790 / 0x798 | layer create_device against game_session_queue_lease (the instance was read as the device) |
+  | Backend device context {device, physical, -, platform} | +0x15e8 | +0x1600 | fork_backend_layout / fork_backend_platform scans |
+  | Platform queue table / count | +0xdd0 / 0xdd8 | +0xdd8 / 0xde0 | fork_backend_platform |
+  | Render owner (View+0): settings bytes, scene, view, pools, marker, resolution | 0x84, 0x98, 0xa0, 0xa8, 0xd8, 0xe8; size 0xf8 | 0x8c, 0xa0, 0xa8, 0xb0, 0xe0, 0xf0; size 0x100 | fork_owner_dump (width/height/scale unchanged at 0x1c/0x20/0x24) |
+  | View head 0x30..0xf0 | config 0xc4, light/decal/second/fog capacities 0xc4/0xc8/0xcc/0xd0, DoF request 0x6c | +0xc: 0xd0, 0xd0/0xd4/0xd8/0xdc, 0x78 | factory 0x106d40 and constructor 0xfdb10 diff; crash in the factory, then "point light capacities differ" |
+  The rest of the View (0x240.., lights 0x570.., counters 0xb50.., 0xf28, 0xfa0, 0x1110..) and the size 0x1140 are unchanged (votes of
+  the old instructions' displacements against the same instructions in the new build).
+- Build check: include/evr/game_build.hpp supported(): the header of 27063612, or three critical signatures at their places (render
+  0x12dd90, eye projection 0x11bc70, clustered lights 0x67980). Used by the loader, the layer and the hooks (14 places).
+- RigB result (27063612, Steve's ini, null driver, night): VR starts, both eyes drawn; Native 24.9 / 25.2 XR fps, Rebuilt Stereo 41.4 /
+  41.6 (eye 4200 x 3652 at RenderScale 1.0); third and first person; HUD layer captured; mod menu opens and closes with input held back;
+  Light test row present. Same-frame MAD 2.0 to 2.2 in all four (docs/port_27063612/*.jpg).
+- Still off (the hook's own check refuses; the feature stays out, the rest runs):
+  head_visibility (the game's culling shader changed: sha256 no longer 79a390a3...; hides the head for hands-only/first person with
+  motion controllers), the shadow receiver and GI probe replacement shaders (the game's shaders changed; the game's own are used, as in
+  flat), hit_event_intake and input_shadow (motion-controller melee/inputs). Already off in 26430625 too: water_feedback, input_sender_copy,
+  input_picking, terrain_ready and download_feedback diagnostics. Not checked: Quest / Virtual Desktop, water, building, menus inside the
+  game, long sessions.
+- RigB trap again: the session shell is elevated; the game and SteamVR must start through explorer.exe.

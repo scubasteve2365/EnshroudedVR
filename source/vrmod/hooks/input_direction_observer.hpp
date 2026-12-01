@@ -46,8 +46,8 @@ __declspec(noinline) void __fastcall convert(const void* quaternion,void* matrix
                 throw std::runtime_error("movement query arguments mismatch");
             const auto state=read<uintptr_t>(slots[0]);const auto query=read<uint32_t>(slots[0]+8);
             if(!state||!query)throw std::runtime_error("movement query context missing");
-            const auto entities=read<uintptr_t>(state+0x830);
-            if(!entities||query>0x10265fe)throw std::runtime_error("movement entity table bounds");
+            const auto entities=read<uintptr_t>(state+0x838);
+            if(!entities||query>0x1000000)throw std::runtime_error("movement entity table bounds");
             const auto entity=read<uint32_t>(entities+uintptr_t(query-1)*16);
             rootCamera::Sample local;
             {std::lock_guard<std::mutex> lock(rootCamera::mutex);local=rootCamera::latest;}
@@ -60,7 +60,7 @@ __declspec(noinline) void __fastcall convert(const void* quaternion,void* matrix
             const auto flags=read<uint32_t>(playerState+0x34);
             inputHeadIdle::observeState(entity,flags,slots[9],slots[2]);
             if(!logThis)return;
-            const auto tickTable=read<uintptr_t>(state+0x820);
+            const auto tickTable=read<uintptr_t>(state+0x828);
             const auto tick=tickTable?read<uint32_t>(tickTable+uintptr_t(query-1)*4):0;
             const auto inputMode=read<uint8_t>(input+game::playerInputMode),mask=read<uint8_t>(input+game::playerInputMask);
             const auto mat=read<std::array<float,12>>(reinterpret_cast<uintptr_t>(matrix));

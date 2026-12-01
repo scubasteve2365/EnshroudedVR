@@ -60,7 +60,7 @@ inline void capture(void* context){
     const auto values=read<std::array<uintptr_t,20>>(reinterpret_cast<uintptr_t>(context));
     const auto task=values[0],state=read<uintptr_t>(task);const auto query=read<uint32_t>(task+8);
     if(!state||!query)throw std::runtime_error("equipment observation lacks task entity");
-    const auto entity=read<uint32_t>(read<uintptr_t>(state+0x830)+uintptr_t(query-1)*16);
+    const auto entity=read<uint32_t>(read<uintptr_t>(state+0x838)+uintptr_t(query-1)*16);
     rootCamera::Sample camera;try{camera=rootCamera::snapshot();}catch(...){if(otherWorldsPass)return;throw;}   // the mod without VR: the local player is not known yet
     if(entity!=camera.entity){other(entity,camera.entity,values);return;}
     // Native c0160/c46f0 unwrap the public RenderScene at +70. This is

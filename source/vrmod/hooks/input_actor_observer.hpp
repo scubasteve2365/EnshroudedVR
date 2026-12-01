@@ -55,8 +55,8 @@ inline void begin(uintptr_t sp,void* context,void* query,uint32_t bytes) noexcep
   const auto slots=read<std::array<uintptr_t,46>>(reinterpret_cast<uintptr_t>(query));
   if(slots[0]!=reinterpret_cast<uintptr_t>(context)||!slots[7])return;
   const auto state=read<uintptr_t>(slots[0]);const auto index=read<uint32_t>(slots[0]+8);
-  if(!state||!index||index>0x10265fe)return;
-  const auto entities=read<uintptr_t>(state+0x830);if(!entities)return;
+  if(!state||!index||index>0x1000000)return;
+  const auto entities=read<uintptr_t>(state+0x838);if(!entities)return;
   const auto entity=read<uint32_t>(entities+uintptr_t(index-1)*16);
   rootCamera::Sample local;{std::lock_guard<std::mutex> lock(rootCamera::mutex);local=rootCamera::latest;}
   if(!local.number||GetTickCount64()-local.milliseconds>1000||entity!=local.entity)return;
@@ -124,14 +124,14 @@ inline std::mutex mutex;inline std::map<uintptr_t,unsigned> counts;inline std::a
 inline void record(uintptr_t caller,uintptr_t callerRsp,void* context,void* query,uint32_t bytes,bool localOnly=true) noexcept {
     try{
         const auto q=reinterpret_cast<uintptr_t>(query),ctx=reinterpret_cast<uintptr_t>(context);
-        {const auto st=read<uintptr_t>(ctx);const auto ix=read<uint32_t>(ctx+8);const auto table=st?read<uintptr_t>(st+0x830):0;
+        {const auto st=read<uintptr_t>(ctx);const auto ix=read<uint32_t>(ctx+8);const auto table=st?read<uintptr_t>(st+0x838):0;
          const uint32_t id=table&&ix?read<uint32_t>(table+uintptr_t(ix-1)*16):0;rootCamera::Sample local;
          if(localOnly&&(!rootCamera::trySnapshot(local)||!local.entity||id!=local.entity))return;}   // the local player's iteration only
         if(!read<uintptr_t>(read<uintptr_t>(ctx)+0x30)&&!knownWorld.load())return;   // wait for a world to name the types with
         unsigned n=0;{std::lock_guard<std::mutex> lock(mutex);n=counts[caller]++;}if(n>=3)return;
         std::ostringstream out;out<<"\"caller\":"<<hex(caller-baseAddress)<<",\"sample\":"<<n<<",\"bytes\":"<<bytes<<",\"query_minus_rsp\":"<<hex(q-callerRsp);
         const auto state=read<uintptr_t>(ctx);const auto index=read<uint32_t>(ctx+8);uint32_t entity=0;uintptr_t world=0;
-        try{const auto entities=read<uintptr_t>(state+0x830);if(entities&&index)entity=read<uint32_t>(entities+uintptr_t(index-1)*16);}catch(...){}
+        try{const auto entities=read<uintptr_t>(state+0x838);if(entities&&index)entity=read<uint32_t>(entities+uintptr_t(index-1)*16);}catch(...){}
         try{world=read<uintptr_t>(state+0x30);}catch(...){}
         if(world)knownWorld=world;else world=knownWorld.load();   // a task without the world capability: the one seen elsewhere
         out<<",\"entity\":"<<entity<<",\"task_world\":"<<hex(world);
@@ -252,8 +252,8 @@ __declspec(noinline) bool __fastcall advance(void* context,void* query,uint32_t 
             if(slots[0]!=reinterpret_cast<uintptr_t>(context)||!slots[slotInput]||!slots[slotBaseActor]||!slots[slotActor]||!slots[slotPlayerState])
                 throw std::runtime_error("final actor query identity changed");
             const auto state=read<uintptr_t>(slots[0]);const auto index=read<uint32_t>(slots[0]+8);
-            if(!state||!index||index>0x10265fe)throw std::runtime_error("final actor query bounds");
-            const auto entities=read<uintptr_t>(state+0x830),ticks=read<uintptr_t>(state+0x820);
+            if(!state||!index||index>0x1000000)throw std::runtime_error("final actor query bounds");
+            const auto entities=read<uintptr_t>(state+0x838),ticks=read<uintptr_t>(state+0x828);
             if(!entities)throw std::runtime_error("final actor entity table absent");
             const auto entity=read<uint32_t>(entities+uintptr_t(index-1)*16);
             rootCamera::Sample local;{std::lock_guard<std::mutex> lock(rootCamera::mutex);local=rootCamera::latest;}

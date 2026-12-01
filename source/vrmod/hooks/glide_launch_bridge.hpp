@@ -56,8 +56,8 @@ __declspec(noinline) void* __fastcall rotateBasis(void* output,const void* quate
             if(!slots[0]||!slots[actorSlot]||!slots[transformSlot]||reinterpret_cast<uintptr_t>(quaternion)!=slots[transformSlot]+0x18)
                 throw std::runtime_error("glider quaternion/query identity differs");
             const auto state=read<uintptr_t>(slots[0]);const auto index=read<uint32_t>(slots[0]+8);
-            if(!state||!index||index>0x10265fe)throw std::runtime_error("glider query bounds");
-            const auto entities=read<uintptr_t>(state+0x830),ticks=read<uintptr_t>(state+0x820);
+            if(!state||!index||index>0x1000000)throw std::runtime_error("glider query bounds");
+            const auto entities=read<uintptr_t>(state+0x838),ticks=read<uintptr_t>(state+0x828);
             if(!entities)throw std::runtime_error("glider entity table missing");
             const auto entity=read<uint32_t>(entities+uintptr_t(index-1)*16),tick=ticks?read<uint32_t>(ticks+uintptr_t(index-1)*4):0;
             Input v;{std::lock_guard<std::mutex> lock(mutex);const auto i=inputs.find(slots[actorSlot]);if(i!=inputs.end())v=i->second;}
