@@ -203,7 +203,10 @@ inline void startEyeSnap(std::function<void(const std::string&)> say) {
                     std::ifstream ini(modFolder() + L"\\EnshroudedVR.ini");
                     std::string line, stereo = "Native";
                     while (std::getline(ini, line)) if (line.rfind("AlternateEyes=1", 0) == 0) stereo = "Rebuilt Stereo";
-                    info << "Stereo: " << stereo << " (EnshroudedVR.ini AlternateEyes)\n\n";
+                    info << "Stereo: " << stereo << " (EnshroudedVR.ini AlternateEyes)\n";
+                    std::string rebuilt;   // 2026-11-30: which eye this frame rebuilt (fork_eye_snap.hpp writes it)
+                    std::ifstream(dir + L"\\eyesnap-rebuilt.txt") >> rebuilt;
+                    info << "this frame: " << (rebuilt == "left" ? "right eye drawn, left eye rebuilt" : rebuilt == "right" ? "left eye drawn, right eye rebuilt" : "both eyes drawn") << "\n\n";
                 }
                 info << "[mod settings: EnshroudedVR\\EnshroudedVR.ini]\n";
                 { std::ifstream ini(modFolder() + L"\\EnshroudedVR.ini"); info << ini.rdbuf() << "\n"; }

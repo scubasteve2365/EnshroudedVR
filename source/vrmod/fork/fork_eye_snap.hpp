@@ -70,6 +70,8 @@ inline void writeLater(evr::Vulkan* v, std::string dir) {
         }
         startup::line(std::string("eye snapshot written (") + (eyes[0].rebuilt || eyes[1].rebuilt ? "Rebuilt Stereo, one eye rebuilt" : "both eyes drawn") + "), " +
                       std::to_string(eyes[0].w) + " x " + std::to_string(eyes[0].h));
+        // 2026-11-30: which eye this frame rebuilt, for the snapshot's .txt (fork_snapshot.hpp)
+        std::ofstream(dir + "/eyesnap-rebuilt.txt") << (eyes[0].rebuilt ? "left" : eyes[1].rebuilt ? "right" : "none");
         freeEyes(*v);   // the buffers are not kept (about 40 MB an eye)
         mask = 0;
         ++done;

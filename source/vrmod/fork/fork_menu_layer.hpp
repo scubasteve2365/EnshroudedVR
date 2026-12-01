@@ -773,6 +773,11 @@ private:
         for (const auto& l : lines) {
             const auto eq = l.find('=');
             if (eq == std::string::npos) continue;
+            if (l.substr(0, eq) == "eyesnap") {   // 2026-11-30 lab: the menu's Snapshot (both eyes of one frame) without key presses
+                snapshot::startEyeSnap([this](const std::string& s) { say(s); });
+                say("lab request: eyesnap");
+                continue;
+            }
             Row* r = menu_.find(l.substr(0, eq));
             if (!r || !loadText(*r, l.substr(eq + 1))) { say("lab request refused: " + l); continue; }
             save(*r);

@@ -1691,3 +1691,29 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
   with momotori's dot, only during play and not while his motion-controller aim mark shows. Menu (HUD tab) "Reticle": Off / First
   person only (default) / Always, live. RigB: fork_reticle distance 6.8 m ahead, 0.70 m looking down; the dot's two pictures sit
   closer together far away and further apart near, as they should (2026-11-18\ret r0_zoom.png, r1_zoom.png).
+
+### Steve's Rebuilt Stereo mismatch in a lantern-lit cave (2026-11-30, RigA snap, 0.1.42; RigB repro not reached yet)
+
+- Steve: "There is some mismatched shaders when in rebuilt stereo". One snapshot pair fetched (`lab.py EnshroudedVR riga_snaps
+  "EnshroudedVR\snaps"`; the default folder vrlab_snaps is empty): snap-20261130-213550, Rebuilt Stereo, eye 4228 x 3676, his
+  settings that start: DLSS Performance, shadows Low, point light shadows Low, dynamic GI Performance, reflections Performance,
+  SSAO off. A mine/cave lit by a hanging lantern (docs/riga_runs/0.1.42/steve_cave/pair_quarter.jpg).
+- What differs (left_wall_L_vs_R.jpg, the right eye shifted 45 px for parallax): the rock face left of and above the lantern
+  is lit orange in the left eye and dark in the right eye, a large soft-edged area; the right wall matches. eye_mismatch.py on
+  the whole pair: MAD median 2.48, p90 5.37. Lighting from the lantern (its point-light shadow or the indirect light), not a
+  texture or material. Which eye that frame drew is not recorded in the 0.1.42 .txt (added in the lab build, see below).
+- RigB, 0.1.42 and the lab build, Steve's altar: no mismatch outside. Same-frame pairs (new lab request `eyesnap=1`, the menu's
+  Snapshot; `fork/light_mismatch.py snaps`) at sunrise, MAD median per pair: Native 3.11 / 3.37 / 3.59 / 4.37 / 4.36 / 4.04,
+  Rebuilt Stereo 3.93 / 4.24 / 4.58 / 3.78 / 3.91 / 3.84 (foliage motion dominates; no Rebuilt-only area). At night by the
+  altar flame (sequential per-eye captures, `light_mismatch.py`, noisy with the flame's flicker): Rebuilt 1.3 to 3.9, Native
+  1.3 to 3.7, no persistent area. So far it needs an enclosed space lit by a placed light.
+- Candidates read in the code (not tested yet): in a frame that draws the right eye only, the right eye borrows the left eye's
+  many-lights shadow object (point-light shadow atlas, View+0xf28), streaming, fog and exposure (view_resource_probe.cpp
+  afwShareLeft, EVR_AFW_SHARE_LEFT=0 / EVR_SHARE_MANY_LIGHT_SHADOWS=0 switch them off); each eye keeps its own dynamic GI
+  object, updated only in its own frames, so any GI schedule on the game's frame number would see one parity per eye (as the
+  shadow cascades did, fork_shadow_frame). A/B of those switches needs the cave.
+- RigB trap found tonight: this session's shell runs elevated. A game started from it is elevated too, and the Vulkan loader
+  (1.4.357) then ignores VK_LAYER_PATH, so the mod's layer never loads ("the mod's Vulkan layer did not prepare OpenXR", no
+  vulkan.jsonl, the game's enshrouded.log lists no VK_LAYER_EVR_diagnostic). SteamVR started elevated gives xrCreateInstance -2
+  to an unelevated game. Fix used: start SteamVR and the game through explorer.exe (unelevated), then `lab.py launch` (claims
+  RigB, "already running") and the pad sequence of to_game.py.
