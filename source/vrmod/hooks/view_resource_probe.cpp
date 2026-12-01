@@ -1592,6 +1592,11 @@ inline const bool shareStreaming=[]{char v[8]{};return GetEnvironmentVariableA("
 // eye's frame the left eye's objects are idle (the left View is not drawn), and each object is still updated once a
 // frame. EVR_AFW_SHARE_LEFT=0: as before.
 inline const bool afwShareLeft=[]{char v[8]{};return GetEnvironmentVariableA("EVR_AFW_SHARE_LEFT",v,sizeof v)!=1||v[0]!='0';}();
+// fork (scubasteve2365) 0.1.43, the menu's "Light test" (Steve 2026-11-30: a lantern-lit cave, the rock by the lamp lit in one eye
+// and dark in the other, Rebuilt Stereo only). Live, only on frames that draw the right eye alone: bit 1 = the right eye keeps its
+// own point-light shadow atlas (View+0xf28, not the left eye's), bit 2 = it takes none of the left eye's objects (as
+// EVR_AFW_SHARE_LEFT=0: streaming, point-light shadows, fog, exposure). Native frames are not touched. Log fork_light_test.
+inline std::atomic<int> forkLightTest{0};
 struct StreamingLend {uintptr_t view=0,own=0;bool lent=false;
     StreamingLend(uintptr_t to,uintptr_t left,bool want){if(!want||!to||!left)return;
         try{own=read<uintptr_t>(to+layout::viewStreaming);const auto l=read<uintptr_t>(left+layout::viewStreaming);
@@ -2138,7 +2143,9 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
             struct ExposurePair{explicit ExposurePair(uintptr_t from,uintptr_t to){eyeExposure::source=from;eyeExposure::target=to;}
                 ~ExposurePair(){eyeExposure::source=0;eyeExposure::target=0;}};
             std::optional<ExposurePair> exposurePair;
-            const bool leftShared=(liveFrame.eyeMask&1)||(afwShareLeft&&alternateEyes::requested&&liveFrame.eyeMask==2);
+            const bool rightAlone=alternateEyes::requested&&liveFrame.eyeMask==2;
+            const int lightTest=forkLightTest.load();
+            const bool leftShared=(liveFrame.eyeMask&1)||(afwShareLeft&&rightAlone&&!(lightTest&2));
             if(eye==1&&eyeExposure::enabled&&leftShared)try{
                 const auto from=read<uintptr_t>(pair.created[0]+layout::viewPost),to=read<uintptr_t>(pair.created[1]+layout::viewPost);
                 if(from&&to&&from!=to)exposurePair.emplace(from,to);
@@ -2147,7 +2154,9 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
             // The right eye draws with the left eye's View streaming object (StreamingLend above).
             {const cpuTiming::Span eyeTimed(eye?cpuTiming::Eye1:cpuTiming::Eye0);
              streamingLend.emplace(eye==1?pair.created[1]:0,pair.created[0],shareStreaming&&eye==1&&leftShared);
-             shadowLend.emplace(eye==1?pair.created[1]:0,pair.created[0],viewManyLightShadows,shareManyLightShadows&&eye==1&&leftShared);
+             shadowLend.emplace(eye==1?pair.created[1]:0,pair.created[0],viewManyLightShadows,shareManyLightShadows&&eye==1&&leftShared&&!(rightAlone&&(lightTest&1)));
+             {static int toldTest=-1;static unsigned toldLines=0;if(eye==1&&rightAlone&&lightTest!=toldTest&&toldLines<64){toldTest=lightTest;++toldLines;
+                 logFile->event("fork_light_test","\"setting\":"+std::to_string(lightTest)+",\"left_objects_lent\":"+(leftShared?"true":"false")+",\"shadow_atlas_lent\":"+(shadowLend->lent?"true":"false")+",\"frame\":"+std::to_string(liveFrame.frame));}}
              {static std::atomic<uint64_t> shadowLends{0};if(shadowLend->lent){const auto n=++shadowLends;if(n<=3||n%1800==0)logFile->event("eye_many_light_shadows_lent","\"serial\":"+std::to_string(pair.serial)+
                  ",\"lends\":"+std::to_string(n)+",\"own\":"+hex(shadowLend->own)+",\"left\":"+hex(read<uintptr_t>(pair.created[1]+viewManyLightShadows)));}
               else if(shareManyLightShadows&&eye==1){static std::atomic<unsigned> notLent{0};if(notLent.fetch_add(1)<3)logFile->event("eye_many_light_shadows_not_lent","\"serial\":"+std::to_string(pair.serial)+
@@ -5088,6 +5097,8 @@ extern "C" __declspec(dllexport) void evrForkSetThirdPerson(int third) noexcept 
 extern "C" __declspec(dllexport) void evrForkSetWorldScale(double s) noexcept {if(s>=0.25&&s<=4.0)evr::fork::worldScale=s;}
 // fork (scubasteve2365) 0.1.7: Stereo switched during play. Only where the world started with the eye-skip policy that the
 // alternate eye needs (desktopSkip); -1 otherwise (then it applies at the next start). FORK_NOTES.md
+// fork 0.1.43: the menu's "Light test" row (forkLightTest above), live.
+extern "C" __declspec(dllexport) void evrForkSetLightTest(int v) noexcept {forkLightTest=std::clamp(v,0,3);}
 extern "C" __declspec(dllexport) int evrForkSetAlternateEyes(int on) noexcept {
     if(!desktopSkip)return -1;
     alternateEyes::requested=on!=0;

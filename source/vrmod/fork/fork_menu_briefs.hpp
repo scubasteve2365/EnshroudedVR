@@ -29,6 +29,7 @@ inline const std::unordered_map<std::string, std::string>& briefs() {
         {"vr_performance", "Lowers the costly game graphics for the best frame rate. Next start."},
         {"dlss_preset", "Which DLSS model each eye uses. K: a little steadier leaves, same cost. E: about 13% faster. Next start."},
         {"stereo", "Native draws both eyes every frame (best picture). Rebuilt Stereo draws one and rebuilds the other (much faster)."},
+        {"light_test", "Test: which eye's lamp shadows the right eye uses in Rebuilt Stereo. Changes at once."},
         {"edge_margin", "Rebuilt Stereo: draws a little wider so the view's sides stay clean while turning. Costs a little speed. Next start."},
         // HUD
         {"hud_mode", "Where the HUD sits: fixed in the room, following your head, or hidden."},

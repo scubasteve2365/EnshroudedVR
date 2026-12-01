@@ -360,6 +360,11 @@ inline std::vector<Tab> enshroudedTabs() {
                   "Rebuilt Stereo only: while you turn, a thin strip at the side of the view has nothing fresh to rebuild from. Small and "
                   "Medium draw each eye 2 % or 4 % wider (more pixels, the same sharpness) so that strip is outside your view. "
                   "Costs a little frame rate in Native too. Next start.", true),
+        choiceRow("light_test", "Light test", "Fork", "LightTest", {"Normal", "Own lamp shadows", "Own everything"}, {"0", "1", "2"}, 0,
+                  "Test row for the lamp-light mismatch in Rebuilt Stereo (0.1.43). On frames that draw only the right eye, that eye "
+                  "normally borrows the left eye's lamp shadow map and a few other things. Own lamp shadows: it keeps its own lamp "
+                  "shadow map. Own everything: it borrows nothing (lamp shadows, fog, brightness, world detail). Native is not "
+                  "affected. Changes at once."),
         choiceRow("stereo", "Stereo", "Picture", "AlternateEyes", {"Native", "Rebuilt Stereo"}, {"0", "1"}, 0,
                   "Native: both eyes drawn every frame (the default and the best picture). Rebuilt Stereo: one eye drawn each frame, "
                   "the other rebuilt from the eye just drawn and its own last picture, by depth. Faster (on the lab PC about 51 "

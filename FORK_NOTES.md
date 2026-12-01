@@ -127,6 +127,7 @@ defaults (section "Offline defaults") again, because a merge can bring a momotor
 | `source/vrmod/layer/native_xr.hpp` | first line of his afterCopy and afterWarp lambdas | `fork::seq::record` (lab capture of the right eye, off unless a request file) | alternate eye flicker measurement | RigB 2026-11-13 |
 | `source/vrmod/loader/loader.cpp` | `applyRenderSettings`, before `applyVr` | GI High lowered to Performance for a start in Alternate eye (applyVr's giQuality; [Fork] AltEyeGi=Keep) | the game's GI is the main alternate eye flicker (RE_NOTES block 4) | RigB 2026-11-13 |
 | `source/vrmod/hooks/view_resource_probe.cpp` | exports after `evrForkSetPitchLock` | `evrForkSetTilt`, `evrForkSetThirdPerson` (his pause panel's tilt and view switch) | 0.1.10 momotori's mods tab | RigB 2026-11-13 |
+| `source/vrmod/hooks/view_resource_probe.cpp` | after `afwShareLeft`; the eye render's `leftShared` and `shadowLend` lines; before `evrForkSetAlternateEyes` | `forkLightTest`: on right-eye-only frames, bit 1 keeps the right eye's own point-light shadow atlas, bit 2 lends none of the left eye's objects; log `fork_light_test`; export `evrForkSetLightTest` | 0.1.43 menu row Light test (Steve's cave lamp mismatch). Normal = momotori's behaviour | Live on RigB 2026-12-01 (lt) |
 | `source/vrmod/fork/fork_auto_recenter.hpp` (fork file) | | `autoRecenterAllowed` and `worldScale` atomics | Set through the exports above | Built |
 
 ## Planned touch points: offline and update check (made 2026-11-07, see the table above)

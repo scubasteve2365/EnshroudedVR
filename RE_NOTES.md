@@ -1717,3 +1717,24 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
   vulkan.jsonl, the game's enshrouded.log lists no VK_LAYER_EVR_diagnostic). SteamVR started elevated gives xrCreateInstance -2
   to an unelevated game. Fix used: start SteamVR and the game through explorer.exe (unelevated), then `lab.py launch` (claims
   RigB, "already running") and the pad sequence of to_game.py.
+
+### Saves load at the spawn point, not where you quit (2026-12-01, RigB lab account, game build 26430625)
+
+- Steve asked. Lab saves backed up first (C:\VRLab\backup\EnshroudedVR\saves-2026-12-01). Walked about 60 m into the forest
+  (quest marker 367 m to 425 m): quit to main menu and load again in the same game, the character was at the Flame Altar (371 m);
+  quit to desktop, restart, load: the meadow by the altar (367 m), the same spot as every start that day. Screenshots in
+  C:\VRLab\evidence\EnshroudedVR\2026-12-01 (walked_b, reload_menu, walked_c, restart_load). So a save made in the cave loads at
+  his altar: no use for the repro.
+
+### 0.1.43 (2026-12-01): "Light test" row for the cave mismatch, snapshot names the drawn eye
+
+- Performance tab, "Light test": Normal / Own lamp shadows / Own everything, live, [Fork] LightTest. Only frames that draw the
+  right eye alone change: Own lamp shadows keeps the right eye's own point-light shadow atlas (View+0xf28) instead of the left
+  eye's; Own everything lends none of the left eye's objects (as EVR_AFW_SHARE_LEFT=0: streaming, point-light shadows, fog,
+  exposure). Native is untouched. There is no GI row: momotori does not share GI between the eyes at all by default (each eye
+  keeps its own; EVR_GI_BORROW_SCREEN / gi share are opt-in), so there is nothing to switch off there.
+- RigB, Steve's altar in daylight, Rebuilt Stereo, his settings, two rounds of 30 s each: XR fps median 73.6 / 73.7 Normal,
+  73.8 / 73.9 Own lamp shadows, 73.9 / 73.7 Own everything; no crash, no warnings. Log fork_light_test on each change:
+  setting 0 lent true / atlas lent true, 1 true / false, 3 false / false. Same-frame MAD 6.27 / 4.43, 5.56 / 3.71, 4.88 / 5.89
+  (foliage noise, no lamps here: not a verdict).
+- The snapshot .txt now has "this frame: left eye drawn, right eye rebuilt" (or the other way, or both drawn).

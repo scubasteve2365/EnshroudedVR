@@ -814,6 +814,9 @@ private:
             using Fade = void (*)(int);
             if (const auto set = self ? reinterpret_cast<Fade>(GetProcAddress(self, "evrForkSetHudFade")) : nullptr) set(a->choice);
         }
+        if (const Row* l = menu_.find("light_test"))   // 0.1.43: live (view_resource_probe.cpp forkLightTest); choice 2 = bits 1 and 2
+            if (hooks)
+                if (const auto set = reinterpret_cast<void (*)(int)>(GetProcAddress(hooks, "evrForkSetLightTest"))) set(l->choice == 2 ? 3 : l->choice);
         if (const Row* f = menu_.find("motion_fix"))
             if (hooks)
                 if (const auto set = reinterpret_cast<void (*)(int)>(GetProcAddress(hooks, "evrForkSetMotionFix"))) set(f->choice);
