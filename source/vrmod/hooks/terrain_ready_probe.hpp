@@ -5,7 +5,7 @@ using Poll=bool(__fastcall*)(void*,uint32_t);
 inline Poll original=nullptr;
 inline bool enabled=false;
 constexpr uintptr_t rva=0xda21e;
-constexpr std::array<uintptr_t,3> callers{0x1bb94a,0x1bb973,0x1bb99a};
+constexpr std::array<uintptr_t,3> callers{0x1bdc3a,0x1bdc63,0x1bdc8a};
 struct Observation {uint32_t handle=0;bool ready=false;int flags=-1;bool generationMatches=false;};
 struct Context {uint64_t calls=0,ready=0;uintptr_t manager=0;bool multipleManagers=false;std::array<Observation,12> sample{};};
 inline thread_local Context* current=nullptr;

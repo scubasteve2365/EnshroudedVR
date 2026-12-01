@@ -62,7 +62,7 @@ inline std::array<Call,4> calls{{
     {0x19d420,"4C 8B DC 55 57 41 54 41 57 49 8D AB 48 FC FF FF 48 81 EC 98 04 00 00"},
     {0x1b5160,"4C 8B DC 55 56 41 54 41 55 41 56 41 57 49 8D AB 98 FC FF FF 48 81 EC 38"},
     {0x1b46e0,"48 8B C4 55 53 56 41 56 48 8D A8 F8 FE FF FF 48 81 EC E8 01 00 00"}}};
-constexpr uintptr_t prepareCaller=0x1340ea,cullCaller=0x13610f,writebackCaller=0x13571a;constexpr std::array<uintptr_t,3> recordCallers{0x136e95,0x1374c2,0x12ba89};
+constexpr uintptr_t prepareCaller=0x1340ea,cullCaller=0x13610f,writebackCaller=0x13571a;constexpr std::array<uintptr_t,3> recordCallers{0x138875,0x138ea2,0x12d469};
 struct Eye {PairResources* pair=nullptr;int eye=-1;std::array<unsigned,StepCount> taken{};unsigned prepares=0,culls=0,records=0,writebacks=0,held=0;uintptr_t vfx=0;};
 inline thread_local Eye* current=nullptr;
 inline void fail(const char* reason) noexcept {

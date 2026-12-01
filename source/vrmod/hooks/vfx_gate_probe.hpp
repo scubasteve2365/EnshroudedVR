@@ -11,7 +11,7 @@ struct Site {uintptr_t rva;int viewSlot;const char* pattern;const char* name;};
 // rbx -40, rdi -64, r13 -112.
 inline const std::array<Site,4> sites{{
     {0x12e148,-64,"74 13 4C 8D 85 98 01 00 00","rdx_vfx_12a223"},
-    {0x12ca34,-64,"74 4C 44 8B 0D","cmp_rdi_12a4ef"},
+    {0x12e417,-64,"74 4C 44 8B 0D","cmp_rdi_12a4ef"},
     {0x139381,-40,"0F 84 1D 01 00 00 8B 83 DC 00 00 00","fog_injection_13543e"},
     {0x13e48c,-40,"0F 84 C3 08 00 00 48 8B 44 24 58","after_particles_13a48b"}}};
 // Default 12 = after_particles_13a48b (8; Mock game-20261016-194804: opened for the eye without the VFX, the flame of the

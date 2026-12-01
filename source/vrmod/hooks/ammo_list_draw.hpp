@@ -22,8 +22,8 @@ constexpr const char* rowPattern="48 8B C4 55 57 48 8D A8 88 FD FF FF 48 81 EC 6
 constexpr const char* currentPattern="48 8B C4 55 53 56 57 41 54 41 56 41 57 48 8D A8 48 FD FF FF 48 81 EC 80 03 00 00";
 // The calls (rva of the call instruction) and their sites' names; a return address of another place counts as site 7.
 struct Site {uintptr_t call;uintptr_t target;const char* name;};
-constexpr std::array<Site,6> sites{{{0xbe6204,rowRva,"row_list_loop"},{0xbe637c,rowRva,"row_single"},{0xbe6983,rowRva,"row_late"},
-    {0xbe5f3c,currentRva,"current_case"},{0xbe6991,currentRva,"current_late"},{0xcb4de4,currentRva,"current_other_function"}}};
+constexpr std::array<Site,6> sites{{{0xbf0994,rowRva,"row_list_loop"},{0xbf0b0c,rowRva,"row_single"},{0xbf1113,rowRva,"row_late"},
+    {0xbf06cc,currentRva,"current_case"},{0xbf1121,currentRva,"current_late"},{0xccd2a4,currentRva,"current_other_function"}}};
 constexpr size_t otherSite=7;
 using Draw=void(__fastcall*)(void*,float);
 inline Draw originalRow=nullptr,originalCurrent=nullptr;inline bool enabled=false;

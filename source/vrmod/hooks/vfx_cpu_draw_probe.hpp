@@ -8,7 +8,7 @@ namespace vfxCpuDrawProbe {
 using Record=void(__fastcall*)(void*,void*,void*,uint32_t,void*);
 inline Record original=nullptr;inline bool enabled=false;inline unsigned skip=0;
 inline std::array<std::atomic<unsigned>,3> calls{},skipped{};
-constexpr uintptr_t rva=0x1b5160;constexpr std::array<uintptr_t,3> callers{0x103273,0x1038f8,0xf72cc};
+constexpr uintptr_t rva=0x1b5160;constexpr std::array<uintptr_t,3> callers{0x104a93,0x105118,0xf890c};
 constexpr const char* pattern="48 8B C4 55 56 57 41 54 41 55 41 56 48 8D A8 A8 FC FF FF";
 void __fastcall record(void* view,void* graph,void* parameters,uint32_t pass,void* extra){
     const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());

@@ -158,13 +158,13 @@ namespace {
 // 107830 / 107570 (d4170 / d3ef0 / d3bf0), the owner's factory f2cb0 (c11c0) and configure f1b90 (c02a0).
 namespace layout {
 constexpr size_t viewBytes=0x1140;           // 0xbc0
-constexpr size_t ownerBytes=0xf8;            // 0xd0  (the render scene's owner: View+0)
+constexpr size_t ownerBytes=0x100;   // fork 0.1.44, build 27063612: 0xf8 -> 0x100 (fork_owner_dump: 8 more bytes of settings before the scene)            // 0xd0  (the render scene's owner: View+0)
 constexpr size_t parameterBytes=0x600;       // 0x400 (the render camera arguments; 1.0 reads them up to +0x41e)
 constexpr size_t sceneRenderer=0x18;         // 0x8
 constexpr size_t sceneView=0x40;             // 0x28  (the selected View: the render back-pointer)
 constexpr size_t sceneVfx=0x950;             // 0x908 (the VFX scene)
 constexpr size_t vfxSceneView=0x80;          // the VFX View lives inside the VFX scene (the old one pointed at it: +0xe0)
-constexpr size_t viewConfig=0xc4;            // 0x7c  (the factory's config +8..+0x1c, 20 bytes; the old one 17)
+constexpr size_t viewConfig=0xd0;   // fork 0.1.44, build 27063612: 0xc4 -> 0xd0 (the View head 0x30..0xf0 grew by 0xc: factory 0x106d40, constructor 0xfdb10) // 0x7c  (the factory's config +8..+0x1c, 20 bytes; the old one 17)
 constexpr size_t viewSelf=0x240,viewSelfTarget=0x268; // 0x150 -> 0x178
 constexpr size_t viewSerial=0x8c8;           // 0x660
 constexpr size_t viewCamera=0x8d0;           // 0x668 (the camera record: the pose 0x38 bytes, then the projection)
@@ -185,12 +185,12 @@ constexpr size_t viewHistoryValid=0x1110;    // 0xb90
 constexpr size_t viewPost=0x1120;            // 0xba0
 constexpr size_t viewDepthOfField=0x1130;    // 0xbb0
 // The owner (0xf8): the settings that configure (f1b90) takes are +0x10..+0x94 (0x84 bytes; the old ones 0x60).
-constexpr size_t ownerSettings=0x10,ownerSettingsBytes=0x84;
+constexpr size_t ownerSettings=0x10,ownerSettingsBytes=0x8c;   // fork 0.1.44, build 27063612: 0x84 -> 0x8c
 constexpr size_t ownerWidth=0x1c,ownerHeight=0x20,ownerRenderScale=0x24; // 0x18, 0x1c, 0x20
-constexpr size_t ownerScene=0x98,ownerView=0xa0;                          // 0x70, 0x78
-constexpr size_t ownerPools=0xa8;            // 0x80 (four pool ids; the feature and resolution pools are the 3rd and 4th)
-constexpr size_t ownerMarker=0xd8,ownerFeatureGroup=0xe0;                 // 0xb0, 0xb8
-constexpr size_t ownerResolution=0xe8,ownerResolutionGroup=0xf0;          // 0xc0, 0xc8
+constexpr size_t ownerScene=0xa0,ownerView=0xa8;   // fork 0.1.44, build 27063612: +8 (width / height / scale unchanged at 0x1c / 0x20 / 0x24)                          // 0x70, 0x78
+constexpr size_t ownerPools=0xb0;   // fork 0.1.44: +8            // 0x80 (four pool ids; the feature and resolution pools are the 3rd and 4th)
+constexpr size_t ownerMarker=0xe0,ownerFeatureGroup=0xe8;   // fork 0.1.44: +8                 // 0xb0, 0xb8
+constexpr size_t ownerResolution=0xf0,ownerResolutionGroup=0xf8;   // fork 0.1.44: +8          // 0xc0, 0xc8
 // The renderer (scene+0x18).
 constexpr size_t rendererMemory=0x160;       // 0x50
 constexpr size_t rendererGraphics=0x120;     // 0x10
@@ -208,11 +208,11 @@ constexpr size_t graphCapacity=0x198;        // 0x88
 constexpr size_t graphFreeCount=0x238;       // 0xe0
 // The graphics backend (graphics+0x278): the Vulkan handles (the dump of game-20261016-040701: the layer's own
 // instance and device handles sit there; the physical device is the loader's).
-constexpr size_t backendInstance=0x778,backendPhysical=0x780,backendDevice=0x788; // 0x2c8, 0x2d0, 0x2d8
+constexpr size_t backendInstance=0x788,backendPhysical=0x790,backendDevice=0x798;   // fork 0.1.44, build 27063612: +0x10 (the instance was read as the device: layer create_device against game_session_queue_lease) // 0x2c8, 0x2d0, 0x2d8
 // The device context {device, physical, -, platform} (backend+0x1100 before 1.0): the dump of game-20261016-041440 has
 // the device at +0x788, +0x15e8 and +0x1e28, the physical device at +0x780, +0x15f0 and +0x1e20.
-constexpr size_t backendContext=0x15e8;
-constexpr size_t platformQueues=0xdd0,platformQueueCount=0xdd8; // 0xd98, 0xda0 (0xfe51c0 against 0xdfc530)
+constexpr size_t backendContext=0x1600;   // fork 0.1.44, build 27063612: 0x15e8 -> 0x1600 (device, physical device and the queue platform at +0x18 found live: fork_backend_layout / fork_backend_platform)
+constexpr size_t platformQueues=0xdd8,platformQueueCount=0xde0;   // fork 0.1.44, build 27063612: +8 (0xdd0 / 0xdd8 before) // 0xd98, 0xda0 (0xfe51c0 against 0xdfc530)
 // The Scene's model objects (the table at scene+0x1b0, stride 0x1b0 as before). Their head (placement, +0..+0x6f) is
 // unchanged; from +0xe8 the fields are 0x10 later (equipment-models/ of Mock runs game-20261015-202041 and
 // game-20261016-061640 side by side: the chest's two pointers 0x360 apart at +0xe8/+0xf0 -> +0xf8/+0x100, the hands'
@@ -531,12 +531,12 @@ std::string hex(uintptr_t value) { std::ostringstream out; out<<"\"0x"<<std::hex
 struct DofScope {
     uintptr_t view=0;uint8_t saved=0;
     DofScope(uintptr_t v,bool off){
-        if(!off||!read<uintptr_t>(v+layout::viewDepthOfField))return;saved=read<uint8_t>(v+0x6c);if(!saved)return;
-        view=v;*reinterpret_cast<uint8_t*>(v+0x6c)=0;
+        if(!off||!read<uintptr_t>(v+layout::viewDepthOfField))return;saved=read<uint8_t>(v+0x78);if(!saved)return;
+        view=v;*reinterpret_cast<uint8_t*>(v+0x78)=0;   // fork 0.1.44, build 27063612: View+0x6c -> +0x78 (the head grew by 0xc)
         if(++dofSuppressed<=3||dofSuppressed%1000==0)
             logFile->event("vr_depth_of_field_suppressed","\"frames\":"+std::to_string(dofSuppressed)+",\"flag\":"+std::to_string(saved));
     }
-    ~DofScope(){if(view)*reinterpret_cast<uint8_t*>(view+0x6c)=saved;}
+    ~DofScope(){if(view)*reinterpret_cast<uint8_t*>(view+0x78)=saved;}
     DofScope(const DofScope&)=delete;DofScope& operator=(const DofScope&)=delete;
 };
 struct VfxTakeoverScope {
@@ -1130,7 +1130,7 @@ bool finishEyeCpuTasks(uintptr_t scene,unsigned milliseconds){
     // game the same way (0x1faa40, 0x1fdcb1) and is left to it too. The two per-View collectors stay (the selected View's
     // own streaming and fog), with the status read where the game reads it: the byte the returned pointer points at.
     constexpr std::array<Collector,2> collectors{{
-        {0x1e1ba0,layout::viewStreaming,true},{0x1bc810,layout::viewFog,true}}};
+        {0x1e40f0,layout::viewStreaming,true},{0x1beb00,layout::viewFog,true}}};   // fork 0.1.44, build 27063612 (26430625: 0x1e1ba0, 0x1bc810; the carry-over tool skipped this table)
     const auto start=std::chrono::steady_clock::now(),deadline=start+std::chrono::milliseconds(milliseconds);
     const auto selectedView=read<uintptr_t>(scene+layout::sceneView);
     std::array<unsigned,2> statuses{};
@@ -1304,7 +1304,19 @@ template<class Function> auto withNativeQueues(uintptr_t view,Function function)
     const auto instance=read<VkInstance>(backend+layout::backendInstance);
     const auto physical=read<VkPhysicalDevice>(backend+layout::backendPhysical);
     const auto device=read<VkDevice>(backend+layout::backendDevice);
-    if(device!=read<VkDevice>(backend+layout::backendContext)||physical!=read<VkPhysicalDevice>(backend+layout::backendContext+8))throw std::runtime_error("native Vulkan binding copies differ");
+    if(device!=read<VkDevice>(backend+layout::backendContext)||physical!=read<VkPhysicalDevice>(backend+layout::backendContext+8)){
+        // fork 0.1.44 port diagnostic: where the backend keeps the device / physical device / instance now
+        try{std::string d,p,i;const auto dv=reinterpret_cast<uintptr_t>(device),pv=reinterpret_cast<uintptr_t>(physical),iv=reinterpret_cast<uintptr_t>(instance);
+            for(uintptr_t o=0;o<0x2000;o+=8){const auto v=read<uintptr_t>(backend+o);
+                if(v&&v==dv)d+=(d.empty()?"":",")+hex(o);if(v&&v==pv)p+=(p.empty()?"":",")+hex(o);if(v&&v==iv)i+=(i.empty()?"":",")+hex(o);}
+            logFile->event("fork_backend_layout","\"device_at\":["+d+"],\"physical_at\":["+p+"],\"instance_at\":["+i+"],\"device\":"+hex(dv)+",\"context_device\":"+hex(read<uintptr_t>(backend+layout::backendContext))+",\"r15c0\":["+[&]{std::string s;for(uintptr_t o=0x15c0;o<0x1640;o+=8)s+=(o==0x15c0?"":",")+hex(read<uintptr_t>(backend+o));return s;}()+"],\"r1e70\":["+[&]{std::string s;for(uintptr_t o=0x1e70;o<0x1ef0;o+=8)s+=(o==0x1e70?"":",")+hex(read<uintptr_t>(backend+o));return s;}()+"]");}catch(...){}
+        try{std::string found;   // fork 0.1.44 port diagnostic: which backend field points at the queue platform (a table of 1..16 queues)
+            for(uintptr_t o=0x1500;o<0x1f00;o+=8){const auto P=read<uintptr_t>(backend+o);if(P<0x10000||P>0x7fffffffffff||P%8)continue;
+                for(uintptr_t q=0xc00;q<0x1000;q+=8){uint64_t c=0;uintptr_t tb=0;try{tb=read<uintptr_t>(P+q);c=read<uint64_t>(P+q+8);}catch(...){break;}
+                    if(c<1||c>16||tb<0x10000||tb%8)continue;bool ok=true;try{for(uint64_t k=0;k<c;++k)if(!read<uintptr_t>(tb+k*16)||read<uint32_t>(tb+k*16+8)>16)ok=false;}catch(...){ok=false;}
+                    if(ok)found+=(found.empty()?"":",")+std::string("\"ctx+")+hex(o)+" queues+"+hex(q)+" n"+std::to_string(c)+"\"";}}
+            logFile->event("fork_backend_platform","\"candidates\":["+found+"]");}catch(...){}
+        throw std::runtime_error("native Vulkan binding copies differ");}
     const auto count=read<uint64_t>(platform+layout::platformQueueCount),table=read<uintptr_t>(platform+layout::platformQueues);
     if(count<1||count>16||table%8)throw std::runtime_error("native queue table invalid");
     using TryLock=bool (__fastcall *)(void*);
@@ -2565,8 +2577,10 @@ void probe(void *viewPointer,void* context,void* parameters,void* target) noexce
             ",\"original_features\":"+std::to_string(read<uint32_t>(view+0x10))+",\"drawn\":false");
         if(worldNativeDiagnostic)logFile->event(calibrationFrames==1?"world_native_single_pair_diagnostic":"world_native_series_diagnostic","\"proven_scene\":"+hex(scene)+
             ",\"proven_original_view\":"+hex(view)+",\"frames\":"+std::to_string(calibrationFrames)+",\"max_warmup_frames\":"+std::to_string(worldWarmupLimit)+",\"shared_updates_once\":"+(worldSharedStages::once?"true":"false")+",\"vfx_excluded\":true,\"playable_vr\":false");
-        if(previous!=view || read<uintptr_t>(wrapper+layout::ownerScene)!=scene || read<uintptr_t>(wrapper+layout::ownerView)!=view)
-            throw std::runtime_error("native scene/view/wrapper ownership mismatch");
+        if(previous!=view || read<uintptr_t>(wrapper+layout::ownerScene)!=scene || read<uintptr_t>(wrapper+layout::ownerView)!=view){
+            try{std::string w;for(uintptr_t o=0;o<0x110;o+=4)w+=(o?",":"")+std::to_string(read<uint32_t>(wrapper+o));   // fork 0.1.44 port diagnostic
+                logFile->event("fork_owner_dump","\"previous_is_view\":"+std::string(previous==view?"true":"false")+",\"scene\":"+hex(scene)+",\"view\":"+hex(view)+",\"u32\":["+w+"]");}catch(...){}
+            throw std::runtime_error("native scene/view/wrapper ownership mismatch");}
         if(worldNativeDiagnostic)worldSharedDiagnostic::snapshot("before_private_creation",scene,true);
         // Do not replace the back-pointer while known old-view work is pending.
         // 1.0: the scene's world tasks are busy at this moment far more often than before (Mock runs game-20261016-075827

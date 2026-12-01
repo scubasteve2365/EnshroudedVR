@@ -4,7 +4,7 @@ using Copy=void*(__fastcall*)(void*,void*,void*,void*,const void*);
 inline Copy original=nullptr;
 inline bool enabled=false;
 constexpr uintptr_t rva=0x1056270;
-constexpr std::array<uintptr_t,5> callers{0x2a49e,0x200d32,0x7b000,0x7cba2,0x17efa1};
+constexpr std::array<uintptr_t,5> callers{0x2a49e,0x200d32,0x7cece,0x7ea71,0x181311};
 struct Slot {uint64_t inFlight=0,completed=0;};
 struct Snapshot {
     bool valid=false;

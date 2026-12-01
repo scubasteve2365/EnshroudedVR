@@ -129,9 +129,17 @@ inline void observe(uintptr_t callerRsp,void* output,void* controller){
     const auto state=read<uintptr_t>(slots[0]);
     const auto query=read<uint32_t>(slots[0]+8);
     if(!state||!query)throw std::runtime_error("missing local camera task state/index");
-    const auto ticks=read<uintptr_t>(state+0x820),entities=read<uintptr_t>(state+0x830);
+    // fork 0.1.44, build 27063612: the task state gained 8 bytes before its tables (dump 2026-12-01: pointers at +0x828 / +0x838 /
+    // +0x848, each with a count of 1 after it; 26430625 had them at +0x820 / +0x830). Both layouts are tried; the one whose entity
+    // table names the local owner is used.
     const uintptr_t index=query-1;
-    if(!ticks||!entities||ticks>UINTPTR_MAX-index*4||entities>UINTPTR_MAX-index*16)
+    uintptr_t ticks=0,entities=0;
+    for(const uintptr_t shift:{uintptr_t(0x8),uintptr_t(0)}){
+        const auto t0=read<uintptr_t>(state+0x820+shift),e0=read<uintptr_t>(state+0x830+shift);
+        if(!t0||!e0||t0>UINTPTR_MAX-index*4||e0>UINTPTR_MAX-index*16)continue;
+        if(read<uint32_t>(e0+index*16)!=read<uint32_t>(slots[3]+4))continue;
+        ticks=t0;entities=e0;break;}
+    if(!ticks||!entities)
         throw std::runtime_error("invalid local camera entity/tick table");
     Sample s;s.milliseconds=GetTickCount64();s.thread=GetCurrentThreadId();
     s.entity=read<uint32_t>(entities+index*16);
@@ -161,7 +169,10 @@ __declspec(noinline) void __fastcall build(void* output,void* controller){
      if(accepting.load(std::memory_order_acquire)&&caller==baseAddress+0x2ba7f7){
         try{observe(callerRsp,output,controller);}
         catch(const std::exception& error){
-            failures.fetch_add(1);std::lock_guard<std::mutex> lock(mutex);lastFailure=error.what();
+            const auto n=failures.fetch_add(1)+1;std::lock_guard<std::mutex> lock(mutex);
+            // fork 0.1.44: say why (the port to build 27063612 had the camera sampling fail without a line)
+            if(lastFailure!=error.what()||n<=3||n%3600==0)try{logFile->event("root_camera_sample_failed","\"reason\":"+jsonString(error.what())+",\"failures\":"+std::to_string(n));}catch(...){}
+            lastFailure=error.what();
         }
      }}
     callbacks.fetch_sub(1,std::memory_order_acq_rel);

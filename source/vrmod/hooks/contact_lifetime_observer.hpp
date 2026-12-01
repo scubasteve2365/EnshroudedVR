@@ -134,7 +134,7 @@ __declspec(noinline) uint8_t __fastcall destroy(void* worldArg,uint32_t entity,u
 inline void install(){
  const auto bytes=parsePattern(pattern);
  if(scan(reinterpret_cast<const uint8_t*>(baseAddress+rva),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("native entity destruction signature differs");
- for(const auto& pair:std::array<std::pair<uintptr_t,uintptr_t>,2>{{{0x8c472d,0x8db370},{0x8c4751,0x9087e0}}})if(read<uint8_t>(baseAddress+pair.first)!=0xe8||uintptr_t(int64_t(pair.first+5)+read<int32_t>(baseAddress+pair.first+1))!=pair.second)throw std::runtime_error("native entity destructor/map erasure calls differ");
+ for(const auto& pair:std::array<std::pair<uintptr_t,uintptr_t>,2>{{{0x8caa9d,0x8e16e0},{0x8caac1,0x90ed30}}})if(read<uint8_t>(baseAddress+pair.first)!=0xe8||uintptr_t(int64_t(pair.first+5)+read<int32_t>(baseAddress+pair.first+1))!=pair.second)throw std::runtime_error("native entity destructor/map erasure calls differ");
  if(MH_CreateHook(reinterpret_cast<void*>(baseAddress+rva),reinterpret_cast<void*>(&destroy),reinterpret_cast<void**>(&original))!=MH_OK||MH_EnableHook(reinterpret_cast<void*>(baseAddress+rva))!=MH_OK)throw std::runtime_error("entity lifetime hook failed");
  requested=enabled=true;accepting=true;logFile->event("contact_lifetime_enabled","\"rva\":\"0x9a91f0\",\"pattern\":"+jsonString(pattern)+",\"read_only\":true,\"retires_ledger_entries\":false");
 }

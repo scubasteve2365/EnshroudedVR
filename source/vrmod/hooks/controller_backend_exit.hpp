@@ -60,7 +60,7 @@ __declspec(noinline) void __fastcall destroy(void* allocator,void* object){
 }
 inline void install(){
  for(const auto& p:std::array<std::pair<uintptr_t,const char*>,2>{{{destroyRva,destroyPattern},{disconnectRva,disconnectPattern}}}){const auto bytes=parsePattern(p.second);if(scan(reinterpret_cast<const uint8_t*>(baseAddress+p.first),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("input owner signature differs");}
- for(const auto& p:std::array<std::pair<uintptr_t,uintptr_t>,2>{{{0xdc4742,destroyRva},{0xdc40f0,disconnectRva}}})if(read<uint8_t>(baseAddress+p.first)!=0xe8||uintptr_t(int64_t(p.first+5)+read<int32_t>(baseAddress+p.first+1))!=p.second)throw std::runtime_error("input owner direct call differs");
+ for(const auto& p:std::array<std::pair<uintptr_t,uintptr_t>,2>{{{0xddf5a2,destroyRva},{0xddec80,disconnectRva}}})if(read<uint8_t>(baseAddress+p.first)!=0xe8||uintptr_t(int64_t(p.first+5)+read<int32_t>(baseAddress+p.first+1))!=p.second)throw std::runtime_error("input owner direct call differs");
  if(MH_CreateHook(reinterpret_cast<void*>(baseAddress+destroyRva),reinterpret_cast<void*>(&destroy),reinterpret_cast<void**>(&originalDestroy))!=MH_OK||MH_CreateHook(reinterpret_cast<void*>(baseAddress+disconnectRva),reinterpret_cast<void*>(&disconnect),reinterpret_cast<void**>(&originalDisconnect))!=MH_OK)throw std::runtime_error("input owner hook create failed");
  enabled=true;
  if(MH_EnableHook(reinterpret_cast<void*>(baseAddress+destroyRva))!=MH_OK||MH_EnableHook(reinterpret_cast<void*>(baseAddress+disconnectRva))!=MH_OK)throw std::runtime_error("input owner hook enable failed");

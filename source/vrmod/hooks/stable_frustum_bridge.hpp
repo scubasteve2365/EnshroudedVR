@@ -3,7 +3,7 @@ using Build=bool(__fastcall*)(void*,const void*,const void*);
 inline Build original=nullptr;
 inline bool enabled=false;
 constexpr uintptr_t rva=0xf8bcd0;
-constexpr std::array<uintptr_t,2> callers{0x12da9f,0x12dab9};   // 1.0 (June 0xf9226, 0xf9240: not remapped by the matcher)
+constexpr std::array<uintptr_t,2> callers{0x12f482,0x12f49c};   // fork 0.1.44, build 27063612 (26430625: 0x12da9f, 0x12dab9; found by the calls to rva)   // 1.0 (June 0xf9226, 0xf9240: not remapped by the matcher)
 constexpr const char* pattern="48 89 5C 24 08 48 89 74 24 10 57 48 81 EC A0 00 00 00 0F 57 C0 0F 57 C9 48 8B DA 0F 29 44 24 20 48 8B";
 inline bool observeEyes=false,stabilizeEyes=false;
 struct Context{uint64_t serial=0,frame=0;unsigned calls=0,mask=0;bool failed=false;int eye=-1;bool apply=true;};
