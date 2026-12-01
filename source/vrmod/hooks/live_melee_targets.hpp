@@ -158,7 +158,7 @@ inline void staminaHints(uintptr_t world,uint32_t local) noexcept {
             for(unsigned i=0;i<nativeImpactComponents::componentCapacity;++i){nativeImpactComponents::ComponentType t;try{t=nativeImpactComponents::componentType(world,i);}catch(...){break;}
                 if(t.qualifiedName=="keen::ecs::NetworkStamina")net=int(i);else if(t.qualifiedName=="keen::ecs::Stamina")full=int(i);}}
          const auto map=world+0x148;const auto bitmap=read<uintptr_t>(map+8),capacity=read<uint64_t>(map+0x10),keys=read<uintptr_t>(map+0x28);
-         if(bitmap&&keys&&capacity&&capacity<=0x100000){o<<",\"carriers\":[";unsigned n=0,carriers=0;
+         if(bitmap&&keys&&capacity&&capacity<=0x101820){o<<",\"carriers\":[";unsigned n=0,carriers=0;
           for(uint64_t b=0;b<capacity&&n<8;++b){if(!(read<uint64_t>(bitmap+8*(b/64))&(1ull<<(b%64))))continue;const auto id=read<uint32_t>(keys+b*4);
             try{const auto e=nativeImpactComponents::entityAtWorld(world,id);const auto a=net>=0?nativeImpactComponents::component(e,unsigned(net),4):0;const auto f=full>=0?nativeImpactComponents::component(e,unsigned(full),40):0;
               if(!a&&!f)continue;++carriers;if(a&&read<uint16_t>(a+2)<30&&!f)continue;o<<(n++?",":"")<<"{\"entity\":"<<id<<",\"net\":["<<(a?int(read<uint16_t>(a)):-1)<<','<<(a?int(read<uint16_t>(a+2)):-1)<<"],\"stamina_f32\":[";
@@ -322,7 +322,7 @@ struct Record {uintptr_t layout=0,data=0;uint32_t row=0;bool valid=false;};
 inline Record record(uintptr_t address){
  std::array<uint8_t,0x38> raw{};Record r;if(!block(address,raw.data(),raw.size()))return r;
  std::memcpy(&r.layout,raw.data()+0x18,8);std::memcpy(&r.data,raw.data()+0x20,8);std::memcpy(&r.row,raw.data()+0x30,4);
- r.valid=r.layout&&r.data&&r.row<=0x1000000;return r;
+ r.valid=r.layout&&r.data&&r.row<=0x10265fe;return r;
 }
 // Once per tick of the local player's Actor, on the game's simulation thread.
 inline void tick(uintptr_t world,uint32_t local){
@@ -349,7 +349,7 @@ inline void tick(uintptr_t world,uint32_t local){
   // A slice of the World's entity map.
   std::array<uint8_t,0x58> map{};if(!block(world+0x148,map.data(),map.size()))throw std::runtime_error("live target entity map unreadable");
   uintptr_t bitmap=0,keys=0,values=0;uint64_t capacity=0;std::memcpy(&bitmap,map.data()+8,8);std::memcpy(&capacity,map.data()+0x10,8);std::memcpy(&keys,map.data()+0x28,8);std::memcpy(&values,map.data()+0x40,8);
-  if(!bitmap||!keys||!values||!capacity||capacity>0x100000||(capacity&(capacity-1)))throw std::runtime_error("live target entity map bounds");
+  if(!bitmap||!keys||!values||!capacity||capacity>0x101820||(capacity&(capacity-1)))throw std::runtime_error("live target entity map bounds");
   if(cursor>=capacity){cursor=0;++fullScans;layouts.clear();
    if(censusLogs<4||fullScans%500==0){++censusLogs;
     logFile->event("live_targets_census","\"full_scans\":"+std::to_string(fullScans)+",\"entities_within_60m\":"+std::to_string(census.entities)+",\"health\":"+std::to_string(census.health)+
@@ -666,7 +666,7 @@ inline void weaponProbe(uintptr_t world,uint32_t local,const char* why){
   if(t.itemState>=0){
    const auto map=world+0x148;const auto bitmap=read<uintptr_t>(map+8),capacity=read<uint64_t>(map+0x10),keyArray=read<uintptr_t>(map+0x28),values=read<uintptr_t>(map+0x40);
    unsigned found=0;o<<",\"item_states\":[";
-   if(bitmap&&keyArray&&values&&capacity&&capacity<=0x100000&&!(capacity&(capacity-1))){
+   if(bitmap&&keyArray&&values&&capacity&&capacity<=0x101820&&!(capacity&(capacity-1))){
     std::vector<uint64_t> bits(static_cast<size_t>((capacity+63)/64));std::vector<uint32_t> keys(static_cast<size_t>(capacity));SIZE_T got=0;
     if(ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(bitmap),bits.data(),bits.size()*8,&got)&&got==bits.size()*8&&
        ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(keyArray),keys.data(),keys.size()*4,&got)&&got==keys.size()*4)
@@ -1060,7 +1060,7 @@ inline void steerArrowsBody(uintptr_t world,uint64_t now){   // under mutex, on 
  // is the new one; in the 0.6 s after such a shot every tick (it goes out of sight before it is seen)
  if((watching&&now-spawned<=600)||(!otherPlayers.empty()&&now-arrowScanAt>=200)){arrowScanAt=now;
   const auto map=world+0x148;const auto bitmap=read<uintptr_t>(map+8),capacity=read<uint64_t>(map+0x10),keyArray=read<uintptr_t>(map+0x28),values=read<uintptr_t>(map+0x40);
-  if(bitmap&&keyArray&&values&&capacity&&capacity<=0x100000&&!(capacity&(capacity-1))){
+  if(bitmap&&keyArray&&values&&capacity&&capacity<=0x101820&&!(capacity&(capacity-1))){
    arrowKeys.resize(size_t(capacity));arrowBits.resize(size_t((capacity+63)/64));
    if(block(bitmap,arrowBits.data(),arrowBits.size()*8)&&block(keyArray,arrowKeys.data(),arrowKeys.size()*4)){
     std::unordered_map<uint32_t,uint8_t> seen;seen.reserve(arrowKnown.size()+64);

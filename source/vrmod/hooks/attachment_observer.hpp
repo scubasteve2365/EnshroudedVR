@@ -231,7 +231,7 @@ constexpr std::array<uintptr_t,4> callers{0x388b30,0x3892a6,0x309ab4,0x318d7d}; 
 inline uint32_t entityFor(void* context){
     const auto task=reinterpret_cast<uintptr_t>(context),state=read<uintptr_t>(task);
     const auto index=read<uint32_t>(task+8);
-    if(!state||!index||index>0x1000000)throw std::runtime_error("attachment query identity bounds");
+    if(!state||!index||index>0x10265fe)throw std::runtime_error("attachment query identity bounds");
     const auto table=read<uintptr_t>(state+0x830);
     if(!table)throw std::runtime_error("attachment entity table absent");
     return read<uint32_t>(table+uintptr_t(index-1)*16);

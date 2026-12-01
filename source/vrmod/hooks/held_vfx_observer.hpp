@@ -33,14 +33,14 @@ inline uintptr_t effect(uintptr_t controller,uint32_t key){
     const uint64_t index=key&0xffffffu,page=index>>shift,within=index&mask;
     if(page>=count)return 0;
     const auto block=pages+page*64,n=read<uint64_t>(block+0x10),data=read<uintptr_t>(block+8);
-    if(n>0x1000000||!data)throw std::runtime_error("held VFX page bounds");
+    if(n>0x10265fe||!data)throw std::runtime_error("held VFX page bounds");
     if(within>=n)return 0;
     const auto entry=data+within*0x1d0;const auto generation=read<uint32_t>(entry);
     if((generation&0x80000000u)||(generation&0x7fffffffu)!=(key>>24))return 0;
     return entry+8;
 }
 inline void capture(uintptr_t caller,uintptr_t sp,void* context,void* query,uint32_t bytes){
-    if(!requested||caller!=0x2b545a)return;
+    if(!requested||caller!=0x2b821a)return;
     try{
         rootCamera::Sample local;if(!rootCamera::trySnapshot(local)||!local.entity)return;
         if(bytes!=0x68||reinterpret_cast<uintptr_t>(query)!=sp+0x30||read<uintptr_t>(sp+0x30)!=reinterpret_cast<uintptr_t>(context))

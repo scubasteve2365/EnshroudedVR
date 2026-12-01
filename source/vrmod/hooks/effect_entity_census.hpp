@@ -38,7 +38,7 @@ inline void pass(WorldState& w,uintptr_t world,const char* label,const WorldPosi
     if(!world)return;
     if(w.world!=world||w.registry!=read<uintptr_t>(world))learn(w,world);
     const auto map=world+0x148;const auto bitmap=read<uintptr_t>(map+8),capacity=read<uint64_t>(map+0x10),keyArray=read<uintptr_t>(map+0x28),values=read<uintptr_t>(map+0x40);
-    if(!bitmap||!keyArray||!values||!capacity||capacity>0x100000||(capacity&(capacity-1)))return;
+    if(!bitmap||!keyArray||!values||!capacity||capacity>0x101820||(capacity&(capacity-1)))return;
     keys.resize(size_t(capacity));bits.resize(size_t((capacity+63)/64));SIZE_T got=0;
     if(!ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(bitmap),bits.data(),bits.size()*8,&got)||got!=bits.size()*8)return;
     if(!ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(keyArray),keys.data(),keys.size()*4,&got)||got!=keys.size()*4)return;
@@ -125,7 +125,7 @@ inline void run(uintptr_t client,uintptr_t server,const WorldPositionQ32& origin
         return s+",\"components\":["+names(world,b)+"]";};
     for(int side=0;side<2;++side){const auto world=side?client:server;const auto& i=side?ci:si;
         const auto map=world+0x148;const auto bitmap=read<uintptr_t>(map+8),capacity=read<uint64_t>(map+0x10),keyArray=read<uintptr_t>(map+0x28);
-        if(!bitmap||!keyArray||!capacity||capacity>0x100000||(capacity&(capacity-1)))continue;
+        if(!bitmap||!keyArray||!capacity||capacity>0x101820||(capacity&(capacity-1)))continue;
         std::vector<uint32_t> k(static_cast<size_t>(capacity));std::vector<uint64_t> bb(size_t((capacity+63)/64));SIZE_T got=0;
         if(!ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(bitmap),bb.data(),bb.size()*8,&got)||!ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(keyArray),k.data(),k.size()*4,&got))continue;
         unsigned told=0;
@@ -193,7 +193,7 @@ inline void run(uintptr_t client,uintptr_t server,const WorldPositionQ32& origin
                             ",\"item\":"+std::to_string(item)+",\"count\":"+std::to_string(count)+",\"instance\":"+std::to_string(instance)+detail);}catch(...){}}}}catch(...){}
         // creatures within 60 m, and things with a Destructible on the server
         const auto map=world+0x148;const auto bitmap=read<uintptr_t>(map+8),capacity=read<uint64_t>(map+0x10),keyArray=read<uintptr_t>(map+0x28);
-        if(!bitmap||!keyArray||!capacity||capacity>0x100000||(capacity&(capacity-1)))continue;
+        if(!bitmap||!keyArray||!capacity||capacity>0x101820||(capacity&(capacity-1)))continue;
         std::vector<uint32_t> k(static_cast<size_t>(capacity));std::vector<uint64_t> bb(static_cast<size_t>((capacity+63)/64));SIZE_T got=0;
         if(!ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(bitmap),bb.data(),bb.size()*8,&got)||!ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(keyArray),k.data(),k.size()*4,&got))continue;
         unsigned creatures=0,things=0;

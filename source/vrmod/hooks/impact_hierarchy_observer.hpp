@@ -6,7 +6,7 @@ inline thread_local bool actorImpact=false;   // 1.0: the advance hook names thi
 inline std::mutex quotaMutex;inline std::map<std::pair<uint32_t,bool>,unsigned> quotas;
 // 1.0 (Hotfix 1.0.0.1): the impact simulation's query is 0x498 bytes (June 0x4c0), its first advance at 0x3ef1d0 and the
 // loop's at 0x3ef3e7 (return 0x3ef3ec; June 0x36b628) in 0x3ef190. The slots are placed by the query census first.
-constexpr uintptr_t callerRva=0x3f6c6c;
+constexpr uintptr_t callerRva=0x3fbeac;
 // The query census (Mock game-20261016-112850, three impacts of the world): DespawnLink 3, ImpactHierarchy 4 (16 bytes),
 // Impact 8 (24 bytes; June 20 read). The optional item config (44 bytes) and sequence event (24) were absent there: they
 // are taken as 5 and 6 (June: hierarchy 9, item 10, sequence 13, impact 17) until a swing of the player's shows them -
@@ -21,7 +21,7 @@ inline void capture(uintptr_t sp,void* context,void* query,uint32_t bytes){
   if(bytes!=queryBytes||reinterpret_cast<uintptr_t>(query)!=sp+queryAt)throw std::runtime_error("impact hierarchy query ABI differs");
   const auto slots=read<std::array<uintptr_t,slotCount>>(reinterpret_cast<uintptr_t>(query));
   if(slots[0]!=reinterpret_cast<uintptr_t>(context)||!slots[slotImpact])throw std::runtime_error("impact hierarchy query identity missing");
-  const auto index=read<uint32_t>(slots[0]+8);if(!index||index>0x1000000)throw std::runtime_error("impact entity index bounds");
+  const auto index=read<uint32_t>(slots[0]+8);if(!index||index>0x10265fe)throw std::runtime_error("impact entity index bounds");
   const auto state=read<uintptr_t>(slots[0]),entityTable=read<uintptr_t>(state+0x830);const auto entity=read<uint32_t>(entityTable+uintptr_t(index-1)*16);
   const auto hierarchy=slots[slotHierarchy]?read<std::array<uint8_t,16>>(slots[slotHierarchy]):std::array<uint8_t,16>{};uint32_t root=entity,parent=0;
   if(slots[slotHierarchy]){std::memcpy(&parent,hierarchy.data(),4);std::memcpy(&root,hierarchy.data()+4,4);}

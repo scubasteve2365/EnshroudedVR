@@ -96,7 +96,7 @@ bool supportedBuild(){
     const auto dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     if(!base||dos->e_magic!=IMAGE_DOS_SIGNATURE||dos->e_lfanew<0||dos->e_lfanew>4096)return false;
     const auto nt=reinterpret_cast<const IMAGE_NT_HEADERS64*>(base+dos->e_lfanew);
-    return nt->Signature==IMAGE_NT_SIGNATURE&&nt->FileHeader.TimeDateStamp==evr::gameBuild::timeDateStamp&&nt->OptionalHeader.SizeOfImage==evr::gameBuild::sizeOfImage;
+    return nt->Signature==IMAGE_NT_SIGNATURE&&evr::gameBuild::supported(GetModuleHandleW(nullptr));
 }
 std::wstring registryText(HKEY root,const wchar_t* key,const wchar_t* name){
     wchar_t value[1024]{};DWORD bytes=sizeof value-sizeof(wchar_t);

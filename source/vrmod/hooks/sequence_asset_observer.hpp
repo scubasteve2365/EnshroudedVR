@@ -11,7 +11,7 @@ inline void capture(uintptr_t registry,const actionSequenceObserver::Status& act
  try{
   const auto bitmap=read<uintptr_t>(registry+0x98),capacity=read<uint64_t>(registry+0xa0),keys=read<uintptr_t>(registry+0xb8),values=read<uintptr_t>(registry+0xd0);
   const auto count=read<uint32_t>(registry+0xe4);
-  if(!bitmap||!keys||!values||!capacity||capacity>0x100000||(capacity&(capacity-1))||count>capacity)throw std::runtime_error("sequence registry map bounds");
+  if(!bitmap||!keys||!values||!capacity||capacity>0x101820||(capacity&(capacity-1))||count>capacity)throw std::runtime_error("sequence registry map bounds");
   uintptr_t resource=0;uint64_t bucket=actor.sequence&(capacity-1);
   for(uint64_t n=0;n<capacity;++n){if(!(read<uint64_t>(bitmap+(bucket/64)*8)&(1ull<<(bucket%64))))break;
    if(read<uint32_t>(keys+bucket*4)==actor.sequence){resource=read<uintptr_t>(values+bucket*8);break;}bucket=(bucket+1)&(capacity-1);

@@ -1,0 +1,15 @@
+{
+  "steam_build_id": "27063612",
+  "exe_sha256": "20f1d447dffba3f027295ce8923296305b3ca7cd3db7e582c6030b958c306e9d",
+  "allow_render_hooks": false,
+  "status": "Enshrouded build 27063612 (2026-12-01): the hooks' addresses carried from build 26430625 by the fork (match_functions.py + apply_rematch.py, hand fixes in RE_NOTES.md)",
+  "camera_probe": {
+    "enabled": false,
+    "disabled_reason": "2026-09-12: hardware single-step escaped debugger and reached game crash handler; use offline dump or non-debug observation",
+    "rva": "(not re-matched for this build; the camera probe is off)",
+    "pattern": "48 8B 5C 24 68 48 8D 95 48 01 00 00",
+    "query_stack_offset": "0x50",
+    "query_pointer_count": 10,
+    "sample_bytes_per_component": 192
+  }
+}

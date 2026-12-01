@@ -14,14 +14,14 @@ inline std::mutex mutex;inline std::array<Watch,8> watches{};
 inline motion::ContactLifetimePool<8> lifetimes;
 using Destroy=uint8_t(__fastcall*)(void*,uint32_t,uint8_t,uint8_t);
 inline Destroy original=nullptr;
-constexpr uintptr_t rva=0x9a2a10;
+constexpr uintptr_t rva=0x9a91f0;
 constexpr const char* pattern="48 89 5C 24 18 48 89 74 24 20 89 54 24 10 55 57 41 55 41";
 struct Presence {bool present=false;uintptr_t record=0;uint64_t capacity=0;uint32_t count=0,counter=0;uint8_t worldKind=0;};
 inline Presence presence(uintptr_t world,uint32_t entity){
  const auto map=world+0x148;
  const auto header=read<std::array<uintptr_t,11>>(map);
  const auto bitmap=header[1],capacity=header[2],keys=header[5],values=header[8];uint32_t count=0;std::memcpy(&count,reinterpret_cast<const uint8_t*>(header.data())+0x54,4);
- if(!world||!entity||!bitmap||!keys||!values||!capacity||capacity>0x100000||(capacity&(capacity-1))||count>capacity)throw std::runtime_error("lifetime presence map bounds");
+ if(!world||!entity||!bitmap||!keys||!values||!capacity||capacity>0x101820||(capacity&(capacity-1))||count>capacity)throw std::runtime_error("lifetime presence map bounds");
  Presence out;out.capacity=capacity;out.count=count;out.counter=read<uint32_t>(world+0x4c0);out.worldKind=read<uint8_t>(world+8);
  auto bucket=uint64_t(nativeImpactComponents::hashEntity(entity))&(capacity-1);bool stopped=false;
  for(uint64_t n=0;n<capacity;++n){
@@ -136,7 +136,7 @@ inline void install(){
  if(scan(reinterpret_cast<const uint8_t*>(baseAddress+rva),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("native entity destruction signature differs");
  for(const auto& pair:std::array<std::pair<uintptr_t,uintptr_t>,2>{{{0x8c472d,0x8db370},{0x8c4751,0x9087e0}}})if(read<uint8_t>(baseAddress+pair.first)!=0xe8||uintptr_t(int64_t(pair.first+5)+read<int32_t>(baseAddress+pair.first+1))!=pair.second)throw std::runtime_error("native entity destructor/map erasure calls differ");
  if(MH_CreateHook(reinterpret_cast<void*>(baseAddress+rva),reinterpret_cast<void*>(&destroy),reinterpret_cast<void**>(&original))!=MH_OK||MH_EnableHook(reinterpret_cast<void*>(baseAddress+rva))!=MH_OK)throw std::runtime_error("entity lifetime hook failed");
- requested=enabled=true;accepting=true;logFile->event("contact_lifetime_enabled","\"rva\":\"0x9a2a10\",\"pattern\":"+jsonString(pattern)+",\"read_only\":true,\"retires_ledger_entries\":false");
+ requested=enabled=true;accepting=true;logFile->event("contact_lifetime_enabled","\"rva\":\"0x9a91f0\",\"pattern\":"+jsonString(pattern)+",\"read_only\":true,\"retires_ledger_entries\":false");
 }
 inline void disable(){
  accepting=false;if(!enabled)return;

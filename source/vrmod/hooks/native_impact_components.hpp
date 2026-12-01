@@ -14,7 +14,7 @@ inline uint32_t hashEntity(uint32_t x){x=((x>>16)^x)*0x45d9f3bu;x=((x>>16)^x)*0x
 inline Entity entityAtWorld(uintptr_t world,uint32_t id){
  Entity e;e.world=world;if(!e.world||!id)throw std::runtime_error("component lookup world/entity absent");
  const auto map=e.world+0x148;const auto bitmap=read<uintptr_t>(map+8),capacity=read<uint64_t>(map+0x10),keys=read<uintptr_t>(map+0x28),values=read<uintptr_t>(map+0x40);const auto count=read<uint32_t>(map+0x54);
- if(!bitmap||!keys||!values||!capacity||capacity>0x100000||(capacity&(capacity-1))||!count||count>capacity)throw std::runtime_error("entity map bounds");
+ if(!bitmap||!keys||!values||!capacity||capacity>0x101820||(capacity&(capacity-1))||!count||count>capacity)throw std::runtime_error("entity map bounds");
  auto bucket=uint64_t(hashEntity(id))&(capacity-1);
  for(uint64_t n=0;n<capacity;++n){if(!(read<uint64_t>(bitmap+8*(bucket/64))&(1ull<<(bucket%64))))break;
   if(read<uint32_t>(keys+bucket*4)==id){e.record=read<uintptr_t>(values+bucket*8);break;}bucket=(bucket+1)&(capacity-1);
@@ -22,7 +22,7 @@ inline Entity entityAtWorld(uintptr_t world,uint32_t id){
  if(!e.record)throw std::runtime_error("current query entity absent from world map");
  if(bitmap!=read<uintptr_t>(map+8)||capacity!=read<uint64_t>(map+0x10)||keys!=read<uintptr_t>(map+0x28)||values!=read<uintptr_t>(map+0x40)||read<uint32_t>(keys+bucket*4)!=id||read<uintptr_t>(values+bucket*8)!=e.record)throw std::runtime_error("entity lookup changed");
  e.layout=read<uintptr_t>(e.record+0x18);e.data=read<uintptr_t>(e.record+0x20);e.row=read<uint32_t>(e.record+0x30);
- if(!e.layout||!e.data||e.row>0x1000000)throw std::runtime_error("entity component layout bounds");return e;
+ if(!e.layout||!e.data||e.row>0x10265fe)throw std::runtime_error("entity component layout bounds");return e;
 }
 inline Entity entityAt(uintptr_t taskState,uint32_t id){return entityAtWorld(read<uintptr_t>(taskState+0x30),id);}
 inline uintptr_t component(const Entity& e,unsigned id,unsigned bytes){

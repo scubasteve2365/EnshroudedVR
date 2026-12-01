@@ -17,7 +17,7 @@
 // the last ask. The other function's call (0xca2064) is left alone. Each call is counted by its return address (the site) and a line a
 // second logged. EVR_AMMO_DRAW_SKIP=<hex mask of the sites below>: those sites' rows never drawn (a diagnostic for Mock).
 namespace ammoListDraw {
-constexpr uintptr_t rowRva=0xb48f30,currentRva=0xcdb940;
+constexpr uintptr_t rowRva=0xb4ff80,currentRva=0xcf4100;
 constexpr const char* rowPattern="48 8B C4 55 57 48 8D A8 88 FD FF FF 48 81 EC 68 03 00 00 80 B9 02 01 00 00 00";
 constexpr const char* currentPattern="48 8B C4 55 53 56 57 41 54 41 56 41 57 48 8D A8 48 FD FF FF 48 81 EC 80 03 00 00";
 // The calls (rva of the call instruction) and their sites' names; a return address of another place counts as site 7.
