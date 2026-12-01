@@ -2,7 +2,16 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
-## Latest: 0.1.42 (2026-11-18), first person fixes and a reticle
+## Latest: 0.1.43 (2026-12-01), Light test row for the cave lamp mismatch
+
+- Steve's cave snap (2026-11-30): rock by a hanging lantern lit in the left eye, dark in the right, Rebuilt Stereo. Not
+  reproduced on RigB outdoors (altar day and night). Saves load at the spawn point, so a cave save cannot bring RigB there.
+- Performance tab "Light test" (live): Normal / Own lamp shadows / Own everything, right-eye-only frames only. No fps cost on
+  RigB. Snapshot .txt names the drawn eye. Waiting for Steve's cave run. RE_NOTES.md "0.1.43".
+- RigB: this shell is elevated; start SteamVR and the game through explorer.exe or the mod's layer does not load (RE_NOTES.md
+  "Steve's Rebuilt Stereo mismatch in a lantern-lit cave").
+
+## Before: 0.1.42 (2026-11-18), first person fixes and a reticle
 
 - First person Rebuilt Stereo works like third person (the rebuild used the menu's world scale). Right stick looks up and down in
   pad first person. Reticle (HUD tab: Off / First person only / Always). RE_NOTES.md "0.1.42".
