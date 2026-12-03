@@ -2,7 +2,23 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
-## Latest: 0.1.44 (2026-12-01), port to Enshrouded build 27063612 (independent of momotori)
+## Latest: 0.1.45 (2026-12-03), port to Enshrouded build 27093864 (Hotfix 1.0.2.3) plus 0.1.44 port fixes
+
+- 0.1.44 never ran on RigA: the game updated to 27093864 on 2026-12-03 and the build check switched the mod off (RigA log
+  16:41). 0.1.45 is ported to 27093864 using momotori's 0.9.29 address map as a reference (his port of the same exe), and
+  fixes about 20 mistakes in our 0.1.44 port found by comparing with his 0.9.28 (input layout and bit numbers of Patch
+  1.0.2.0, UI offsets, masks, two off-by-one call reads, prompt pad). RE_NOTES.md "Port to Enshrouded build 27093864".
+- RigB (2026-12-03, lab ini, null driver, first lab world at the altar, daylight): build check passes, VR runs, 48 hooks
+  report enabled, now including head visibility, hit intake and input shadow (off in 0.1.44); only the 5 optional hooks that
+  were already off in 26430625 are skipped. Native and Rebuilt Stereo same-frame pairs look right (both eyes, level, parallax
+  only; MAD 6.4 to 7.0, wisps and foliage moving). Stick turn and walk, Y prompt with the pad glyph, mod menu open/close with
+  input held back all seen. Rebuilt Stereo 40 XR fps at eye 4200 x 3652 on RigB (not comparable to RigA).
+- Still off: shadow receiver replacement (needs a new prepared shader), GI reproject finds the new shader but skips
+  ("lighting set 2 not tracked"), as good as off like in 0.1.44. Not checked: first person, Quest / VD, the cave.
+- LESSONS_LEARNED.md v1.7 checked 2026-12-03: nothing new for this build (HDR forced off by the render settings line, pad
+  hooks live and counted in mod_menu.log; DualSense and late-DLL entries as before).
+
+## Before: 0.1.44 (2026-12-01), port to Enshrouded build 27063612 (independent of momotori)
 
 - The game update of 2026-12-01 (27054636 then 27063612) turned the mod off. Ported by the fork (FORK_NOTES.md "Independent since
   0.1.44", RE_NOTES.md "Port to Enshrouded build 27063612"). RigB: VR runs, both eyes, Native and Rebuilt Stereo, third and first
