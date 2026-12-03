@@ -79,7 +79,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install\Collect logs.bat') -Des
 Copy-Item -LiteralPath (Join-Path $refs 'OpenXR-SDK\LICENSE') -Destination "$evr\licenses\OpenXR-SDK-LICENSE.txt"
 Copy-Item -LiteralPath (Join-Path $refs 'minhook\LICENSE.txt') -Destination "$evr\licenses\MinHook-LICENSE.txt"
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$build = Get-Content -LiteralPath (Join-Path $mod 'config\profiles\build27063612.json') -Raw | ConvertFrom-Json
+$build = Get-Content -LiteralPath (Join-Path $mod 'config\profiles\build27093864.json') -Raw | ConvertFrom-Json
 # The fork's own version (fork/fork_version.hpp), shown in the menu too.
 $forkVersion = [regex]::Match([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'fork_version.hpp')), 'kVersion = "([^"]+)"').Groups[1].Value
 if (-not $forkVersion) { throw 'fork version not found in fork_version.hpp' }
