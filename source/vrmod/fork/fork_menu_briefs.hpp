@@ -47,17 +47,10 @@ inline const std::unordered_map<std::string, std::string>& briefs() {
         {"menu_y", "Moves this menu up or down."},
         {"menu_distance", "How far away this menu is."},
         {"menu_sound", "Volume of the menu's clicks."},
-        // momotori's mods
+        // Perspective (0.1.46)
         {"view", "Third or first person camera."},
         {"view_tilt", "Tilts the view down, for playing lying back. 0 for sitting upright."},
         {"afw_pacing", "Rebuilt Stereo frame pacing. Recommended: Every refresh."},
-        {"real_crouch", "Motion controllers: lowering your head makes you sneak."},
-        {"crouch_drop", "Motion controllers: how far your head must drop to sneak."},
-        {"swing_speed", "Motion controllers: how fast a swing must be to attack."},
-        {"arm_swim", "Motion controllers: swim by moving your arms."},
-        {"hit_stop", "Motion controllers: the weapon pauses a moment when it hits."},
-        {"snap_turn", "Motion controllers: the right stick turns in steps."},
-        {"snap_angle", "Motion controllers: degrees per snap turn."},
         // Experimental and lab
         {"picture", "How the HUD and menus are shown. Auto picks the best for your headset software."},
         {"picture_now", "What Auto picked for your headset."},
