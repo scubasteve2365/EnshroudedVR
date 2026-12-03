@@ -1776,3 +1776,30 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
   input_picking, terrain_ready and download_feedback diagnostics. Not checked: Quest / Virtual Desktop, water, building, menus inside the
   game, long sessions.
 - RigB trap again: the session shell is elevated; the game and SteamVR must start through explorer.exe.
+
+### Port to Enshrouded build 27093864 (2026-12-03, fork 0.1.45) and the 0.1.44 cross-check
+
+- Game update: 27063612 to 27093864 (Hotfix 1.0.2.3, enshrouded.exe sha256 12360f808cd3..., TimeDateStamp 1796228141, SizeOfImage
+  0x2a7b000; RigB's copy dated 2026-12-03 07:10). 0.1.44 on RigA (Steve 2026-12-03 16:41) logged "Off: this version of the game is
+  not the one the mod was made for": the three critical signatures moved (render 0x12dd90 -> 0x12dcf0, eye projection 0x11bc70 ->
+  0x11bb60; clustered lights 0x67980 unchanged). Whole .text shifted (every page differs). Exe kept in
+  C:\VRLabe\EnshroudedVR\exeS60f80-build27093864.
+- momotori released 0.9.28 (port to 27063612) and 0.9.29 (port to 27093864) meanwhile (upstream b3c9c16, Unlicense). Used as a
+  reference map, not merged.
+- Cross-check of 0.1.44 against his 0.9.28 (same exe): 391 of 395 shared address changes agree. Our 0.1.44 port had these wrong
+  or missing, fixed in 0.1.45 from his side (commit a32e0e1): Patch 1.0.2.0 input layout (ClientCursorInput +8: mask 0x3a8, digital
+  0x3b0, toggleConfig 0x5a0, inputMode 0x5a9, whole 0x608; player input +8; ClientPlayerSettings 12 -> 16), input bit numbers
+  (BuildingModeFlyHorizonLock added at 40: RangedCombatArm 50 -> 51, Sneak 55 -> 56), ready byte context+0x2c61 -> +0x2cb1, cursor
+  camera +0x640 -> +0x650, UI bundle (input assets +0x5a0, hud 0xd918 -> 0xdee8), ammo list (+0x3d8, 105 entries), impact query
+  0x4a0 -> 0x490, collider task state 0x840 -> 0x848, building cursor pattern, prompt pad function (ours hooked a byte-identical
+  duplicate), input UI state offset 0x36f20 -> 0x358e0, two rel32 reads one byte early (head visibility 0xb0b5f, ui state
+  0xbdc3ce), the hotplug table 0xfdc158, owner settings 0x8c -> 0x90, masks/bounds 0x100000 that our tool had moved to 0x101820
+  (freezing vignette flag, melee and event bounds), hit intake queue offset, head-hiding shader patch and GI lighting shader ids
+  for the new shaders, and his teardown fault guard (native_xr.hpp + DllMain). Not taken: the shadow receiver replacement
+  (needs a newly prepared shader from the new game shader; stays off as in 0.1.44).
+- 0.1.45 addresses for 27093864 (commit 8d26df9): 634 literal changes from his 0.9.29 map, 18 from tools/shift_rematch.py where his
+  map has none (water displacement, test fixtures), water caller/counter by hand, 8 pattern / call-byte strings. A static
+  check (scratch script: every {rva,"pattern"} pair and each file's rva+pattern) gives 142 matching, and the same 35 the
+  checker misreads at 0.1.44 against 27063612 (not real failures). ctest 150 of 159 (the usual 9 environment / motion
+  fixtures fail).
+- Not verified yet: a run on RigB (RigB was busy with another game).
