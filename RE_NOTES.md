@@ -1783,7 +1783,7 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
   0x2a7b000; RigB's copy dated 2026-12-03 07:10). 0.1.44 on RigA (Steve 2026-12-03 16:41) logged "Off: this version of the game is
   not the one the mod was made for": the three critical signatures moved (render 0x12dd90 -> 0x12dcf0, eye projection 0x11bc70 ->
   0x11bb60; clustered lights 0x67980 unchanged). Whole .text shifted (every page differs). Exe kept in
-  C:\VRLabe\EnshroudedVR\exeS60f80-build27093864.
+  C:\VRLab\re\EnshroudedVR\exe\12360f80-build27093864.
 - momotori released 0.9.28 (port to 27063612) and 0.9.29 (port to 27093864) meanwhile (upstream b3c9c16, Unlicense). Used as a
   reference map, not merged.
 - Cross-check of 0.1.44 against his 0.9.28 (same exe): 391 of 395 shared address changes agree. Our 0.1.44 port had these wrong
