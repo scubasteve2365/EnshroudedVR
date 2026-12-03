@@ -1144,7 +1144,7 @@ __declspec(noinline) uintptr_t __fastcall select(void* output,const void* actor,
  if(!observe)return result;
  try{
   const auto address=reinterpret_cast<uintptr_t>(output);const auto header=read<std::array<uintptr_t,4>>(address);
-  if(header[1]>256||header[1]>header[2]||header[2]>0x101820||(!header[0]&&header[1]))throw std::runtime_error("native event array bounds");
+  if(header[1]>256||header[1]>header[2]||header[2]>0x100000||(!header[0]&&header[1]))throw std::runtime_error("native event array bounds");
   const auto f=read<std::array<uint8_t,5>>(reinterpret_cast<uintptr_t>(filter));uint32_t hash=0;if(f[4])std::memcpy(&hash,f.data(),4);
   const bool stable=before==read<std::array<uint8_t,3104>>(reinterpret_cast<uintptr_t>(actor))&&header==read<std::array<uintptr_t,4>>(address)&&f==read<std::array<uint8_t,5>>(reinterpret_cast<uintptr_t>(filter));
   if(!stable)throw std::runtime_error("event selection changed Actor or source descriptor");

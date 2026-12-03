@@ -13,7 +13,8 @@ constexpr uintptr_t callerRva=0x3fbeac;
 // `impact_hierarchy_slots` puts the filled slots 1..13 of the actor's impacts on record.
 // Build 26320373 (2026-11-02): 0x4a0 bytes (one slot more); the loop at 0x3f6990 reads slots 5, 8 and 9 at the same places as
 // before (0x3efb80 in 26082781), so the slot added is past slot 9.
-constexpr size_t queryBytes=0x4a0,queryAt=0x30,slotCount=queryBytes/8,slotHierarchy=4,slotItem=5,slotSequence=6,slotImpact=8;
+// Build 27063612 (2026-12-02): 0x490 bytes (two slots fewer); the loop at 0x3fbbd0 reads slots 0, 1, 5, 8 and 9 at the same places.
+constexpr size_t queryBytes=0x490,queryAt=0x30,slotCount=queryBytes/8,slotHierarchy=4,slotItem=5,slotSequence=6,slotImpact=8;
 inline void capture(uintptr_t sp,void* context,void* query,uint32_t bytes){
  // The component binding learned below is needed for every new World, also after the sample log is full.
  ++calls;if(!actionSequenceObserver::recording.load())return;const bool record=samples.load()<1024;

@@ -228,7 +228,9 @@ inline std::atomic<unsigned> iterations{0},misplaced{0},worldless{0};
 // the code after ready() takes from it. The world is the one of the worlds the local player's actions were seen in where
 // the entity exists and its CurrentTransform is the query's; the rest of the code gets a small copy of the state with that
 // world (+0x30) and the state's own entity and tick tables (+0x828, +0x818), and a context that points at it.
-inline thread_local std::array<uint8_t,0x840> state{};inline thread_local std::array<uintptr_t,2> context{};
+// Build 27063612 (2026-12-02): the task state 8 longer from somewhere below +0x800 (the advance 0x9c8e30 reads +0x808, +0x818,
+// +0x838, +0x840 where 0x9c2780 read +0x800, +0x810, +0x830, +0x838): the tick and entity tables +0x828 / +0x838.
+inline thread_local std::array<uint8_t,0x848> state{};inline thread_local std::array<uintptr_t,2> context{};
 inline uintptr_t worldOf(uint32_t entity,uintptr_t current){
  std::vector<uintptr_t> worlds;
  {std::lock_guard<std::mutex> lock(actionSequenceObserver::mutex);if(actionSequenceObserver::latest.world)worlds.push_back(actionSequenceObserver::latest.world);

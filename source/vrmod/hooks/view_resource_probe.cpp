@@ -185,7 +185,7 @@ constexpr size_t viewHistoryValid=0x1110;    // 0xb90
 constexpr size_t viewPost=0x1120;            // 0xba0
 constexpr size_t viewDepthOfField=0x1130;    // 0xbb0
 // The owner (0xf8): the settings that configure (f1b90) takes are +0x10..+0x94 (0x84 bytes; the old ones 0x60).
-constexpr size_t ownerSettings=0x10,ownerSettingsBytes=0x8c;   // fork 0.1.44, build 27063612: 0x84 -> 0x8c
+constexpr size_t ownerSettings=0x10,ownerSettingsBytes=0x90;   // fork 0.1.45: 0x90 (momotori 0.9.28: the configure 0xf4fa0 reads [settings+0..0x90]; 0.1.44 had 0x8c)
 constexpr size_t ownerWidth=0x1c,ownerHeight=0x20,ownerRenderScale=0x24; // 0x18, 0x1c, 0x20
 constexpr size_t ownerScene=0xa0,ownerView=0xa8;   // fork 0.1.44, build 27063612: +8 (width / height / scale unchanged at 0x1c / 0x20 / 0x24)                          // 0x70, 0x78
 constexpr size_t ownerPools=0xb0;   // fork 0.1.44: +8            // 0x80 (four pool ids; the feature and resolution pools are the 3rd and 4th)
@@ -976,7 +976,7 @@ void configureControllerFixture(const std::filesystem::path& path,unsigned durat
                 if(scan(reinterpret_cast<const uint8_t*>(baseAddress+check.first),bytes.size(),bytes)!=std::vector<size_t>{0})
                     throw std::runtime_error("native hotplug/rescan signature differs");
             }
-            /* 1.0: the table is at 0xfdc157 (the matcher took 0xfa01b9) */ if(read<uint32_t>(baseAddress+0xfdc157+15*4)!=0xfdc135)throw std::runtime_error("native hotplug event20 dispatch changed");
+            /* fork 0.1.45 (momotori 0.9.28): the table is at 0xfdc158 in build 27063612, the matcher took one byte before */ if(read<uint32_t>(baseAddress+0xfdc158+15*4)!=0xfdc135)throw std::runtime_error("native hotplug event20 dispatch changed");
             controllerUiFixture::nativeDeviceEvent=reinterpret_cast<controllerUiFixture::RescanFn>(baseAddress+0xfdb830);
         }
 
@@ -4225,7 +4225,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ProbeViewResources(void *direc
                     if(!(s.actorKnown&&s.milliseconds&&now>=s.milliseconds&&now-s.milliseconds<=500))return false;
                     constexpr uint64_t blocked=(1ull<<7)|(1ull<<9)|(1ull<<11)|(1ull<<34)|(1ull<<35)|(1ull<<36)|(1ull<<37)|(1ull<<38)|(1ull<<43)|(1ull<<44);
                     sneaking=(s.actorState>>21)&1;allowed=(s.actorState&blocked)==0;
-                    toggle=!inputHeadIdle::toggleConfigKnown.load()||((inputHeadIdle::toggleConfig.load()>>55)&1);
+                    toggle=!inputHeadIdle::toggleConfigKnown.load()||((inputHeadIdle::toggleConfig.load()>>56)&1);   // fork 0.1.45: Sneak is 56 since build 27063612 (momotori 0.9.28)
                     return true;};
                 if(controllerUiFixture::sneakView::dropM>0)rootCamera::viewDrop=[]{return controllerUiFixture::sneakView::current();};
                 motion::RoomCrouchSettings c;c.enter=evr::vrpanel::enterRatio(controllerUiFixture::crouchDrop.load());const motion::RecenterPoseSettings r;

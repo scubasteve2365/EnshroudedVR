@@ -31,7 +31,7 @@ constexpr const char* pattern="48 8B C4 48 83 EC 68 4C 8B 99 50 03 00 00 88 91 D
 // the bag slot 0x325d8 -> 0x325f0, the item menu 0x33a57 -> 0x33a6f (not in the code; the tab and the slot taken from the fields round them and confirmed in
 // the Mock - the slot 13 / 14 as on 10-24 -, the item menu found anew by popup_diff_fe.py over UI memory copies, open 0 / closed 7,
 // Mock 20261102-214628: the guess +0x20 read 68 always and the right A went on to Consume, user 2026-11-02 21:40).
-constexpr uintptr_t stateOffset=0x36f20,controllerOffset=0x1b8,worldOffset=0x1d0,screenOffset=0x1ec8,localDeviceOffset=0xb0,senderContextOffset=0x480af0,entityOffset=0x65c,uiOffset=0x5b0,deviceOffset=0x5f8;
+constexpr uintptr_t stateOffset=0x358e0,controllerOffset=0x1b8,worldOffset=0x1d0,screenOffset=0x1ec8,localDeviceOffset=0xb0,senderContextOffset=0x480af0,entityOffset=0x65c,uiOffset=0x5b0,deviceOffset=0x5f8;
 struct Snapshot {
     unsigned number=0;uint64_t milliseconds=0;uintptr_t data=0,world=0,senderContext=0;
     uint32_t entity=0;
@@ -181,7 +181,7 @@ inline void verify(){
     if(scan(reinterpret_cast<const uint8_t*>(baseAddress+rva),bytes.size(),bytes)!=std::vector<size_t>{0}||
        read<uint8_t>(call)!=0xe8||uintptr_t(int64_t(call+5)+read<int32_t>(call+1))!=baseAddress+rva)
         throw std::runtime_error("native frontend input predicate signature/caller changed");
-    const auto contextLoad=parsePattern("4C 8B 8B F0 0A 48 00");
+    const auto contextLoad=parsePattern("4C 8B 8B F0 0A 48 00")   /* build 27063612: [rbx+0x480af0] (0x47d4e0) */;
     if(scan(reinterpret_cast<const uint8_t*>(baseAddress+0x86a28e),contextLoad.size(),contextLoad)!=std::vector<size_t>{0})
         throw std::runtime_error("UI to input sender context load changed");
     if(MH_CreateHook(reinterpret_cast<void*>(baseAddress+rva),reinterpret_cast<void*>(&evr_input_ui_stub),reinterpret_cast<void**>(&original))!=MH_OK||

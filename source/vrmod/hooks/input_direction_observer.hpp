@@ -117,7 +117,7 @@ __declspec(noinline) void* __fastcall copyInput(void* output,const void* input){
             <<",\"entity\":"<<entity<<",\"local_entity\":"<<local.entity<<",\"tick\":"<<tick<<",\"context\":"<<hex(context)
             <<",\"input_mode\":"<<unsigned(read<uint8_t>(in+game::clientInputMode))<<",\"client_state_mask\":"<<unsigned(mask)
             <<",\"building_camera\":"<<(read<uint8_t>(in+game::clientBuildingCamera)?"true":"false")
-            <<",\"ready_for_gameplay\":"<<(read<uint8_t>(context+0x2c61)?"true":"false")
+            <<",\"ready_for_gameplay\":"<<(read<uint8_t>(context+0x2cb1)?"true":"false")
             <<",\"camera_q32\":["<<position.x<<','<<position.y<<','<<position.z<<"]"
             <<",\"camera_orientation\":["<<q.x<<','<<q.y<<','<<q.z<<','<<q.w<<"]"
             <<",\"movement_stick\":["<<stick[0]<<','<<stick[1]<<"],\"native_copy_matches\":"<<(copied?"true":"false")

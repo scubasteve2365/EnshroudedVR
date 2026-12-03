@@ -158,7 +158,7 @@ inline void staminaHints(uintptr_t world,uint32_t local) noexcept {
             for(unsigned i=0;i<nativeImpactComponents::componentCapacity;++i){nativeImpactComponents::ComponentType t;try{t=nativeImpactComponents::componentType(world,i);}catch(...){break;}
                 if(t.qualifiedName=="keen::ecs::NetworkStamina")net=int(i);else if(t.qualifiedName=="keen::ecs::Stamina")full=int(i);}}
          const auto map=world+0x148;const auto bitmap=read<uintptr_t>(map+8),capacity=read<uint64_t>(map+0x10),keys=read<uintptr_t>(map+0x28);
-         if(bitmap&&keys&&capacity&&capacity<=0x101820){o<<",\"carriers\":[";unsigned n=0,carriers=0;
+         if(bitmap&&keys&&capacity&&capacity<=0x100000){o<<",\"carriers\":[";unsigned n=0,carriers=0;
           for(uint64_t b=0;b<capacity&&n<8;++b){if(!(read<uint64_t>(bitmap+8*(b/64))&(1ull<<(b%64))))continue;const auto id=read<uint32_t>(keys+b*4);
             try{const auto e=nativeImpactComponents::entityAtWorld(world,id);const auto a=net>=0?nativeImpactComponents::component(e,unsigned(net),4):0;const auto f=full>=0?nativeImpactComponents::component(e,unsigned(full),40):0;
               if(!a&&!f)continue;++carriers;if(a&&read<uint16_t>(a+2)<30&&!f)continue;o<<(n++?",":"")<<"{\"entity\":"<<id<<",\"net\":["<<(a?int(read<uint16_t>(a)):-1)<<','<<(a?int(read<uint16_t>(a+2)):-1)<<"],\"stamina_f32\":[";
@@ -666,7 +666,7 @@ inline void weaponProbe(uintptr_t world,uint32_t local,const char* why){
   if(t.itemState>=0){
    const auto map=world+0x148;const auto bitmap=read<uintptr_t>(map+8),capacity=read<uint64_t>(map+0x10),keyArray=read<uintptr_t>(map+0x28),values=read<uintptr_t>(map+0x40);
    unsigned found=0;o<<",\"item_states\":[";
-   if(bitmap&&keyArray&&values&&capacity&&capacity<=0x101820&&!(capacity&(capacity-1))){
+   if(bitmap&&keyArray&&values&&capacity&&capacity<=0x100000&&!(capacity&(capacity-1))){
     std::vector<uint64_t> bits(static_cast<size_t>((capacity+63)/64));std::vector<uint32_t> keys(static_cast<size_t>(capacity));SIZE_T got=0;
     if(ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(bitmap),bits.data(),bits.size()*8,&got)&&got==bits.size()*8&&
        ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(keyArray),keys.data(),keys.size()*4,&got)&&got==keys.size()*4)
@@ -1060,7 +1060,7 @@ inline void steerArrowsBody(uintptr_t world,uint64_t now){   // under mutex, on 
  // is the new one; in the 0.6 s after such a shot every tick (it goes out of sight before it is seen)
  if((watching&&now-spawned<=600)||(!otherPlayers.empty()&&now-arrowScanAt>=200)){arrowScanAt=now;
   const auto map=world+0x148;const auto bitmap=read<uintptr_t>(map+8),capacity=read<uint64_t>(map+0x10),keyArray=read<uintptr_t>(map+0x28),values=read<uintptr_t>(map+0x40);
-  if(bitmap&&keyArray&&values&&capacity&&capacity<=0x101820&&!(capacity&(capacity-1))){
+  if(bitmap&&keyArray&&values&&capacity&&capacity<=0x100000&&!(capacity&(capacity-1))){
    arrowKeys.resize(size_t(capacity));arrowBits.resize(size_t((capacity+63)/64));
    if(block(bitmap,arrowBits.data(),arrowBits.size()*8)&&block(keyArray,arrowKeys.data(),arrowKeys.size()*4)){
     std::unordered_map<uint32_t,uint8_t> seen;seen.reserve(arrowKnown.size()+64);

@@ -1441,3 +1441,12 @@ extern "C" __declspec(dllexport) uint32_t evrWorldEpochCall(const epoch::Request
 extern "C" __declspec(dllexport) uint32_t evrArmExitProgress(uint32_t milliseconds) noexcept {return exitProgress::arm(milliseconds);}
 
 extern "C" __declspec(dllexport) uint32_t evrRegisterPresentRetirement(const diagnostic::PresentRetirementRequest* request) noexcept {return presentRetirement::install(request);}
+
+// fork 0.1.45, from momotori 0.9.28 (2026-12-03): the game's VulkanGraphicsDevice::destroyDevice lets the loader go, and the static
+// destruction of a session still held (its teardown faulted, native_xr_teardown_fault) would call Vulkan and OpenXR through
+// tables already destroyed. It is let go without its destructor; the process is ending or the library is not used again.
+BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID)
+{
+    if (reason == DLL_PROCESS_DETACH && liveNativeXr) static_cast<void>(liveNativeXr.release());
+    return TRUE;
+}

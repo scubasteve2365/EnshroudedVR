@@ -29,7 +29,7 @@ inline void onDispatch(uintptr_t rsp) noexcept {
 inline void install(){
  auto site=reinterpret_cast<void*>(baseAddress+rva);const auto p=parsePattern(pattern);
  if(scan(static_cast<const uint8_t*>(site),p.size(),p)!=std::vector<size_t>{0}||read<uint8_t>(baseAddress+0xbdc3cd)!=0xe8||   // 1.0: the call to the slide at bc017d (the matcher took aac491 to bc011a, a call of c565e0)
-    uintptr_t(int64_t(baseAddress+0xbdc3d2)+read<int32_t>(baseAddress+0xbdc3cd))!=baseAddress+0xcd46b0)
+    uintptr_t(int64_t(baseAddress+0xbdc3d2)+read<int32_t>(baseAddress+0xbdc3ce))!=baseAddress+0xcd46b0)
   throw std::runtime_error("native UI dispatch signature/slide target differs");
  if(MH_CreateHook(site,reinterpret_cast<void*>(&evr_ui_state_stub),&evr_ui_state_trampoline)!=MH_OK)throw std::runtime_error("UI dispatch observer hook creation");
  accepting=true;

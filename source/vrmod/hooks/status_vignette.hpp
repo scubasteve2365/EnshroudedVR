@@ -45,7 +45,7 @@ void __fastcall freezing(){
         amount=read<float>(block+0x214);
         if(const auto owner=read<uintptr_t>(state))if(const auto status=read<uintptr_t>(owner+0x28))flags=read<uint32_t>(status+0x150);
     }
-    const bool freezingFlag=(flags&0x101820)!=0;
+    const bool freezingFlag=(flags&0x100000)!=0;
     if(vrTint){
         // Rim target: the game's freezing flag (or the forced diagnostic value); about 0.7 s to fade in/out.
         const float target=forceFreezing>=0?std::min(forceFreezing,1.0f):(block&&freezingFlag?1.0f:0.0f);
