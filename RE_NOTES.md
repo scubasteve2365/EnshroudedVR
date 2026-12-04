@@ -1806,6 +1806,5 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
 
 ## 0.1.46 (2026-12-03, build 27093864): loading panel and warm-up time
 
-- Plate during warm-up: 1920 x 1080 (screen_xr_ready), format 37. EVR_SCREEN_XR_DUMP=0,60 in [Environment] dumps world plate frame 60 to logs\<start>
-ative-xr\screen-plate-world.rgba8 (raw RGBA). Panel 540 x 135 at the lower edge: p146_plate_world60.png. Verified live on RigB.
+- Plate during warm-up: 1920 x 1080 (screen_xr_ready), format 37. EVR_SCREEN_XR_DUMP=0,60 in [Environment] dumps world plate frame 60 to logs\<start>\native-xr\screen-plate-world.rgba8 (raw RGBA). Panel 540 x 135 at the lower edge: p146_plate_world60.png. Verified live on RigB.
 - Warm-up, openxr.jsonl: native_frame_begin +280.77 s, screen_plate_world_frame +281.15, first stereo_frame / native_game_pair_submitted +290.56: 9.8 s from world found to the first pair.
