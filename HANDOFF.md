@@ -2,11 +2,15 @@
 
 > Alternate eye slowdown on RigA: independent review brief in [docs/ALT_EYE_SLOWDOWN_BRIEF.md](docs/ALT_EYE_SLOWDOWN_BRIEF.md) (2026-11-15). Probe builds are on hold until the review is done.
 
+## Evidence (2026-12-06)
+
+First pass under RULES.md "Cleaning up evidence": 36.6 GB freed (5172 uncited captures). evidence\EnshroudedVR now holds 0.4 GB (logs, json, csv), keep\ 0.01 GB (5 cited pictures). Run `lab.py EnshroudedVR purge` and `space` before every hand-off.
+
 ## Latest: 0.1.46 (2026-12-03), Perspective tab and VR initializing panel
 
 - Steve played 0.1.45 on RigA (17:36 to 17:55, SteamVR, 71 to 72 fps, no crash): looks pretty good, menu opens and closes. Cave light and bow not tested yet (no bow in his save).
 - Mod menu: momotori's tab renamed Perspective. Kept View (third/first person) and View tilt; removed real crouch, crouch drop, swing speed, arm swim, hit stop, snap turn, snap angle. The Rebuilt Stereo pacing row (hidden unless [Fork] MomotoriPacing=1) moved to Performance. RigB: menu opened by pad, Perspective tab, View set PadFirst then PadThird (mod_menu.log 19:43).
-- Loading notice: momotori's blinking "VR Now Loading..." replaced by fork/fork_loading_panel.hpp, a navy panel with gold frame, "VR initializing" in Georgia and a gold bar sweeping along a track (2.4 s there and back). RigB plate dump: C:\VRLab\evidence\EnshroudedVR\2026-12-03\p146_plate_world60.png.
+- Loading notice: momotori's blinking "VR Now Loading..." replaced by fork/fork_loading_panel.hpp, a navy panel with gold frame, "VR initializing" in Georgia and a gold bar sweeping along a track (2.4 s there and back). RigB plate dump: C:\VRLab\evidence\EnshroudedVR\keep\p146_plate_world60.png.
 - Why VR cannot start at the very beginning: stereo needs the world camera; the title and menus are a flat 2D picture, shown on the plate. After a world is found the game must make each eye's View ready (lighting, streaming) and the eyes calibrate: RigB 9.8 s this run (native_frame_begin to the first pair), 9.4 s before. Shortening it would mean making the eye Views during the loading screen: not tried.
 - Handed to RigA, receipt deployed. Next: Steve's look at the panel and tab, then the cave Light test, Stage B.
 

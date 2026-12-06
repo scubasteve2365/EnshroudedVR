@@ -287,7 +287,7 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
   Native overall flip 0.35 to 0.41. Run-to-run spread about 10 %.
 - Mode 2 flickers only on bright things, about 3.4 times native: the thin gold trim on the pillars (shine that differs
   between the eyes, taken from the other eye: the guide's step 5 problem) and the character's head and hair edges. Flicker
-  map: `C:\VRLab\evidence\EnshroudedVR\2026-11-13\flicker\flipmaps_native_mode2_mode3.png` (red = flip).
+  map: `C:\VRLab\evidence\EnshroudedVR\keep\flipmaps_native_mode2_mode3.png` (red = flip).
 - **Why mode 3 is worse here** (run 20261112-214749, standing): each rebuilt frame matches its own source, the right eye
   drawn one tick before (mean difference 0.33 to 0.34), but drawn right eyes two ticks apart differ by 0.69 to 0.83 while
   standing still (fire, embers, the character's idle movement, DLSS noise). So mode 3 shows old content every other frame
@@ -384,7 +384,7 @@ Evidence folder for 2026-11-07: `C:\VRLab\evidence\EnshroudedVR\2026-11-07` (Rig
 - 0.1.9: a start in Alternate eye lowers dynamicGi High (or above) to Performance in the loader (applyVr's giQuality, recorded
   and put back at the next start in Native or without VR; [Fork] AltEyeGi=Keep leaves it). RigB: alternate start `dynamicGi
   High->Performance`, the next native start back to High. A live Stereo switch cannot change it (the game reads it at start).
-- **GI Performance's cost** (`fork/gi_cost.py`, RigB 4090, eye 4200 x 3652, vault, one launch each): native 30.8 fps with High and with Performance; Alternate eye 51.8 and 52.0. No frame time to gain or lose here. Picture (`C:\VRLab\evidence\EnshroudedVR\2026-11-13\gi_cost\gi_high_vs_performance.png`, left High, right Performance): about 5 % darker (mean 24.8 against 26.0), a little less bounce light on the pillars; fires and character the same. Not verified in a headset or outdoors.
+- **GI Performance's cost** (`fork/gi_cost.py`, RigB 4090, eye 4200 x 3652, vault, one launch each): native 30.8 fps with High and with Performance; Alternate eye 51.8 and 52.0. No frame time to gain or lose here. Picture (`C:\VRLab\evidence\EnshroudedVR\keep\gi_high_vs_performance.png`, left High, right Performance): about 5 % darker (mean 24.8 against 26.0), a little less bounce light on the pillars; fires and character the same. Not verified in a headset or outdoors.
 - Not done: GI Performance's cost in picture and frame time; a fix of GI's history for alternation instead (momotori's
   gi_reproject); the rebuild itself (bright flip 1.0 against 0.8) can now be tuned on a stable drawn eye.
 
@@ -802,7 +802,7 @@ Steve's OK (through the coordinator, 2026-11-12) for the 11 code items of HANDOF
 
 - Mode 3 standing in real alternation: bright flicker 7 to 9 against native about 0.8 (block 8). Each rebuilt frame broke the
   character's outline into cell-sized blocks and pulled the hair and shoulders over the wall; the drawn frames on each side
-  matched each other (`C:\VRLab\evidence\EnshroudedVR\2026-11-13\m3bug\head_d_r_d.png`, `diff_mode1_char.png`).
+  matched each other (`C:\VRLab\evidence\EnshroudedVR\keep\head_d_r_d.png`, `diff_mode1_char.png`).
 - Ruled out, one launch each (`m3bug\`): carried object motion (EVR_FORK_MODE3_MOTION_GAIN=0: 8.94), the follow pose
   (EVR_EYE_WARP_FOLLOW=0: 7.94), the player's own things (EVR_AFW_OWN_NEAR=0.05: 8.10, EVR_AFW_OWN_CELLS=0: 8.41), the other
   eye (mode 1, momotori's own-picture warp alone: 8.48, the same blocks).
@@ -823,7 +823,7 @@ Steve's OK (through the coordinator, 2026-11-12) for the 11 code items of HANDOF
   | mode 1 | 0.55 (0.87) | 8.48 (0.83), m3bug run |
   | mode 2 | 1.01 (0.90) | 0.8 to 1.2 (earlier runs) |
 
-- Crops: `C:\VRLab\evidence\EnshroudedVR\2026-11-13\flatray\before_after_drawn_rebuilt.png` (top fix off, bottom on; left
+- Crops: `C:\VRLab\evidence\EnshroudedVR\keep\before_after_drawn_rebuilt.png` (top fix off, bottom on; left
   drawn, right rebuilt). Evidence `2026-11-13\flatray\`.
 - Moving (same-moment check while running, char_crop, median of 10; `ghost\flatray`): mode 1 1.71, mode 2 1.01, mode 3
   1.53, mode 4 1.49 (before the fix mode 3 1.56 to 1.63). The fix does not change the moving case: mode 3 still shows a
