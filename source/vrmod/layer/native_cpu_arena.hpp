@@ -23,7 +23,7 @@ struct Name {const char* data;uint64_t size;};
 using Initialize=void*(__fastcall*)(void*,const Span*,uint8_t,const Name*);
 inline Initialize original=nullptr;
 inline Emit emit=nullptr;
-inline uintptr_t base=0;
+inline evr::GameBase base;   // fork Stage B: base+rva goes through the code map
 inline uint64_t requestedBytes=0;
 inline std::atomic<unsigned> callbacks{0};
 inline std::atomic<bool> consumed{false},enabled{false};
@@ -77,7 +77,7 @@ inline void arm(Emit logger) noexcept {
             _wcsicmp(std::filesystem::path(path).filename().c_str(),L"enshrouded.exe"))
             throw std::runtime_error("CPU arena requires the supported game executable");
         base=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
-        const auto* dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+        const auto* dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(base.real);
         const auto* nt=reinterpret_cast<const IMAGE_NT_HEADERS64*>(base+dos->e_lfanew);
         if(!evr::gameBuild::supported(GetModuleHandleW(nullptr)))
             throw std::runtime_error("CPU arena unsupported loaded game build");

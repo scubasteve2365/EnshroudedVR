@@ -416,7 +416,7 @@ inline void install(){
  // write access call; the type hash at 22404e; the parent's call of the dispatch at 224db3 (June 1e81ec / 1e88eb / 1e9513).
  verifyBytes(0x229b2c,"44 89 b8 2c 0d 00 00");   // build 26320373 (26082781: 0x22394c, 0x22455e, 0x2252c3; found by their bytes)
  verifyBytes(0x22a8fe,"8b 03 3d f3 0b e2 51");
- verifyBytes(0x22b663,"48 89 5c 24 20 e8 03 93 ff ff");   // build 26320373: the call to the dispatch 0x2222a0 (26082781: e8 43 95 ff ff to 0x21e810) (25988036: 0x225123 -> 0x21e670, the same bytes; 1.0.0.1: e8 63 95 ff ff)
+ verifyBytes(0x22b663,"48 89 5c 24 20 e8 ?? ?? ?? ??");   // fork Stage B: call distance left out (was e8 03 93 ff ff)   // build 26320373: the call to the dispatch 0x2222a0 (26082781: e8 43 95 ff ff to 0x21e810) (25988036: 0x225123 -> 0x21e670, the same bytes; 1.0.0.1: e8 63 95 ff ff)
  if(MH_CreateHook(reinterpret_cast<void*>(baseAddress+dispatchRva),reinterpret_cast<void*>(&dispatchObserve),reinterpret_cast<void**>(&dispatchOriginal))!=MH_OK)throw std::runtime_error("bow spawn dispatch observer creation failed");
  if(MH_EnableHook(reinterpret_cast<void*>(baseAddress+dispatchRva))!=MH_OK)throw std::runtime_error("bow spawn dispatch observer enable failed");
  dispatchEnabled=true;

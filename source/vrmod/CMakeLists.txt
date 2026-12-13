@@ -791,3 +791,8 @@ add_test(NAME fov_fit COMMAND evr_fov_fit_tests)
 add_executable(evr_pointer_aim_camera_tests tests/pointer_aim_camera_tests.cpp)
 target_link_libraries(evr_pointer_aim_camera_tests PRIVATE evr_core)
 add_test(NAME pointer_aim_camera COMMAND evr_pointer_aim_camera_tests)
+
+# fork Stage B (2026-12-13): offline check of the code map against a game exe file
+add_executable(code_map_check fork/stageb/code_map_check.cpp)
+target_include_directories(code_map_check PRIVATE include)
+target_compile_definitions(code_map_check PRIVATE UNICODE _UNICODE NOMINMAX)

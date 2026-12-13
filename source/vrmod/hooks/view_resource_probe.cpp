@@ -256,7 +256,8 @@ using Create = void *(__fastcall *)(void *,const void *);
 using Destroy = void (__fastcall *)(void *);
 using Wait = bool (__fastcall *)(void *,int64_t);
 Render original=nullptr;
-uintptr_t baseAddress=0;
+evr::GameBase baseAddress;   // fork Stage B: base+rva and address-base go through the code map (include/evr/code_map.hpp)
+inline uint8_t* gameAt(uintptr_t rva){return reinterpret_cast<uint8_t*>(baseAddress+rva);}   // fork Stage B: a known-build RVA in the running exe
 Log *logFile=nullptr;
 std::atomic<bool> started{false},active{false},claimed{false},done{false};
 std::atomic<unsigned> resultCode{4};
@@ -3806,6 +3807,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ProbeViewResources(void *direc
         const auto nt=reinterpret_cast<IMAGE_NT_HEADERS64 *>(base+dos->e_lfanew);
         if(nt->Signature!=IMAGE_NT_SIGNATURE || !evr::gameBuild::supported(GetModuleHandleW(nullptr)))
             throw std::runtime_error("unsupported loaded executable build");
+        {   // fork Stage B: which code map this start uses (include/evr/code_map.hpp)
+            const auto& m=evr::codeMap::ensure();
+            logFile->event("fork_code_map","\"known_build\":"+std::string(m.identity?"true":"false")+",\"usable\":"+std::string(m.usable?"true":"false")+
+                ",\"anchors\":"+std::to_string(m.total)+",\"found\":"+std::to_string(m.found)+",\"kept\":"+std::to_string(m.kept)+
+                ",\"ms\":"+std::to_string(m.milliseconds)+",\"exe_time_date_stamp\":"+std::to_string(m.runningTimeDateStamp));
+        }
         const auto pattern=parsePattern(renderPattern);std::vector<uintptr_t> hits;
         const auto section=IMAGE_FIRST_SECTION(nt);
         for(uint32_t i=0;i<nt->FileHeader.NumberOfSections;++i) {
@@ -3814,9 +3821,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ProbeViewResources(void *direc
             if(rva+size>nt->OptionalHeader.SizeOfImage)throw std::runtime_error("invalid section range");
             for(auto offset:scan(base+rva,size,pattern))hits.push_back(rva+offset);
         }
-        if(hits!=std::vector<uintptr_t>{renderRva})throw std::runtime_error("render signature missing/ambiguous");
+        if(hits!=std::vector<uintptr_t>{evr::codeMap::forward(renderRva)})throw std::runtime_error("render signature missing/ambiguous");
         if(preparedSessionProbe||liveXr){const auto bytes=parsePattern("33 D2 41 B8 00 00 00 80 8B 01 90 85 C0 75");
-            if(scan(base+0x8bf330,bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("native queue lock signature changed");}
+            if(scan(gameAt(0x8bf330),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("native queue lock signature changed");}
         if(useRecordedXr){
             std::ifstream input(calibrationDirectory/"recorded-xr.txt");recordedXr=diagnostic::RecordedXr::read(input);
             calibrationFrames=uint32_t(recordedXr.frames.size());
@@ -3829,7 +3836,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ProbeViewResources(void *direc
             {0x10ad70,"48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 48 8B 69 08"},
             {0x10c9a0,"48 89 5C 24 10 55 56 57 48 83 EC 50 48 8B 79"}};
         for(const auto &entry:lifecycle) { const auto bytes=parsePattern(entry.second);
-            if(scan(base+entry.first,bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("view lifecycle signature changed at "+hex(entry.first)); }
+            if(scan(gameAt(entry.first),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("view lifecycle signature changed at "+hex(entry.first)); }
         if(initializeFeatures) {
             const std::pair<uintptr_t,const char *> featureSites[]={
                 {0x107240,"48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 54 41 56 41 57 48 83 EC 50 48 8B 41 08 4C 8D 25 ? ? ? ? 4D 8B F1 4D 8B F8"},
@@ -3843,21 +3850,21 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ProbeViewResources(void *direc
                 {0x1218660,"48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F9 45 33 C0 48 81 C1 50 01 00 00 33 D2 E8"},
                 {0x121dec0,"48 8B C4 55 53 57 41 57 48 8D 68 A1"}};
             for(const auto &entry:featureSites) {const auto bytes=parsePattern(entry.second);
-                if(scan(base+entry.first,bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("feature signature changed at "+hex(entry.first));}
+                if(scan(gameAt(entry.first),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("feature signature changed at "+hex(entry.first));}
         }
         if(initializeResolution) {
             for(const auto& entry:{std::pair<uintptr_t,const char*>{0x823e0,"48 89 5C 24 20 55 56 57 41 56 41 57 48 8D 6C 24 C9 48 81 EC 00 01 00 00 48 8B 01 49"},
                     {0x832e0,"48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F1 48 8D 99 D8 03"}}){
-                const auto bytes=parsePattern(entry.second);if(scan(base+entry.first,bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("FSR3 lifecycle signature changed");
+                const auto bytes=parsePattern(entry.second);if(scan(gameAt(entry.first),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("FSR3 lifecycle signature changed");
             }
             const auto signature=parsePattern("48 8B C4 55 53 56 41 54 41 56 48 8D A8 68 FC");
             const auto cleanup=parsePattern("48 89 5C 24 08 57 48 83 EC 20 48 8B FA 48 8B D9 48 8D 51 08 48 8B 8F 28 01 00");
-            if(scan(base+0xf4ee0,signature.size(),signature)!=std::vector<size_t>{0} ||
-               scan(base+0xf6c70,cleanup.size(),cleanup)!=std::vector<size_t>{0})throw std::runtime_error("resolution lifecycle signature changed");
+            if(scan(gameAt(0xf4ee0),signature.size(),signature)!=std::vector<size_t>{0} ||
+               scan(gameAt(0xf6c70),cleanup.size(),cleanup)!=std::vector<size_t>{0})throw std::runtime_error("resolution lifecycle signature changed");
         }
         if(renderCalibration){
             const std::pair<uintptr_t,const char*> sites[]={{0x1054940,"48 89 5C 24 20 55 56 41 56 48 83 EC 40 4D"},{0x1054ba0,"40 55 56 57 41 56 41 57 48 8D 6C 24 D1 48 81 EC"},{0x1056a20,"48 8B C4 55 57 48 81 EC 88 00"}};
-            for(const auto& entry:sites){auto bytes=parsePattern(entry.second);if(scan(base+entry.first,bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("calibration signature changed");}
+            for(const auto& entry:sites){auto bytes=parsePattern(entry.second);if(scan(gameAt(entry.first),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("calibration signature changed");}
             const auto captureRequest=calibrationDirectory/"world-final-capture.txt";
             if(std::filesystem::exists(captureRequest)){
                 std::ifstream input(captureRequest);std::string magic;input>>magic;
@@ -3888,7 +3895,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ProbeViewResources(void *direc
             if(!get||!get(eRENDERDOC_API_Version_1_6_0,reinterpret_cast<void**>(&captureApi))||captureApi->IsFrameCapturing())throw std::runtime_error("calibration requires idle RenderDoc API");
             captureApi->SetCaptureFilePathTemplate((std::filesystem::path(static_cast<wchar_t*>(directory))/(captureGlide?"world_glide":captureInitialFogSdf?"world_initial_fog_sdf":captureLiveFinal?"world_final":"native_pair")).string().c_str());}
         }
-        target=base+renderRva;
+        target=gameAt(renderRva);
         require(MH_Initialize(),"MH_Initialize");require(MH_CreateHook(target,reinterpret_cast<void *>(&render),reinterpret_cast<void **>(&original)),"MH_CreateHook");
         try{worldSharedStages::terrain::arena::install();}catch(...){}   // before the world (and its bricks) is made
         if(detailFactoryProbe)installDetailFactoryReserveHook();
@@ -4398,15 +4405,15 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ProbeViewResources(void *direc
             optional("download_feedback_diagnostic",[&]{downloadFeedbackDiagnostic::install();},[&]{});}
         if(runtimeEyes()){
             const auto bytes=parsePattern("48 89 5C 24 10 57 48 83 EC 30 0F 29 74 24 20 48 8B FA 0F 28 F2 48 8B D9");
-            const uint8_t call[]{0xe8,0xba,0xce,0xfe,0xff};projectionTarget=base+0x11bbb0;   // build 26430625: call 0x11a4c0 at 0x12d34e, the same bytes (26320373: call 0x11a3f0 at 0x12d27e) (26082781: e8 23 d3 fe ff, call 0x118270 at 0x12af48) (1.0: e8 43 d3 fe ff, call 0x1180f0 at 0x12ada8)
+            projectionTarget=gameAt(0x11bbb0);   // fork Stage B: the call at 0x12ecf1 checked by its target (was e8 ba ce fe ff)   // build 26430625: call 0x11a4c0 at 0x12d34e, the same bytes (26320373: call 0x11a3f0 at 0x12d27e) (26082781: e8 23 d3 fe ff, call 0x118270 at 0x12af48) (1.0: e8 43 d3 fe ff, call 0x1180f0 at 0x12ada8)
             fogProjection::verify();
-            if(scan(base+0x11bbb0,bytes.size(),bytes)!=std::vector<size_t>{0}||std::memcmp(base+0x12ecf6-5,call,5))throw std::runtime_error("eye projection signature changed");
+            if(scan(gameAt(0x11bbb0),bytes.size(),bytes)!=std::vector<size_t>{0}||!evr::callsTarget(reinterpret_cast<uintptr_t>(gameAt(0x12ecf6)-5),reinterpret_cast<uintptr_t>(projectionTarget)))throw std::runtime_error("eye projection signature changed");
             require(MH_CreateHook(projectionTarget,reinterpret_cast<void*>(&convertEyeProjection),reinterpret_cast<void**>(&originalProjection)),"MH_CreateHook eye projection");
             require(MH_EnableHook(projectionTarget),"MH_EnableHook eye projection");projectionEnabled=true;
         }
         if(sceneCleanup){
-            const auto bytes=parsePattern("40 53 48 83 EC 20 48 8B 19 48 85 DB 0F 84 4D 01");destroyOwnerTarget=base+0xf6cd0;
-            if(scan(base+0xf6cd0,bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("Scene owner destruction signature changed");
+            const auto bytes=parsePattern("40 53 48 83 EC 20 48 8B 19 48 85 DB 0F 84 4D 01");destroyOwnerTarget=gameAt(0xf6cd0);
+            if(scan(gameAt(0xf6cd0),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("Scene owner destruction signature changed");
             require(MH_CreateHook(destroyOwnerTarget,reinterpret_cast<void*>(&destroyOwner),reinterpret_cast<void**>(&originalDestroyOwner)),"MH_CreateHook scene lifecycle");
             require(MH_EnableHook(destroyOwnerTarget),"MH_EnableHook scene lifecycle");destroyOwnerEnabled=true;
             logFile->event("calibration_scene_hook_enabled","\"rva\":\"0xf6cd0\",\"pattern\":\"40 53 48 83 EC 20 48 8B 19 48 85 DB\"");

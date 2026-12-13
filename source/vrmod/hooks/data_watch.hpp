@@ -59,7 +59,7 @@ inline void tick(uintptr_t left,uintptr_t right,uint64_t frame){
     for(uint32_t i=0;i<n;i++){auto& s=seen[{hits[i].rip,hits[i].slot}];++s.first;s.second=hits[i].thread;}
     for(const auto& [key,value]:seen){
         HMODULE m=nullptr;GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,reinterpret_cast<LPCWSTR>(key.first),&m);
-        try{logFile->event("data_watch_writer","\"rip_rva\":"+hex(m==reinterpret_cast<HMODULE>(baseAddress)?key.first-baseAddress:key.first)+",\"in_game\":"+(m==reinterpret_cast<HMODULE>(baseAddress)?"true":"false")+
+        try{logFile->event("data_watch_writer","\"rip_rva\":"+hex(m==reinterpret_cast<HMODULE>(baseAddress.real)?key.first-baseAddress:key.first)+",\"in_game\":"+(m==reinterpret_cast<HMODULE>(baseAddress.real)?"true":"false")+
             ",\"eye\":"+std::to_string(eyes[key.second])+",\"offset\":"+hex(offsets[key.second])+",\"hits\":"+std::to_string(value.first)+",\"thread\":"+std::to_string(value.second));}catch(...){}}
     try{logFile->event("data_watch_done","\"hits\":"+std::to_string(hitCount.load())+",\"writers\":"+std::to_string(seen.size()));}catch(...){}
     if(handler){RemoveVectoredExceptionHandler(handler);handler=nullptr;}

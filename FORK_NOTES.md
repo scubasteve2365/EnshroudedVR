@@ -25,7 +25,10 @@ Enshrouded build 27063612 (RE_NOTES.md "Port to Enshrouded build 27063612"): mom
 - The build check is `include/evr/game_build.hpp` `supported()` (the header, or the critical signatures).
 - Old executables and the matcher's caches: RigB `C:/VRLab/re/EnshroudedVR/exe` (not in git). For the next update: keep the
   current exe before Steam replaces it, or fetch it with the Steam console's `download_depot` (manifest from Steam's depotcache).
-- Stage B (planned, after Steve plays again): each fixed address becomes a pattern scanned at start, file by file.
+- Stage B (0.1.48, 2026-12-13): the code map (`include/evr/code_map.hpp`) finds every code address at start on a changed exe;
+  details and limits in RE_NOTES.md "Stage B". After each port: keep the new exe in `C:/VRLab/re/EnshroudedVR/exe/<sha8>-build<n>`,
+  run `py -3.12 -I source/vrmod/fork/stageb/make_code_map.py source/vrmod <exe>` to regenerate `code_map_table.inc`, and run
+  `fork/stageb/pattern_audit.py` against the previous exe to find byte checks that still hold call distances.
 - Ports so far: 0.1.44 (27063612, own tools), 0.1.45 (27093864, momotori's 0.9.29 map as reference), 0.1.47 (27234833, momotori's
   0.9.34 port commit 550732d cherry-picked and applied line by line onto the fork's files; RE_NOTES.md "Port to Enshrouded build
   27234833"). His address-only port commits apply cleanly this way when they come out first; check them against the exe anyway.
@@ -45,6 +48,7 @@ Enshrouded build 27063612 (RE_NOTES.md "Port to Enshrouded build 27063612"): mom
 | `source/vrmod/fork/stage_package.ps1` | Builds the package into `<repo>\stage` (what `lab.json` deploys): our Release binaries, plus the two shaders, `shaders.txt` and `data\profile` from momotori's release zip of the same version (`source\references\momotori-release-<version>\unz`), each checked against the sha256 in his `PACKAGE_MANIFEST.json`. Writes our own manifest (repository `scubasteve2365/EnshroudedVR`), refuses `Sync=1`, never ships `Update-EnshroudedVR.ps1`. `-LabIni` also writes `EnshroudedVR.ini` with `VR=1`, `Style=PadThird`, `Sync=0`. Needed because `tools/pack_release.ps1` uses momotori's unpublished `vrmod\output` and `vrmod\test_env`. After an upstream merge, download his new release zip first |
 | `source/vrmod/fork/fork_game_settings.hpp`, `fork_game_settings_tests.cpp` | R4: seeds the game's settings on a true first run, `fpsCap` off and back. The test file also covers the recenter |
 | `source/vrmod/fork/fork_auto_recenter.hpp` | R5: one recenter after 5 s of focused world frames. `[Environment] EVR_FORK_AUTO_RECENTER=0` turns it off, `EVR_FORK_AUTO_RECENTER_S` sets the delay |
+| `source/vrmod/include/evr/code_map.hpp`, `code_map_table.inc`, `fork/stageb/` | Stage B (0.1.48): code map that finds every code address at start on a changed exe; `evr::GameBase` replaces the plain `baseAddress` (touch points: view_resource_probe.cpp `baseAddress` type and `gameAt`, game_build.hpp, diagnostic_layer.cpp, native_cpu_arena.hpp, plus wildcarded call bytes in bow_spawn_observer, shared_resolution, object_watch, root_camera_bridge). Tools: make_code_map.py (generator), code_map_check.cpp and check_cpp_map.py (offline check), pattern_audit.py, dump_where.py |
 | `source/vrmod/fork/stereo_check.py` | Vertical offset and parallax per tile, from a bug report's pair picture |
 | `source/vrmod/fork/fork_game_speed.hpp` | Game speed log: finds the game's 60 Hz tick clock by its layout (read only), every 5 s writes game s per real s, ticks/s, tick length, XR frames/s, headset rate, a warning over 5 %, and any VSync or frame cap change in the game's settings file during VR. To the start's jsonl and `EnshroudedVR\logs\game_speed.log` |
 | `source/vrmod/fork/clock_probe.py`, `speed_series.py`, `pacing_scan.py` | Lab tools for the game speed test (outside the game, read only) and the static pacing search |

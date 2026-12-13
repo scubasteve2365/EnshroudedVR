@@ -1833,3 +1833,57 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
   bottom +46 / middle +26 / top +4 px. Mod menu opened and closed by keyboard, snapshot worked. Not checked: first person,
   Quest / VD, fps on RigA.
 
+
+## Stage B: code map, the mod finds its addresses at start (2026-12-13, fork 0.1.48, game build 27234833)
+
+Goal (Steve 2026-12-12): port game hotfixes ourselves, no momotori. Instead of rewriting ~650 fixed addresses per hotfix, the mod
+now maps them itself at start.
+
+How it works (`source/vrmod/include/evr/code_map.hpp`, table `code_map_table.inc`, generator `fork/stageb/make_code_map.py`):
+- 487 anchors: a 40 byte signature at each address the mod uses in .text, taken from the known exe (27234833). Call and jump
+  distances and RIP-relative offsets are wildcards (capstone).
+- At start on an exe whose header differs: each anchor is searched at its expected place (shifted like the last one found), then
+  within 2 MB, then in the whole .text. Only a single match counts.
+- An anchor is kept if a neighbour within 64 KB moved by the same distance, or if it is alone and unique in .text with at least
+  32 fixed bytes.
+- Every address the mod uses goes through `evr::GameBase` (`baseAddress + rva` maps forward, `x - baseAddress` maps back). Between
+  two kept anchors that moved by the same distance the address moves with them; where they disagree the address is "unsure" and
+  points at a 64 KB zero block owned by the mod, so that feature fails safe instead of writing into the wrong place.
+- The mod runs only if at least 75 % of anchors are kept and the critical signatures sit at their mapped places; otherwise it stays
+  off as before. On the known exe the map is the identity (zero difference). With under 10 anchors kept (not the game, unit tests)
+  it is the identity too.
+- Byte checks that held call distances were changed to wildcards or to `evr::callsTarget` (checks a call's target): root camera
+  bridge, projection call at 0x12ecf6, bow spawn, shared resolution 0x54870, object watch 0x1c0b30 (found by
+  `fork/stageb/pattern_audit.py`).
+- Log line `fork_code_map`: known_build, usable, anchors, found, kept, ms, exe_time_date_stamp.
+
+Offline check against the two past hotfixes (`code_map_check`, compared with our verified ports by `check_cpp_map.py`):
+
+| Older exe | Placed right | Wrong | Unsure (fail safe) | Result |
+|---|---|---|---|---|
+| 27093864 (hotfix 1.0.2.3) | 431 | 0 | 22 | mod runs |
+| 27063612 | 452 | 0 | 18 | mod runs |
+| 26430625 (Patch 2, big update) | | | | stays off, 56 % kept |
+
+Search time about 0.28 s offline (Boyer-Moore-Horspool).
+
+Live on RigB:
+- 0.1.48 on 27234833: `fork_code_map known_build true`, 50 hooks on, the same 5 optional hooks off as 0.1.47, Native pair level
+  by script (median dy 0, max 0.75 px; parallax 46/22/3 px near to far). Zero difference: verified.
+- 0.1.48 on the old 27093864 exe (swapped in by hand, the game's data files stay at 27234833): `known_build false, usable true,
+  found 414, kept 409, 276 ms`, 48 hooks on (head_visibility and status_vignette fell to unsure and were skipped), VR started and
+  showed stereo. About 6 s later the game crashed: ACCESS_VIOLATION in enshrouded.exe+0x105843e reading 0xd40000020a, no mod
+  frame on the stack (dump enshrouded_20261213_064430, read with `fork/stageb/dump_where.py`).
+- Control: the same old exe with VR=0 played over 90 s in the world without a crash. So the crash is not explained by the exe and
+  data mismatch alone. Cause: not verified. Candidates: a hook that was mapped right but whose game structure offsets changed in
+  that hotfix (the code map moves code addresses, not field offsets), or the exe/data mismatch in a path only VR reaches.
+- Next test when time allows: run 0.1.46 (exact port for 27093864) on that old exe with VR=1. If it crashes the same way the code
+  map is cleared; if not, compare which hooks differ.
+
+Caveats:
+- The map moves code addresses only. Structure field offsets and data addresses (.rdata/.data) are not mapped; a hotfix that
+  changes them still needs a hand port.
+- Anchors in duplicated functions (building_cursor_ray, fishing_charge, head_visibility) are often unsure; longer signatures would
+  help.
+- After every port, regenerate the table from the new exe: `py -3.12 -I source/vrmod/fork/stageb/make_code_map.py source/vrmod
+  <new exe>`.

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstring>
 #include <windows.h>
+#include <evr/code_map.hpp>   // fork Stage B
 namespace evr::gameBuild {
 // fork (scubasteve2365) 0.1.47: Enshrouded, Steam build 27234833 (2026-12-10, game update of December 9); SHA-256 of enshrouded.exe
 // 598f0973a2bc5752f0e9ce1f70a5fccbe1387f9b9a0a19100b8aa80dabdf21d6. Addresses carried from 27093864 with momotori's 0.9.34 port
@@ -54,8 +55,13 @@ inline const char* unsupportedReason(const void* module){
     const auto nt=reinterpret_cast<const IMAGE_NT_HEADERS64*>(base+dos->e_lfanew);
     if(nt->Signature!=IMAGE_NT_SIGNATURE)return "no PE header";
     if(nt->FileHeader.TimeDateStamp==timeDateStamp&&nt->OptionalHeader.SizeOfImage==sizeOfImage)return nullptr;
-    for(const auto& s:criticalSignatures)
-        if(s.rva+s.length>nt->OptionalHeader.SizeOfImage||std::memcmp(base+s.rva,s.bytes,s.length))return s.name;
+    // fork Stage B (2026-12-13): another exe runs when the code map found enough of the mod's anchors (a hotfix that moved
+    // the code) and the critical signatures are where the map moved them (include/evr/code_map.hpp).
+    if(module==GetModuleHandleW(nullptr)&&!evr::codeMap::ensure().usable)return "code map: too few anchors found";
+    for(const auto& s:criticalSignatures){
+        const uintptr_t at=module==GetModuleHandleW(nullptr)?evr::codeMap::forward(s.rva):s.rva;
+        if(at+s.length>nt->OptionalHeader.SizeOfImage||std::memcmp(base+at,s.bytes,s.length))return s.name;
+    }
     return nullptr;
 }
 inline bool supported(const void* module){return unsupportedReason(module)==nullptr;}

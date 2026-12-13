@@ -6,7 +6,16 @@
 
 First pass under RULES.md "Cleaning up evidence": 36.6 GB freed (5172 uncited captures). evidence\EnshroudedVR now holds 0.4 GB (logs, json, csv), keep\ 0.01 GB (5 cited pictures). Run `lab.py EnshroudedVR purge` and `space` before every hand-off.
 
-## Latest: 0.1.47 (2026-12-12), port to Enshrouded build 27234833 (game update of December 9)
+## Latest: 0.1.48 (2026-12-13), Stage B code map (built and checked on RigB, not handed off)
+
+- The mod now finds its game code addresses at start, so a small hotfix should not turn VR off. On today's game it changes
+  nothing (verified on RigB: same hooks, level stereo pair). RE_NOTES.md "Stage B".
+- Offline against the two past hotfixes: 0 wrong addresses, about 95 % placed, the rest fail safe. A big patch still turns VR off.
+- Open: on the older exe 27093864 swapped in on RigB, VR started and then the game crashed in its own code after 6 s; the same
+  exe without VR played fine. Cause not verified. Next: run 0.1.46 on that exe as a control.
+- Nothing new for Steve to test: 0.1.47 on RigA plays the same.
+
+## Earlier: 0.1.47 (2026-12-12), port to Enshrouded build 27234833 (game update of December 9)
 
 - Steve 2026-12-12: VR did not start on RigA. Cause: the game updated from 27093864 to 27234833 and the build check turned the
   mod off. momotori ported the same exe in 0.9.34 (commit 550732d, address changes only); applied onto the fork line by line,

@@ -332,10 +332,10 @@ inline void install(){
         logFile->event("optional_hook_skipped","\"hook\":\"camera_control\",\"reason\":"+jsonString(e.what())+",\"heading\":\"native_camera\"");}
     const char* signature="48 8B C4 48 89 58 08 48 89 78 10 55 48 8D 68 A1 48 81 EC F0 00 00 00 0F 10 82 B0";
     auto bytes=parsePattern(signature);
-    const uint8_t call[]{0xe8,0x09,0xf4,0xbf,0x00};   // build 26430625: call 0xe98ea0 at 0x2b7a32 (26320373: e8 89 14 be 00, call 0xe98de0 at 0x2b7952) (26082781: e8 b9 f1 bc 00, call 0xe81e50 at 0x2b2c92) (25988036: e8 99 c7 bc 00, 0xe7f290 at 0x2b2af2) (1.0.0.1: e8 99 c4 bc 00, 0xe7ec70 at 0x2b27d2; 1.0: e8 79 c4 bc 00)
+    // fork Stage B: the call is checked by its target now (was the bytes e8 09 f4 bf 00 in 27234833)   // build 26430625: call 0xe98ea0 at 0x2b7a32 (26320373: e8 89 14 be 00, call 0xe98de0 at 0x2b7952) (26082781: e8 b9 f1 bc 00, call 0xe81e50 at 0x2b2c92) (25988036: e8 99 c7 bc 00, 0xe7f290 at 0x2b2af2) (1.0.0.1: e8 99 c4 bc 00, 0xe7ec70 at 0x2b27d2; 1.0: e8 79 c4 bc 00)
     target=reinterpret_cast<void*>(baseAddress+0xeb9e20);
     if(scan(static_cast<const uint8_t*>(target),bytes.size(),bytes)!=std::vector<size_t>{0}||
-       std::memcmp(reinterpret_cast<void*>(baseAddress+0x2baa12),call,sizeof(call)))throw std::runtime_error("unshaken camera constructor/caller signature changed");
+       !evr::callsTarget(baseAddress+0x2baa12,reinterpret_cast<uintptr_t>(target)))throw std::runtime_error("unshaken camera constructor/caller signature changed");
     if(MH_CreateHook(target,reinterpret_cast<void*>(&build),reinterpret_cast<void**>(&original))!=MH_OK)throw std::runtime_error("unshaken camera hook creation failed");
     accepting=true;
     if(MH_EnableHook(target)!=MH_OK){accepting=false;throw std::runtime_error("unshaken camera hook enable failed");}
