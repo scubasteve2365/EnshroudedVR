@@ -7,7 +7,10 @@
 #include <cstring>
 #include <windows.h>
 namespace evr::gameBuild {
-// fork (scubasteve2365) 0.1.45: Enshrouded, Steam build 27093864 (2026-12-03, Hotfix 1.0.2.3); SHA-256 of enshrouded.exe
+// fork (scubasteve2365) 0.1.47: Enshrouded, Steam build 27234833 (2026-12-10, game update of December 9); SHA-256 of enshrouded.exe
+// 598f0973a2bc5752f0e9ce1f70a5fccbe1387f9b9a0a19100b8aa80dabdf21d6. Addresses carried from 27093864 with momotori's 0.9.34 port
+// commit 550732d (his port of the same exe, applied line by line onto the fork's files; RE_NOTES.md "Port to build 27234833").
+// Before it, fork 0.1.45: Enshrouded, Steam build 27093864 (2026-12-03, Hotfix 1.0.2.3); SHA-256 of enshrouded.exe
 // 12360f808cd3116e4169269e7f8ffd012cdb37ed38956c8dbfebf3bc0bb4bc33. Addresses carried from 27063612 with momotori's 0.9.29 map
 // (his port of the same exe) and tools/shift_rematch.py where his map has none (RE_NOTES.md "Port to build 27093864").
 // Before it, fork 0.1.44: Enshrouded, Steam build 27063612 (2026-12-01, after 27054636 the same morning); SHA-256 of
@@ -17,9 +20,9 @@ namespace evr::gameBuild {
 // Before it: Enshrouded, Steam build 26430625 (2026-11-05 00:19, a small update after build 26320373); SHA-256 of enshrouded.exe
 // 5d9ef2f140b8ed49e30dbee655841b89d08baec20f799a1817e171a18a850c77 (a copy in vrmod/output/exe-backups/5d9ef2f1-20261105-build26430625/;
 // the addresses carried from build 26320373 by tools/shift_rematch.py).
-constexpr uint32_t timeDateStamp=1796228141u;   // IMAGE_FILE_HEADER.TimeDateStamp (27063612: 1796136902)
-constexpr uint32_t sizeOfImage=44544000u;       // IMAGE_OPTIONAL_HEADER64.SizeOfImage (0x2a7b000; 27063612: 0x2a7c000)
-constexpr const char* sha256Prefix="12360f808cd3";   // 27063612: 20f1d447dffb
+constexpr uint32_t timeDateStamp=1796740897u;   // IMAGE_FILE_HEADER.TimeDateStamp (27093864: 1796228141; 27063612: 1796136902)
+constexpr uint32_t sizeOfImage=44548096u;       // IMAGE_OPTIONAL_HEADER64.SizeOfImage (0x2a7c000; 27093864: 0x2a7b000)
+constexpr const char* sha256Prefix="598f0973a2bc";   // 27093864: 12360f808cd3; 27063612: 20f1d447dffb
 // Build 26320373 (2026-11-02 19:44, SHA-256 0403981fd2e8...): TimeDateStamp 1793351710, SizeOfImage 44302336. Its executable
 // is kept in vrmod/output/exe-backups/0403981f-20261102-build26320373/.
 // Build 26082781 (2026-10-21 19:21, SHA-256 d64966e23b1a...): TimeDateStamp 1792507660, SizeOfImage 44163072. Its executable
@@ -38,8 +41,8 @@ constexpr const char* sha256Prefix="12360f808cd3";   // 27063612: 20f1d447dffb
 // the mod's code untouched). Each hook still checks its own signature at install and stays out alone when it differs.
 struct CriticalSignature {uint32_t rva;const char* name;uint8_t bytes[24];uint8_t length;};
 inline constexpr CriticalSignature criticalSignatures[]{
-    {0x12dcf0u,"render",{0x4c,0x89,0x4c,0x24,0x20,0x4c,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10,0x48,0x89,0x4c,0x24,0x08,0x55,0x53,0x56,0x57},24},
-    {0x11bb60u,"eye_projection",{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x30,0x0f,0x29,0x74,0x24,0x20,0x48,0x8b,0xfa,0x0f,0x28,0xf2,0x48,0x8b,0xd9},24},
+    {0x12dd40u,"render",{0x4c,0x89,0x4c,0x24,0x20,0x4c,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10,0x48,0x89,0x4c,0x24,0x08,0x55,0x53,0x56,0x57},24},
+    {0x11bbb0u,"eye_projection",{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x30,0x0f,0x29,0x74,0x24,0x20,0x48,0x8b,0xfa,0x0f,0x28,0xf2,0x48,0x8b,0xd9},24},
     {0x67980u,"clustered_lights",{0x48,0x8b,0xc4,0x48,0x89,0x58,0x08,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x8d,0xa8,0x68,0xfe,0xff},24},
 };
 // nullptr when supported; otherwise the reason (for the log).

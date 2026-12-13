@@ -26,6 +26,9 @@ Enshrouded build 27063612 (RE_NOTES.md "Port to Enshrouded build 27063612"): mom
 - Old executables and the matcher's caches: RigB `C:/VRLab/re/EnshroudedVR/exe` (not in git). For the next update: keep the
   current exe before Steam replaces it, or fetch it with the Steam console's `download_depot` (manifest from Steam's depotcache).
 - Stage B (planned, after Steve plays again): each fixed address becomes a pattern scanned at start, file by file.
+- Ports so far: 0.1.44 (27063612, own tools), 0.1.45 (27093864, momotori's 0.9.29 map as reference), 0.1.47 (27234833, momotori's
+  0.9.34 port commit 550732d cherry-picked and applied line by line onto the fork's files; RE_NOTES.md "Port to Enshrouded build
+  27234833"). His address-only port commits apply cleanly this way when they come out first; check them against the exe anyway.
 
 ## Rules
 

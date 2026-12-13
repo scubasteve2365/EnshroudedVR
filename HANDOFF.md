@@ -6,7 +6,18 @@
 
 First pass under RULES.md "Cleaning up evidence": 36.6 GB freed (5172 uncited captures). evidence\EnshroudedVR now holds 0.4 GB (logs, json, csv), keep\ 0.01 GB (5 cited pictures). Run `lab.py EnshroudedVR purge` and `space` before every hand-off.
 
-## Latest: 0.1.46 (2026-12-03), Perspective tab and VR initializing panel
+## Latest: 0.1.47 (2026-12-12), port to Enshrouded build 27234833 (game update of December 9)
+
+- Steve 2026-12-12: VR did not start on RigA. Cause: the game updated from 27093864 to 27234833 and the build check turned the
+  mod off. momotori ported the same exe in 0.9.34 (commit 550732d, address changes only); applied onto the fork line by line,
+  plus the build header and critical signatures by hand. RE_NOTES.md "Port to Enshrouded build 27234833".
+- RigB: VR starts in the world, 50 hooks on, the same 5 optional hooks off as in 0.1.45. Native and Rebuilt Stereo pairs
+  checked by script (level, near shifted more than far). Menu and snapshot work. Nothing else changed from 0.1.46.
+- For Steve: start a world as usual and play a few minutes in his usual mode; fps should match 0.1.45/0.1.46 (71 to 72).
+- Evidence: C:\VRLab\evidence\EnshroudedVR\2026-12-12\p147 (snapshots used for the check). Old snaps that sat in the game's
+  EnshroudedVR\snaps folder on RigB (2026-11-30 to 12-03) were moved there too.
+
+## Earlier: 0.1.46 (2026-12-03), Perspective tab and VR initializing panel
 
 - Steve played 0.1.45 on RigA (17:36 to 17:55, SteamVR, 71 to 72 fps, no crash): looks pretty good, menu opens and closes. Cave light and bow not tested yet (no bow in his save).
 - Mod menu: momotori's tab renamed Perspective. Kept View (third/first person) and View tilt; removed real crouch, crouch drop, swing speed, arm swim, hit stop, snap turn, snap angle. The Rebuilt Stereo pacing row (hidden unless [Fork] MomotoriPacing=1) moved to Performance. RigB: menu opened by pad, Perspective tab, View set PadFirst then PadThird (mod_menu.log 19:43).

@@ -1808,3 +1808,28 @@ mean grey difference / share of pixels off by more than 24 / brightest 2 % diffe
 
 - Plate during warm-up: 1920 x 1080 (screen_xr_ready), format 37. EVR_SCREEN_XR_DUMP=0,60 in [Environment] dumps world plate frame 60 to logs\<start>\native-xr\screen-plate-world.rgba8 (raw RGBA). Panel 540 x 135 at the lower edge: p146_plate_world60.png. Verified live on RigB.
 - Warm-up, openxr.jsonl: native_frame_begin +280.77 s, screen_plate_world_frame +281.15, first stereo_frame / native_game_pair_submitted +290.56: 9.8 s from world found to the first pair.
+
+## Port to Enshrouded build 27234833 (2026-12-12, fork 0.1.47)
+
+- Game update of 2026-12-09/10: Steam build 27093864 to 27234833 (enshrouded.exe sha256 598f0973a2bc5752..., TimeDateStamp
+  1796740897, SizeOfImage 0x2a7c000; game's own "Build version 1321983" on the title screen). Steve on RigA 2026-12-12: VR did not
+  start (the build check switched the mod off, as in earlier updates; his log not fetched). Exe kept in
+  C:\VRLab\re\EnshroudedVR\exe\598f0973-build27234833.
+- momotori released 0.9.34 (commit 550732d, 2026-12-10) for this exe: a pure address port (shift_rematch, four call distances
+  by hand, the water counter read). Applied to the fork with `git cherry-pick -n 550732d`; 16 files conflicted only because of the
+  fork's comments and edits near the lines, and were resolved by applying each of his changed lines onto ours when the code part
+  of his old line matched exactly one of our lines (100 lines). By hand: game_build.hpp header and the critical signatures
+  (render 0x12dcf0 -> 0x12dd40, eye projection 0x11bb60 -> 0x11bbb0, clustered lights 0x67980 unchanged; each found once in the
+  new exe), vfx_decal_rebase second payload caller 0x1b4b55 -> 0x1b4ba5, hotplug table 0xfdc9e8 -> 0xfdcd18 (entry 0xfdc9c5 ->
+  0xfdccf5). His new files level_catch_up.hpp and motion_matrix_watch.hpp left out (not in the fork).
+- Static checks (scratch scripts, 2026-12-12): no old address that his commit moved is left in our code; for all 893 code
+  literals inside .text, the bytes at the new address in 27234833 match the bytes at the old address in 27093864 except constants
+  and masks (0x100000, 0xffffff, ...), data offsets that also match his port, and two diagnostics he moved himself (terrain
+  ready, cpu arena). Build: Release OK, ctest 150 of 159 (the same 9 environment / motion fixtures as before).
+- RigB run (2026-12-12 20:01 to 20:18, lab ini, null driver at 72 Hz, lab world): build check passes, 50 hooks report enabled,
+  only the same 5 optional ones skipped (water_feedback, input_sender_copy, input_picking, terrain_ready, download_feedback),
+  GI reproject skipped as before. Native: same-frame pair level (median dy 0.00 px, max 0.13) with near tiles shifted more
+  than far (bottom +38, middle +12, top +6 px). Rebuilt Stereo: right eye drawn, left rebuilt, median dy 0.00, parallax
+  bottom +46 / middle +26 / top +4 px. Mod menu opened and closed by keyboard, snapshot worked. Not checked: first person,
+  Quest / VD, fps on RigA.
+
