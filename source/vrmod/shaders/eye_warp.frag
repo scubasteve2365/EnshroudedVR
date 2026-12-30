@@ -48,37 +48,74 @@ layout(constant_id = 1) const float flatPixels = 0.3;   // include/evr/eye_warp.
 layout(constant_id = 2) const int motionPick = 1;      // include/evr/eye_warp.hpp, EVR_EYE_WARP_MOTION_PICK (placeAtDistance)
 layout(constant_id = 3) const float ownNear = 2.0;     // the player's own things (eye_warp.vert ownThing; EVR_AFW_OWN_NEAR)
 layout(constant_id = 4) const float ownMotion = 1.5;   // EVR_AFW_OWN_MOTION
+layout(constant_id = 7) const int forkFlatRay = 1;      // fork (scubasteve2365): EVR_FORK_FLAT_FROM_RAY, 0 off
+layout(constant_id = 6) const float forkMoving = 1.5;  // fork (scubasteve2365): EVR_FORK_MOVING_NO_HISTORY, pixels a frame; 0 off
+// fork (scubasteve2365) 2026-11-15, the guide (docs/ALT_EYE_REVIEW.md "Second round"): on the headset PC the grid's draw over the whole
+// picture costs 13 to 18 ms whatever its cells, its depth state and its fragments' work, while one triangle over the whole
+// picture with this shader costs 3 ms. forkGuide 1: the grid writes, into a small image (a quarter of the picture a side), what
+// a fragment takes from its cell: the cell's nearest and farthest distance and the distance at the place. forkGuide 2: one
+// triangle over the whole picture; each fragment reads the guide's 3 x 3 texels around its place (the cells that reach it),
+// takes their nearest and farthest distance as its cell's, and finds its own place along its ray as a grid fragment does.
+// No guide texel there: a hole, as where no cell reached.
+layout(constant_id = 8) const int forkGuide = 0;
+layout(set = 0, binding = 4) uniform sampler2D forkGuideTex;
+// fork (scubasteve2365) 2026-11-15, the walk's cost (docs/ALT_EYE_REVIEW.md "Third round"; the test PC, trees filling the view at world
+// scale 2.50: the rebuild 16.2 ms, with the walk capped at 12 steps 4.4). forkWalk bit 1: a walk steps a texel of the kept
+// DEPTH a step, not a pixel of the picture - with DLSS the depth is coarser than the picture (Ultra Performance: a third a
+// side), and steps within one depth texel meet nothing new; the crossing is still refined by bisection. Bit 2: the thin
+// thing's second depth read only when the surface found lies before the next step (the same result, the read saved on
+// every other step). EVR_FORK_WALK=0: as before. forkWalkCap: the most steps of a walk (128 as before; EVR_FORK_WALK_CAP).
+layout(constant_id = 9) const int forkWalk = 3;
+layout(constant_id = 10) const int forkWalkCap = 128;
+// fork: the mode known when the pipeline is made (the guide's two pipelines: 1), so the compiler leaves the other modes' code
+// out of that pipeline's program; -1: read from the push constant as ever. EVR_FORK_LEAN=0: always -1.
+layout(constant_id = 11) const int forkModeConst = -1;
 // sharpRead = 3 (the default since 2026-10-23): Lanczos-3 over 6 x 6 texels, never below 0. The six weights of an axis
 // from three sines: sin(pi (i - f)) = -(-1)^i sin(pi f), sin(pi (i - f) / 3) by the angle difference (the first form, with
 // two sines a tap, cost the Mock about 5 frames a second).
-void lanczosWeights(float f, out float w[6]) {
+// fork (scubasteve2365) 2026-11-15: the same weights and the same 36 reads without local arrays (docs/ALT_EYE_REVIEW.md "Fourth
+// round": at the player's own spot the 4090 runs this shader in 0.9 ms and his 5090 in 9.8; arrays indexed in loops are one known
+// way for a shader to compile badly on one card and well on another). lo: the taps i = -2, -1, 0; hi: i = 1, 2, 3.
+void lanczosWeights(float f, out vec3 lo, out vec3 hi) {
     float s = sin(3.14159265 * f), s3 = sin(1.04719755 * f), c3 = cos(1.04719755 * f);
-    for (int k = 0; k < 6; ++k) {
-        float i = float(k - 2), x = i - f;
-        float a = ((k & 1) == 0 ? -s : s);   // i = k - 2: even k, even i
-        float b = sin(1.04719755 * i) * c3 - cos(1.04719755 * i) * s3;
-        w[k] = abs(x) < 1e-4 ? 1.0 : 3.0 * a * b / (9.8696044 * x * x);
-    }
+    vec3 xl = vec3(-2.0, -1.0, 0.0) - f, xh = vec3(1.0, 2.0, 3.0) - f;
+    vec3 al = vec3(-s, s, -s), ah = vec3(s, -s, s);
+    // sin(pi i / 3) cos(pi f / 3) - cos(pi i / 3) sin(pi f / 3)
+    vec3 bl = vec3(-0.8660254, -0.8660254, 0.0) * c3 - vec3(-0.5, 0.5, 1.0) * s3;
+    vec3 bh = vec3(0.8660254, 0.8660254, 0.0) * c3 - vec3(0.5, -0.5, -1.0) * s3;
+    lo = mix(3.0 * al * bl / (9.8696044 * xl * xl), vec3(1.0), lessThan(abs(xl), vec3(1e-4)));
+    hi = mix(3.0 * ah * bh / (9.8696044 * xh * xh), vec3(1.0), lessThan(abs(xh), vec3(1e-4)));
+}
+vec4 lanczosRow(sampler2D tex, ivec2 base, int j, ivec2 size, vec3 lo, vec3 hi) {
+    int y = clamp(base.y + j, 0, size.y - 1);
+    vec3 row = texelFetch(tex, ivec2(clamp(base.x - 2, 0, size.x - 1), y), 0).rgb * lo.x
+             + texelFetch(tex, ivec2(clamp(base.x - 1, 0, size.x - 1), y), 0).rgb * lo.y
+             + texelFetch(tex, ivec2(clamp(base.x, 0, size.x - 1), y), 0).rgb * lo.z
+             + texelFetch(tex, ivec2(clamp(base.x + 1, 0, size.x - 1), y), 0).rgb * hi.x
+             + texelFetch(tex, ivec2(clamp(base.x + 2, 0, size.x - 1), y), 0).rgb * hi.y
+             + texelFetch(tex, ivec2(clamp(base.x + 3, 0, size.x - 1), y), 0).rgb * hi.z;
+    return vec4(row, lo.x + lo.y + lo.z + hi.x + hi.y + hi.z);
 }
 vec3 lanczosAt(sampler2D tex, vec2 at) {
     ivec2 size = textureSize(tex, 0);
-    vec2 p = at * vec2(size) - 0.5, base = floor(p), f = p - base;
-    float wx[6], wy[6];
-    lanczosWeights(f.x, wx);
-    lanczosWeights(f.y, wy);
-    vec3 sum = vec3(0.0);float weight = 0.0;
-    for (int j = 0; j < 6; ++j) {
-        vec3 row = vec3(0.0);float rowWeight = 0.0;
-        for (int i = 0; i < 6; ++i) {
-            ivec2 t = clamp(ivec2(base) + ivec2(i - 2, j - 2), ivec2(0), size - 1);
-            row += texelFetch(tex, t, 0).rgb * wx[i];rowWeight += wx[i];
-        }
-        sum += row * wy[j];weight += rowWeight * wy[j];
-    }
-    return max(sum / weight, vec3(0.0));
+    vec2 p = at * vec2(size) - 0.5, basef = floor(p), f = p - basef;
+    ivec2 base = ivec2(basef);
+    vec3 xlo, xhi, ylo, yhi;
+    lanczosWeights(f.x, xlo, xhi);
+    lanczosWeights(f.y, ylo, yhi);
+    vec4 sum = lanczosRow(tex, base, -2, size, xlo, xhi) * ylo.x + lanczosRow(tex, base, -1, size, xlo, xhi) * ylo.y
+             + lanczosRow(tex, base, 0, size, xlo, xhi) * ylo.z + lanczosRow(tex, base, 1, size, xlo, xhi) * yhi.x
+             + lanczosRow(tex, base, 2, size, xlo, xhi) * yhi.y + lanczosRow(tex, base, 3, size, xlo, xhi) * yhi.z;
+    return max(sum.rgb / sum.a, vec3(0.0));
 }
+// fork (scubasteve2365) 2026-11-14: a rebuild A/B inside one start (extra.history.w, bits: 1 no flat-ray fix, 2 no moving rule,
+// 4 no own history, 8 bilinear colour reads, 16 ray walk capped at 12 steps, 32 hole filler's walk off); EyeWarp::forkMask, logs\gpu_timing.log per variant.
+int forkMask() { return int(extra.history.w + 0.5); }
 vec3 colourAt(sampler2D tex, vec2 at) {
-    if (sharpRead == 0) return texture(tex, at).rgb;
+    if (sharpRead == 0 || (forkMask() & 8) != 0) return texture(tex, at).rgb;
+    // fork (scubasteve2365) 2026-11-13, EVR_EYE_WARP_SHARP=4: the nearest texel, no blend (Rift Apart guide step 9: a still
+    // scene comes back pixel for pixel, so the rebuilt eye does not shimmer against the drawn one at every edge).
+    if (sharpRead == 4) { ivec2 size4 = textureSize(tex, 0); return texelFetch(tex, clamp(ivec2(floor(at * vec2(size4))), ivec2(0), size4 - 1), 0).rgb; }
     if (sharpRead == 3) return lanczosAt(tex, at);
     vec2 size = vec2(textureSize(tex, 0)), p = at * size, t1 = floor(p - 0.5) + 0.5, f = p - t1;
     vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
@@ -94,9 +131,9 @@ vec3 colourAt(sampler2D tex, vec2 at) {
 }
 float toDistance(float d) { return min(d > 1e-7 ? warp.params.y / d : warp.params.z, warp.params.z); }
 // The player's own things (eye_warp.vert, 2026-10-24): params.w = mode + 4 x separation.
-float modeOf() { return mod(warp.params.w, 4.0); }
-int separationOf() { int s = int(warp.params.w / 4.0 + 0.01); return s >= 3 ? s - 2 : s; }
-bool ownByDistance() { return int(warp.params.w / 4.0 + 0.01) >= 3; }
+float modeOf() { return forkModeConst >= 0 ? float(forkModeConst) : mod(warp.params.w, 4.0); }
+int separationOf() { if (forkModeConst >= 0) return 0; int s = int(warp.params.w / 4.0 + 0.01); return s >= 3 ? s - 2 : s; }
+bool ownByDistance() { return forkModeConst < 0 && int(warp.params.w / 4.0 + 0.01) >= 3; }
 bool ownIn(sampler2D depth, sampler2D motion, vec2 at) {
     if (toDistance(textureLod(depth, at, 0.0).r) >= ownNear) return false;
     if (ownByDistance()) return true;
@@ -120,6 +157,15 @@ float distanceAt(vec2 at) {
     if (dMax - dMin > 0.1 * dMin + 0.002) return toDistance(textureLod(depthTex, at, 0.0).r);
     vec2 fr = fract(at * vec2(textureSize(depthTex, 0)) - 0.5);
     return toDistance(mix(mix(g.w, g.z, fr.x), mix(g.x, g.y, fr.x), fr.y));
+}
+// fork: the steps of a walk over `gap` pixels of the picture (forkWalk bit 1: in texels of the kept depth)
+int forkWalkSteps(float gap) {
+    float perPixel = 1.0;
+    if ((forkWalk & 1) != 0) {
+        vec2 ratio = vec2(textureSize(depthTex, 0)) / vec2(textureSize(colorTex, 0));
+        perPixel = clamp(max(ratio.x, ratio.y), 0.2, 1.0);
+    }
+    return clamp(int(ceil(gap * perPixel)), 2, (forkMask() & 16) != 0 ? 12 : forkWalkCap);
 }
 // a picture's place (0..1) of a point of its eye's view space
 vec2 placeIn(vec3 p, vec4 tan) {
@@ -155,7 +201,24 @@ bool inside(vec2 at) { return all(greaterThanEqual(at, vec2(0.0))) && all(lessTh
 // colours of the other eye's 3 x 3 texels around the place (as a TAA keeps its history: what moved or changed since comes
 // from the other eye). PureDark's AFW has the like as its previous frame warping. p: the point in the kept eye's view
 // space, at: its place in the kept picture, made: the colour read there.
+// fork (scubasteve2365): whether anything within a texel of `at` moves by itself (forkMoving pixels a frame or more):
+// the edge's pixels carry both sides' colour, and a one-texel test left faint arcs along the character's outline.
+bool forkMovingNearAt(sampler2D motion, vec2 at, float limit) {
+    vec2 size = vec2(textureSize(motion, 0)), t = 1.0 / size;
+    for (int j = -1; j <= 1; ++j)
+        for (int i = -1; i <= 1; ++i) {
+            vec2 m = textureLod(motion, at + vec2(float(i), float(j)) * t, 0.0).xy * size;
+            if (dot(m, m) >= limit * limit) return true;
+        }
+    return false;
+}
+bool forkMovingNear(sampler2D motion, vec2 at) { return forkMovingNearAt(motion, at, forkMoving); }
 vec3 withHistory(vec3 p, vec2 at, vec3 made) {
+    if ((forkMask() & 4) != 0) return made;
+    // fork (scubasteve2365) 2026-11-13, Rift Apart guide step 8: what moves by itself (the third-person character, which
+    // stands beyond ownNear) takes no history: its old picture left outlines of where it was (headset feedback: heavy ghosting
+    // around the character). Here: this frame's picture moving at `at`.
+    if (forkMoving > 0.0 && (forkMask() & 2) == 0 && forkMovingNear(motionTex, at)) return made;
     vec3 n = (warp.oldToNew * vec4(p, 1.0)).xyz;
     mat4 ownTo = separationOf() == 2 ? extra.ownToNewStill : extra.ownToNew;   // the player's own things: uncarried
     mat3 Rh = mat3(ownTo);
@@ -164,6 +227,8 @@ vec3 withHistory(vec3 p, vec2 at, vec3 made) {
     if (d < 0.02) return made;
     vec2 h = placeIn(o, extra.ownTan);
     if (!inside(h)) return made;
+    // fork: and the own picture's place moving by itself (where the character was)
+    if (forkMoving > 0.0 && (forkMask() & 2) == 0 && forkMovingNear(otherMotion, h)) return made;
     // the own picture's player's own things (carried with the world here, so not where they now are)
     if (separationOf() == 1 && ownIn(otherDepth, otherMotion, h)) return made;
     if (separationOf() == 2 && !ownIn(otherDepth, otherMotion, h)) return made;
@@ -228,12 +293,14 @@ float nextCrossing(vec3 a, vec3 b, float iNear, float iFar, int steps, inout int
         // when the next step would be past it.
         if (!behind && front && warp.motion.y > 0.5 && i <= steps) {
             float sNext = 1.0 / mix(iNear, iFar, float(i) / float(steps));
+            if ((forkWalk & 2) == 0 || there < sNext) {   // fork: the second read only where it can decide
             vec2 pt = walkPlace(along(a, b, there), there);
             if (there < sNext && abs(there - distanceAt(pt)) <= 0.02 * there + 0.003) {
                 front = false;
                 sPrev = s;
                 if (wanted(pt)) return there;
                 continue;
+            }
             }
         }
         if (behind && front) {
@@ -274,6 +341,7 @@ bool hiddenFromOther(vec3 p) {
 // than the ray's point) and comes out again, the colour there is taken - the background smeared across the hole,
 // never a ghost of the weapon. A ray that was never behind anything (a hole at the picture's edge) keeps the fallback.
 vec4 beyondTheOccluder(vec3 rn, vec4 fallback) {
+    if ((forkMask() & 32) != 0) return fallback;   // fork A/B: the hole filler's walk off
     mat3 R2 = mat3(extra.otherToNew);
     vec3 a2 = rn * R2, b2 = -(extra.otherToNew[3].xyz * R2);
     if (a2.z >= -1e-3) return fallback;
@@ -313,7 +381,7 @@ void main() {
             outColor = hiddenFromOther(p) && wanted(place(p)) ? vec4(colourAt(colorTex, place(p)), 1.0) : beyondTheOccluder(rn, plain);
             return;
         }
-        int steps = clamp(int(ceil(gap)), 2, 128);
+        int steps = forkWalkSteps(gap);   // fork: forkWalk, and the A/B's cap
         float iNear = 1.0 / sNear, iFar = 1.0 / sFar;
         int i = 0;
         bool front = false;
@@ -327,17 +395,64 @@ void main() {
         outColor = beyondTheOccluder(rn, plain);
         return;
     }
-    bool stepped = a.z < -1e-3 && cellRange.y > cellRange.x * 1.002 + 0.001;
-    float sNear = cellRange.x * 0.98, sFar = min(cellRange.y * 1.02, warp.params.z);
+    // fork: what the fragment takes from its cell: the grid's own (uv, dist, cellRange), or the guide's (forkGuide 2)
+    vec2 gUv = uv, gRange = cellRange;
+    float gDist = dist;
+    if (forkGuide == 1) { outColor = vec4(cellRange, dist, 1.0); return; }
+    if (forkGuide == 2) {
+        ivec2 guideSize = textureSize(forkGuideTex, 0);
+        ivec2 guideAt = clamp(ivec2(f * vec2(guideSize)), ivec2(0), guideSize - 1);
+        float guideNear = 1e30, guideFar = 0.0, guideSeed = -1.0, guideBest = 1e9;
+        for (int j = -1; j <= 1; ++j)
+            for (int i = -1; i <= 1; ++i) {
+                vec4 g = texelFetch(forkGuideTex, clamp(guideAt + ivec2(i, j), ivec2(0), guideSize - 1), 0);
+                if (g.a < 0.5) continue;
+                guideNear = min(guideNear, g.x);
+                guideFar = max(guideFar, g.y);
+                float away = float(i * i + j * j);
+                if (away < guideBest) { guideBest = away; guideSeed = g.z; }
+            }
+        if (guideSeed < 0.0) discard;   // no cell reached here: a hole
+        gRange = vec2(guideNear, guideFar);
+        gDist = clamp(guideSeed, guideNear, guideFar);
+        gUv = f;
+        if (a.z < -1e-3) {
+            // the fragment's own place: its ray's place at the distance the kept picture has there, from the guide's distance
+            float s = gDist;
+            for (int k = 0; k < 3; ++k) s = distanceAt(walkPlace(along(a, b, s), s));
+            vec2 at = walkPlace(along(a, b, s), s);
+            if (inside(at)) { gUv = at; gDist = s; }
+        }
+    }
+    // fork (scubasteve2365) 2026-11-13: mode 3's own picture first; where it moves by itself (the running character's arms,
+    // carried a frame on by its own motion, cell by cell: blocky edges), a hole: the other eye's picture of this frame fills it.
+    if (extra.history.z > 0.0 && modeOf() > 0.5 && modeOf() < 1.5 && forkMovingNearAt(motionTex, gUv, extra.history.z)) discard;
+    bool stepped = a.z < -1e-3 && gRange.y > gRange.x * 1.002 + 0.001;
+    float sNear = gRange.x * 0.98, sFar = min(gRange.y * 1.02, warp.params.z);
     float gap = 0.0;
     if (stepped) gap = length((walkPlace(along(a, b, sFar), sFar) - walkPlace(along(a, b, sNear), sNear)) * size);   // how far the ray's places in the kept picture lie apart
     if (gap < flatPixels) {   // one surface: the stretched place is the right one
-        if (!wanted(uv)) discard;
-        vec3 c = colourAt(colorTex, uv);
-        outColor = vec4(ownHistory() ? withHistory(pointAt(uv, dist), uv, c) : c, 1.0);
+        // fork (scubasteve2365) 2026-11-13: not in a cell over a depth step. Its corners lie at very different distances, so
+        // the perspective-correct gUv inside it is not the fragment's own place: with the warp the identity (a still scene,
+        // the own picture of the frame before: modes 1 and 3) the character's outline came out in cell-sized blocks, the
+        // hair and the shoulders pulled over the wall (mode 3 standing bright flicker 7 to 9 against native 0.8). The ray's
+        // own place at the surface's distance there instead.
+        if (forkFlatRay != 0 && (forkMask() & 1) == 0 && stepped && a.z < -1e-3) {
+            float s = distanceAt(walkPlace(along(a, b, gDist), gDist));
+            s = distanceAt(walkPlace(along(a, b, s), s));
+            vec2 at = walkPlace(along(a, b, s), s);
+            if (!inside(at)) at = gUv;
+            if (!wanted(at)) discard;
+            vec3 c = colourAt(colorTex, at);
+            outColor = vec4(ownHistory() ? withHistory(pointAt(at, s), at, c) : c, 1.0);
+            return;
+        }
+        if (!wanted(gUv)) discard;
+        vec3 c = colourAt(colorTex, gUv);
+        outColor = vec4(ownHistory() ? withHistory(pointAt(gUv, gDist), gUv, c) : c, 1.0);
         return;
     }
-    int steps = clamp(int(ceil(gap)), 2, 128);
+    int steps = forkWalkSteps(gap);   // fork: forkWalk, and the A/B's cap
     float iNear = 1.0 / sNear, iFar = 1.0 / sFar;
     int i = 0;
     bool front = false;
@@ -353,6 +468,6 @@ void main() {
     // a walk below the old tolerance (0.75 pixel) that found no surface keeps the stretched place, as before 2026-10-23,
     // instead of a hole: only the places the walk finds are taken more exactly (EVR_EYE_WARP_FLAT)
     if (modeOf() > 0.5 && gap >= max(0.75, warp.motion.z)) discard;
-    if (!wanted(uv)) discard;
-    outColor = vec4(colourAt(colorTex, uv), 1.0);
+    if (!wanted(gUv)) discard;
+    outColor = vec4(colourAt(colorTex, gUv), 1.0);
 }

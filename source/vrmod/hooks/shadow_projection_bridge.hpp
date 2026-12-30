@@ -4,8 +4,8 @@
 // with the View's shadow object (+0x990, June +0x728) and the camera block it has just copied to View+0x9d0 (June
 // +0x760; the projection descriptor first, as before; the View's own projection is +0x908, June +0x6a0).
 namespace shadowProjection {
-constexpr uintptr_t rva=0x16a090,callReturn=0x12fea0,ownAt=0x990,parametersAt=0x9d0;
-constexpr const char* pattern="40 55 53 56 48 8D AC 24 10 EE FF FF B8 F0 12 00 00 E8";
+constexpr uintptr_t rva=0x16c360,callReturn=0x131840,ownAt=0x990,parametersAt=0x9d0;
+constexpr const char* pattern="48 89 5C 24 18 48 89 74 24 20 55 48 8D AC 24 20 EE FF";
 using Prepare=void(__fastcall*)(void*,const void*);
 inline Prepare original=nullptr;
 inline bool requested=false,enabled=false,failed=false;
@@ -60,6 +60,7 @@ inline std::atomic<uint64_t> eyeFixes{0};
 constexpr size_t blockSize=0x170;
 struct SharedBlock {uint64_t serial=0;bool valid=false;alignas(16) std::array<uint8_t,blockSize> block{};};
 inline SharedBlock leftBlock;inline std::array<uint64_t,2> sharedUses{};
+inline std::atomic<int> forkEyeFramesLab{0};   // fork 0.1.79 lab: lamp_bits bit 2048 turns the per-eye cascade frame count on while the game runs
 void __fastcall prepare(void* object,const void* parameters){
     const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
     if(!current||caller!=baseAddress+callReturn){original(object,parameters);return;}
@@ -100,6 +101,22 @@ void __fastcall prepare(void* object,const void* parameters){
         else if(leftBlock.valid&&leftBlock.serial==pair.serial){local=leftBlock.block;shared=true;
             const auto n=++sharedUses[1];if(n<=3||n%600==0)try{logFile->event("shadow_cascades_shared","\"serial\":"+std::to_string(pair.serial)+",\"count\":"+std::to_string(n)+",\"right_eye_uses_left_camera_block\":true");}catch(...){}}
     }
+    // fork (scubasteve2365) 2026-11-17, Rebuilt Stereo's one-eye shadow blink (a player on 0.1.38: "sun spots under trees blink on
+    // and off in ONE eye", not in Native): +0x168 is the frame number the cascade schedule compares (cascade 0 every frame, 1
+    // every 2nd, 2 and 3 every 4th). With one eye drawn a frame, each eye sees every other number, so one eye can miss cascade 1
+    // (or 2 and 3) for good and its shadows jump only when the game redraws them anyway. Here each eye gets its own count,
+    // one step per drawing of that eye, started at the game's number. EVR_FORK_SHADOW_EYE_FRAMES=1 turns it on (off by default).
+    if(use&&c.eye<2)try{
+        // off by default: it did not change the blink (the test PC 2026-11-17, blink_ab); the cause was the shadow map copy (layer/shadow_share.hpp)
+        static const bool perEye=[]{char v[4]{};return GetEnvironmentVariableA("EVR_FORK_SHADOW_EYE_FRAMES",v,sizeof v)==1&&v[0]=='1';}();
+        static std::array<uint32_t,2> eyeFrame{};static std::array<bool,2> started{};static unsigned told=0;
+        uint32_t game=0;std::memcpy(&game,local.data()+0x168,4);
+        if(!started[c.eye]){eyeFrame[c.eye]=game;started[c.eye]=true;}else ++eyeFrame[c.eye];
+        if((perEye||forkEyeFramesLab.load())&&!shared)std::memcpy(local.data()+0x168,&eyeFrame[c.eye],4);
+        if(told<40||(told<400&&told%40==0)){logFile->event("fork_shadow_frame","\"eye\":"+std::to_string(c.eye)+",\"game\":"+std::to_string(game)+",\"eye_count\":"+std::to_string(eyeFrame[c.eye])+
+            ",\"next_u32\":"+std::to_string(read<uint32_t>(reinterpret_cast<uintptr_t>(local.data())+0x16c))+",\"per_eye\":"+((perEye||forkEyeFramesLab.load())&&!shared?"true":"false")+",\"frame\":"+std::to_string(liveFrame.frame)+",\"eyes\":"+std::to_string(liveFrame.eyeMask));}
+        ++told;
+    }catch(...){}
     // Exactly one original call. 13fa30 consumes this block synchronously and
     // copies the resulting cascade data into its own native object.
     original(object,use?local.data():parameters);

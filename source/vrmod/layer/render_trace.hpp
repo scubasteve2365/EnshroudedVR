@@ -123,6 +123,7 @@ VKAPI_ATTR void VKAPI_CALL evrUpdateDescriptorSets(VkDevice d, uint32_t count,
                                                    const VkWriteDescriptorSet *writes, uint32_t copies,
                                                    const VkCopyDescriptorSet *copy)
 {
+    forkLightInputs::writes(count, writes, copies, copy);   // fork 0.1.80 lab (fork_light_inputs.hpp), only with EVR_FORK_LIGHT_INPUTS=1
     if (traceEnabled())
     {
         for (uint32_t i = 0; i < count; i++)

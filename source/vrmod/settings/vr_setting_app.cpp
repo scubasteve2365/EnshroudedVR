@@ -168,6 +168,7 @@ void refreshRunning(bool force=false){
     const bool now=gameRunning();refreshUpdateButton();if(now==g_running&&!force)return;g_running=now;refreshUpdateButton();
     if(g_updating)return;   // the update keeps everything off until it is done
     for(HWND h:g_controls)EnableWindow(h,!now);EnableWindow(g_btDefaults,!now);
+    for(size_t i=0;i<2;++i)EnableWindow(g_rbMode[i],FALSE);   // fork (scubasteve2365) 1.0.0: gamepad in third person only; motion controllers and first person cannot be picked
     status(now?L"The game is running. Close the game to change settings.":
         !g_installed?L"The mod's files are not complete here. Extract everything in the mod's package into the game's folder, next to enshrouded.exe.\nenshrouded.exe と同じフォルダに、パッケージの中身を全部置いてください。":
         L"Saved. The game uses it the next time it starts - start it from Steam as usual.");
@@ -630,7 +631,7 @@ std::wstring oem(const std::string& s){if(s.empty())return {};const int n=MultiB
 // The installed package's version (EnshroudedVR\PACKAGE_MANIFEST.json "version").
 std::wstring installedVersion(){
     std::string m;if(!readFile(modPath()+L"\\PACKAGE_MANIFEST.json",m))return {};
-    const std::string key="\"version\"";const auto at=m.find(key);if(at==std::string::npos)return {};
+    std::string key="\"fork_version\"";if(m.find(key)==std::string::npos)key="\"version\"";const auto at=m.find(key);if(at==std::string::npos)return {};   // fork (scubasteve2365): our own number
     const auto open=m.find('"',m.find(':',at)+1);const auto close=open==std::string::npos?open:m.find('"',open+1);
     return close==std::string::npos?std::wstring():wide(m.substr(open+1,close-open-1));
 }
@@ -661,7 +662,7 @@ void post(UINT message,WPARAM w,std::wstring text){PostMessageW(g_window,message
 // Two lines: what is installed and the newest release; a third with what the last update said.
 void showVersions(){
     std::wstring text=L"Installed: "+(g_installedVersion.empty()?std::wstring(L"unknown"):g_installedVersion);
-    if(!exists(updaterPath()))text+=L"\nNewest: EnshroudedVR\\Update-EnshroudedVR.ps1 is missing";
+    if(true){}   // fork (scubasteve2365): the update check is off, no newest release line
     else if(!g_latestChecked)text+=L"\nNewest: checking...";
     else if(g_latestVersion.empty())text+=L"\nNewest: could not check (no internet?)";
     else text+=L"\nNewest: "+g_latestVersion+(upToDate()?L"  (you have it / 最新です)":L"");
@@ -680,6 +681,7 @@ void startGame(){
     status(r>32?L"Starting the game through Steam...\nSteam からゲームを起動しています":L"Steam could not be asked to start the game - start it from Steam.\nSteam から起動してください");
 }
 void startLatestCheck(){
+    g_latestChecked=true;showVersions();return;   // fork (scubasteve2365): no look-up
     if(!exists(updaterPath())){g_latestChecked=true;showVersions();return;}
     const std::wstring command=updaterCommand(L"-CheckOnly");
     std::thread([command]{std::wstring latest;
@@ -689,6 +691,7 @@ void startLatestCheck(){
 }
 void startUpdate(){
     auto note=[](const wchar_t* text,bool bad){g_updateNote=text;g_updateNoteBad=bad;showVersions();};
+    if(true)return;   // fork (scubasteve2365): no update from here
     if(gameRunning()){note(L"Close the game first. / ゲームを閉じてください",true);return;}
     if(!exists(updaterPath())){note(L"EnshroudedVR\\Update-EnshroudedVR.ps1 is missing. Extract the mod again.",true);return;}
     const std::wstring old=selfPath()+L".old";DeleteFileW(old.c_str());
@@ -727,18 +730,18 @@ void build(){
     row(L"Start game",L"Starts Enshrouded through Steam with these settings.\nこの設定でゲームを開始（Steam 経由）");
     g_btStart=part(L"BUTTON",L"Start game",BS_PUSHBUTTON|WS_TABSTOP|WS_GROUP,kRight,g_y+6,120,30,ID_START);
     next(kRowHeight-16);
-    row(L"Update",L"Gets the newest version of this mod.\nYour settings are kept.\n最新版に更新します（設定はそのまま）");
-    g_btUpdate=part(L"BUTTON",L"Update now",BS_PUSHBUTTON|WS_TABSTOP|WS_GROUP,kRight,g_y+6,120,30,ID_UPDATE);
+    row(L"Version",L"The installed version of this mod.\nNew versions: download the zip from the release page.");   // fork (scubasteve2365)
+    g_btUpdate=part(L"BUTTON",L"Update now",BS_PUSHBUTTON|WS_TABSTOP|WS_GROUP,kRight,g_y+6,120,30,ID_UPDATE);ShowWindow(g_btUpdate,SW_HIDE);   // fork (scubasteve2365)
     g_stUpdate=part(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,kRight+134,g_y+4,kWidth-kRight-134-kLeft,64);
     next(kRowHeight+4);
-    row(L"Play mode",L"motion VR: the headset and motion controllers.\ncontroller VR: the headset shows the game, played with an Xbox controller - FPS in first person, TPS with the game's third-person camera (switch in the game's start menu with RT).\nDesktop: on your monitor, without VR.\nOther VR players' movements show in all.\n動作モード：モーションVR／コントローラーVR（一人称・三人称）／デスクトップ");
+    row(L"Play mode",L"controller VR 【TPS】: the headset shows the game in third person, played with a gamepad.\nDesktop: on your monitor, without VR.\nMotion controllers and first person are not in this version.");   // fork (scubasteve2365) 1.0.0
     for(size_t i=0;i<std::size(kModes);++i)g_rbMode[i]=control(part(L"BUTTON",kModes[i].label,BS_AUTORADIOBUTTON|WS_TABSTOP|(i?0:WS_GROUP),kRight,g_y+8+int(i)*28,300,24,kModeIds[i]));
-    next(kRowHeight+30);
-    row(L"Pitch lock (controller VR, TPS)",L"On: the view stays level; the camera's up and down is left out. Also in the game's start menu (right stick click).\nオン：視点を水平に保つ（スタートメニューの右スティック押し込みでも変更可）");
+    next(kRowHeight+54);   // fork: room for four choices beside a shorter text
+    row(L"Pitch lock (controller VR)",L"On: the view stays level; the camera's up and down is left out. Also in the mod menu, as Decoupled pitch.\nオン：視点を水平に保つ（Mod メニューの Decoupled pitch でも変更可）");
     g_rbLockOn=control(part(L"BUTTON",L"On",BS_AUTORADIOBUTTON|WS_TABSTOP|WS_GROUP,kRight,g_y+8,80,22,ID_LOCK_ON));
     g_rbLockOff=control(part(L"BUTTON",L"Off",BS_AUTORADIOBUTTON|WS_TABSTOP,kRight+90,g_y+8,80,22,ID_LOCK_OFF));
     next(kRowHeight-16);
-    row(L"View tilt (controller VR)",L"Tilts the view down, for playing lying down. At 90°, lying on your back, the ceiling is ahead. Also in the game's start menu: D-pad left/right, or LT (the view reset) takes your head's angle.\n寝ながら遊ぶ用の視点の傾き。90° で仰向けに天井を見ると正面（スタートメニューの十字キー左右、LT の視点リセットで今の頭の角度）");
+    row(L"View tilt (controller VR)",L"Tilts the view down, for playing lying down. At 90°, lying on your back, the ceiling is ahead. Also in the mod menu.\n寝ながら遊ぶ用の視点の傾き。90° で仰向けに天井を見ると正面（Mod メニューでも変更可）");
     g_tbTilt=control(part(TRACKBAR_CLASSW,L"",TBS_HORZ|TBS_AUTOTICKS|WS_TABSTOP|WS_GROUP,kRight,g_y+4,250,30,ID_TILT));
     SendMessageW(g_tbTilt,TBM_SETRANGE,TRUE,MAKELPARAM(padTiltLow/kTiltStep,padTiltHigh/kTiltStep));SendMessageW(g_tbTilt,TBM_SETTICFREQ,15/kTiltStep,0);
     SendMessageW(g_tbTilt,TBM_SETLINESIZE,0,1);SendMessageW(g_tbTilt,TBM_SETPAGESIZE,0,15/kTiltStep);
@@ -749,7 +752,7 @@ void build(){
     row(L"Sharpening (VR)",L"Makes edges crisper.");g_coSharp=combo(ID_SHARP,kSharp,std::size(kSharp));next(kRowHeight-16);
     row(L"View fit (VR)",L"How each eye's picture is fitted to the headset's view. Auto: fitted only when the mod finds ALVR. Normal: as always. Fit: always fitted - choose it if the view is cross-eyed.\n視野の合わせ方。Auto は ALVR の時だけ合わせる。寄り目になったら Fit");
     g_coFit=combo(ID_FIT_VIEW,kFitView,std::size(kFitView));next(kRowHeight-16);
-    row(L"Frame mode (VR)",L"In testing - do not use.\n試験中。使用しないで。");g_coEyes=combo(ID_EYES,kEyes,std::size(kEyes),330);next(kRowHeight-16);
+    row(L"Frame mode (VR)",L"Leave this as it is: AFW is only a test. For Rebuilt Stereo use Render Mode in the mod menu.\nAFW は試験中。Rebuilt Stereo は Mod メニューの Render Mode で。");g_coEyes=combo(ID_EYES,kEyes,std::size(kEyes),330);next(kRowHeight-16);
     row(L"AFW frame pacing (VR)",L"AFW only. Steady half rate: no switching between rates while walking. Also in the game's VR settings.\nAFW の表示間隔（ゲーム内の VR 設定でも変更可）");
     g_coAfwPacing=combo(ID_AFW_PACING,kAfwPacing,std::size(kAfwPacing),330);next(kRowHeight-16);
     row(L"AFW picture size (VR)",L"AFW only: its own picture size.\nAFW の時だけの絵の大きさ");g_coAfwSize=combo(ID_AFW_SIZE,kAfwSizes,std::size(kAfwSizes));next(kRowHeight-16);

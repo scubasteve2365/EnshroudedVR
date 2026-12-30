@@ -1,5 +1,11 @@
 #pragma once
 #include <evr/native_xr_bridge.hpp>
+#include "../fork/fork_seq_capture.hpp"   // fork (scubasteve2365): alternate eye lab capture
+#include "../fork/fork_eye_snap.hpp"   // fork (scubasteve2365): the mod menu's Snapshot, both eyes at full size
+#include "../fork/fork_eye_watch.hpp"   // fork 0.1.62: the eye watch (a Snapshot by itself when the eyes differ)
+#include "../fork/fork_reticle.hpp"   // fork (scubasteve2365): the reticle
+#include "../fork/fork_dlss_state.hpp"   // fork (scubasteve2365) 1.0.0: no DLSS in the eyes, no Rebuilt Stereo
+#include "../fork/fork_hud_prompt.hpp"   // fork (scubasteve2365): HUD auto-hide keeps a whole button prompt
 #include <evr/capture_burst.hpp>
 #include <evr/stereo_transfer.hpp>
 #include <evr/ui_transfer.hpp>
@@ -133,6 +139,7 @@ extern "C" __declspec(dllexport) int evrSetUiHud(int mode) noexcept {
 std::atomic<bool> afwFillPrepared{false};
 extern "C" __declspec(dllexport) int evrSetAfwPacing(int pacing) noexcept {
     if(pacing<0||pacing>2)return 2;
+    {char v[4]{};if(pacing!=0&&!(GetEnvironmentVariableA("EVR_FORK_MOMOTORI_PACING",v,sizeof v)==1&&v[0]=='1'))return 1;}   // fork (scubasteve2365): parked
     if(pacing==2&&!afwFillPrepared.load())return 1;
     afw::pacing=pacing;note("afw_pacing_set","\"pacing\":"+std::to_string(pacing));return 0;
 }
@@ -342,6 +349,23 @@ extern "C" __declspec(dllexport) int evrGetPreparedGameQueueFamily(VkInstance in
 // deviceEnds (the game destroys its Vulkan device - it is closing): the session that was kept for the plate goes with
 // it, whichever thread that is; nothing draws any more. Game start 20261014-115547: without this the kept session
 // outlived the device and the game ended with an access violation.
+// A step of the teardown run under a structured exception handler (2026-12-03, build 27063612: every Mock's game ended with
+// "Caught shutdown crash in VulkanGraphicsDevice::destroyDevice" - the teardown at the device's end faulted after
+// native_xr_async_drained, before native_ui_transfer_destroyed, and the DLL's own static destruction then faulted again on
+// the half-closed session). The fault's code and place (module + offset) are recorded; the caller gives the rest up.
+namespace teardownGuard {
+inline int filter(EXCEPTION_POINTERS* p,DWORD* code,uintptr_t* at){*code=p->ExceptionRecord->ExceptionCode;*at=reinterpret_cast<uintptr_t>(p->ExceptionRecord->ExceptionAddress);return EXCEPTION_EXECUTE_HANDLER;}
+inline bool run(void(*f)(void*),void* arg,DWORD* code,uintptr_t* at){__try{f(arg);return true;}__except(filter(GetExceptionInformation(),code,at)){return false;}}
+template<class F> bool guarded(F& f,DWORD& code,uintptr_t& at){return run([](void* p){(*static_cast<F*>(p))();},&f,&code,&at);}
+inline std::string hexOf(uintptr_t v){char b[24];std::snprintf(b,sizeof b,"0x%llx",static_cast<unsigned long long>(v));return b;}
+inline std::string place(uintptr_t at){
+    HMODULE module=nullptr;wchar_t name[MAX_PATH]{};
+    if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,reinterpret_cast<LPCWSTR>(at),&module)||
+       !GetModuleFileNameW(module,name,MAX_PATH))return hexOf(at);
+    std::wstring w(name);w=w.substr(w.find_last_of(L"\\/")+1);std::string n(w.begin(),w.end());
+    return n+"+"+hexOf(at-reinterpret_cast<uintptr_t>(module));
+}
+}
 int closeLiveNativeXr(bool keepForScreen=false,bool deviceEnds=false) noexcept
 {
     if(!liveNativeXr)return 0;
@@ -365,17 +389,29 @@ int closeLiveNativeXr(bool keepForScreen=false,bool deviceEnds=false) noexcept
             desktopMirrorSource(state.device,VK_NULL_HANDLE); // no new desktop blit of the transfer-owned mirror image
             vkCheck(state.xr->vk.vkDeviceWaitIdle(state.xr->vk.device),"native XR teardown idle");
             if(state.asyncCompletion)state.log->event("native_xr_async_drained","\"transfer_pending\":"+std::string(transferPending?"true":"false")+",\"ui_pending\":"+(uiPending?"true":"false")+",\"device_idle_complete\":true,\"submitted_pairs\":"+std::to_string(state.submittedPairs));
-            if(state.uiTransfer){state.uiTransfer.reset();state.log->event("native_ui_transfer_destroyed");}
-            if(state.hands){const bool closed=state.hands->close();state.hands.reset();state.log->event("native_motion_closed","\"success\":"+std::string(closed?"true":"false"));}
-            state.transfer.reset();
-            {auto& vk=state.xr->vk;auto& o=state.own;   // the device is idle (above)
-             for(auto& sl:state.slots){if(sl.image)vk.vkDestroyImage(vk.device,sl.image,nullptr);if(sl.memory)vk.vkFreeMemory(vk.device,sl.memory,nullptr);sl={};}
-             if(o.destroySemaphore){if(o.fromGame)o.destroySemaphore(vk.device,o.fromGame,nullptr);if(o.toGame)o.destroySemaphore(vk.device,o.toGame,nullptr);}
-             if(o.pool)vk.vkDestroyCommandPool(vk.device,o.pool,nullptr);o={};}
-            if(state.edgeTint){state.edgeTint.reset();state.log->event("edge_tint_destroyed","\"frames\":"+std::to_string(edgeTintFrames.load()));}
-            if(state.eyeMark){state.eyeMark.reset();state.log->event("aim_mark_destroyed","\"frames\":"+std::to_string(aimMarkFrames.load()));}
-            if(state.eyePanel){state.eyePanel.reset();state.aimPanelSerial=0;state.log->event("aim_panel_destroyed","\"frames\":"+std::to_string(aimPanelFrames.load()));}
-            state.xr->abortFrame("native_diagnostic_stopped");state.xr->shutdown();
+            const char* step="ui transfer";
+            auto teardown=[&]{
+                if(state.uiTransfer){state.uiTransfer.reset();state.log->event("native_ui_transfer_destroyed");}
+                step="motion";if(state.hands){const bool closed=state.hands->close();state.hands.reset();state.log->event("native_motion_closed","\"success\":"+std::string(closed?"true":"false"));}
+                step="stereo transfer";state.transfer.reset();
+                step="own resources";
+                {auto& vk=state.xr->vk;auto& o=state.own;   // the device is idle (above)
+                 for(auto& sl:state.slots){if(sl.image)vk.vkDestroyImage(vk.device,sl.image,nullptr);if(sl.memory)vk.vkFreeMemory(vk.device,sl.memory,nullptr);sl={};}
+                 if(o.destroySemaphore){if(o.fromGame)o.destroySemaphore(vk.device,o.fromGame,nullptr);if(o.toGame)o.destroySemaphore(vk.device,o.toGame,nullptr);}
+                 if(o.pool)vk.vkDestroyCommandPool(vk.device,o.pool,nullptr);o={};}
+                step="edge tint";if(state.edgeTint){state.edgeTint.reset();state.log->event("edge_tint_destroyed","\"frames\":"+std::to_string(edgeTintFrames.load()));}
+                step="aim mark";if(state.eyeMark){state.eyeMark.reset();state.log->event("aim_mark_destroyed","\"frames\":"+std::to_string(aimMarkFrames.load()));}
+                step="aim panel";if(state.eyePanel){state.eyePanel.reset();state.aimPanelSerial=0;state.log->event("aim_panel_destroyed","\"frames\":"+std::to_string(aimPanelFrames.load()));}
+                step="session";state.xr->abortFrame("native_diagnostic_stopped");state.xr->shutdown();
+            };
+            DWORD code=0;uintptr_t at=0;
+            if(!teardownGuard::guarded(teardown,code,at)){
+                // Given up: the session and what it holds are let go without their destructors (no further Vulkan or
+                // OpenXR call on a teardown that faulted); the device goes on to its own end.
+                note("native_xr_teardown_fault","\"step\":"+jsonString(step)+",\"code\":"+teardownGuard::hexOf(code)+",\"at\":"+jsonString(teardownGuard::place(at))+
+                    ",\"device_ends\":"+(deviceEnds?"true":"false")+",\"released_without_destructors\":true");
+                static_cast<void>(liveNativeXr.release());return 1;
+            }
         }
         state.xr.reset();const auto pendingBurst=nativeCaptureBurst.reset();
         if(pendingBurst)state.log->event("native_burst_capture_cancelled","\"remaining\":"+std::to_string(pendingBurst));
@@ -393,6 +429,8 @@ extern "C" __declspec(dllexport) int evrNativeLocalSpaceChange(uint64_t* count,i
     if(!count||!changeTime||!liveNativeXr||!liveNativeXr->xr||liveNativeXr->thread!=GetCurrentThreadId())return 0;
     *count=liveNativeXr->xr->localSpaceChanges;*changeTime=liveNativeXr->xr->localSpaceChangeTime;return 1;
 }
+extern "C" __declspec(dllexport) int evrForkSessionFocused() noexcept {return liveNativeXr&&liveNativeXr->xr&&liveNativeXr->xr->forkSessionFocused()?1:0;}   // fork (scubasteve2365): R5
+extern "C" __declspec(dllexport) int64_t evrForkHeadsetPeriod() noexcept {return liveNativeXr&&liveNativeXr->xr?liveNativeXr->xr->forkHeadsetPeriod():0;}   // fork (scubasteve2365): game speed log
 extern "C" __declspec(dllexport) int evrSkipNativeXr(uint64_t frame) noexcept {
     try {
         if(!liveNativeXr)return 2;auto& state=*liveNativeXr;
@@ -625,6 +663,68 @@ bool drawRefresh(LiveNativeXr& st,const std::array<XrView,2>& views,XrTime time,
         st.log->event("afw_fill",o.str());}
     return true;
 }
+// fork (scubasteve2365) 0.1.58: the reticle's draw, moved out of afterCopy, so that the eye Rebuilt Stereo makes gets the dot
+// too (makeEyeWarp's afterWarp). Before, only the eye the game drew had it: one eye a frame. Returns the new `drawn`.
+// rebuilt: the eye the rebuild made takes the point the drawn eye of this frame was given, so both eyes show one point (the depth
+// and the camera's pose may have moved on in between, and the next depth copy's place stays the drawn eye's choice).
+bool forkReticle(LiveNativeXr* st,VkCommandBuffer cmd,size_t eye,const TransferImage& dst,bool drawn,bool rebuilt=false){
+                static struct{uint64_t frame=~0ull;float d=0;Vec3 point{};bool third=false;}forkGiven;
+                const uint64_t forkFrame=st->xr->pendingFrame().frame;
+                const bool reuse=rebuilt&&forkGiven.frame==forkFrame;
+                if(!rebuilt&&forkGiven.frame!=forkFrame){forkGiven.frame=forkFrame;forkGiven.d=0;}
+                if(reuse&&!(forkGiven.d>0))return drawn;
+                // fork (scubasteve2365) 2026-11-18: the reticle (fork/fork_reticle.hpp), straight ahead of the left eye at the distance
+                // of what is under the middle of the view, drawn into both eyes during play; not with momotori's aim mark.
+                {static uint64_t told=0;Vec3 tmp{};
+                 // 0.1.49: third person, the dot on the game camera's line (the pad plate's pose, fork/fork_reticle.hpp)
+                 const auto plateAt=uiPlateAt.load();const auto nowMs=GetTickCount64();
+                 const bool plate=uiPlateFixed.load()==2&&nowMs>=plateAt&&nowMs-plateAt<=2000;
+                 const bool third=reuse?forkGiven.third:plate&&::evr::fork::reticle::thirdPersonShown();
+                 if(eye<2&&!aimMarkFailed.load()&&st->warp&&(reuse||((third||(!plate&&::evr::fork::reticle::wanted()))&&!aimMarkNow(tmp)&&uiHudMode.load()==1&&nowMs-uiHudAt.load()<=1000)))try{
+                    const auto& views=st->xr->pendingFrame().views;const auto& left=views[0].pose;
+                    const Quat q{left.orientation.x,left.orientation.y,left.orientation.z,left.orientation.w};
+                    float d=st->warp->forkCentreMetres();Vec3 point{};
+                    if(reuse){d=forkGiven.d;point=forkGiven.point;}
+                    else if(third){
+                        Pose cam;{std::lock_guard<std::mutex> l(uiPlateLock);cam=uiPlateOrigin;}
+                        const Vec3 dir=rotate(normalized(cam.orientation),Vec3{0,0,-1});
+                        // where that line shows in the kept left eye (whose depth the copy reads), for the next copy; the hit there
+                        const auto& kv=st->warp->keptView(0);
+                        const Quat kq=normalized(Quat{kv.pose.orientation.x,kv.pose.orientation.y,kv.pose.orientation.z,kv.pose.orientation.w});
+                        const Vec3 kp{kv.pose.position.x,kv.pose.position.y,kv.pose.position.z};
+                        const Vec3 farPt{cam.position.x+dir.x*1000.f-kp.x,cam.position.y+dir.y*1000.f-kp.y,cam.position.z+dir.z*1000.f-kp.z};
+                        const Vec3 rel=rotate(inverse(kq),farPt);
+                        d=0;
+                        if(rel.z<-1e-3f){
+                            const float tl=std::tan(kv.fov.angleLeft),tr=std::tan(kv.fov.angleRight),tu=std::tan(kv.fov.angleUp),td=std::tan(kv.fov.angleDown);
+                            const float u=(rel.x/-rel.z-tl)/(tr-tl),v=(tu-rel.y/-rel.z)/(tu-td);
+                            const float depthM=st->warp->forkCentreMetres();
+                            st->warp->forkCentreU=std::clamp(u,0.f,1.f);st->warp->forkCentreV=std::clamp(v,0.f,1.f);
+                            // the depth copy is a distance along the kept eye's forward axis: along the pixel's ray, then onto the camera's line
+                            const float len=std::sqrt(farPt.x*farPt.x+farPt.y*farPt.y+farPt.z*farPt.z);const Vec3 rd{farPt.x/len,farPt.y/len,farPt.z/len};
+                            const Vec3 fwd=rotate(kq,Vec3{0,0,-1});const float c=rd.x*fwd.x+rd.y*fwd.y+rd.z*fwd.z;
+                            if(depthM>0&&c>.05f&&u>=0&&u<=1&&v>=0&&v<=1){const float along=depthM/c;const Vec3 hit{kp.x+rd.x*along,kp.y+rd.y*along,kp.z+rd.z*along};
+                                const float t=(hit.x-cam.position.x)*dir.x+(hit.y-cam.position.y)*dir.y+(hit.z-cam.position.z)*dir.z;
+                                d=std::clamp(t,0.3f,200.f);point={cam.position.x+dir.x*d,cam.position.y+dir.y*d,cam.position.z+dir.z*d};}
+                        }
+                    }else{st->warp->forkCentreU=.5f;st->warp->forkCentreV=.5f;
+                        const Vec3 f=rotate(q,Vec3{0,0,-1});point={left.position.x+f.x*d,left.position.y+f.y*d,left.position.z+f.z*d};}
+                    if(!rebuilt){forkGiven.d=d;forkGiven.point=point;forkGiven.third=third;}
+                    if(d>0){
+                        const auto& view=views[eye];
+                        const auto place=aim::eyePlace(view.pose,view.fov.angleLeft,view.fov.angleRight,view.fov.angleUp,view.fov.angleDown,point,dst.width,dst.height);
+                        if(place.on){
+                            if(!st->eyeMark){st->eyeMark=std::make_unique<EyeMark>(st->xr->vk,st->xr->format);st->log->event("aim_mark_enabled","\"format\":"+std::to_string(st->xr->format));}
+                            st->eyeMark->record(cmd,dst,{place.x,place.y,place.radius,1.f},drawn);drawn=true;
+                            {namespace es=::evr::fork::eyesnap;static uint64_t snapDone=~0ull;static int snapLines=0;   // fork 0.1.49 lab: the dot in both eyes of a Snapshot
+                             if(es::armed.load()||es::writing.load()){const auto dn=es::done.load();if(dn!=snapDone){snapDone=dn;snapLines=0;}
+                              if(snapLines++<6)st->log->event("fork_reticle_snap","\"eye\":"+std::to_string(eye)+",\"pixel\":["+std::to_string(place.x)+","+std::to_string(place.y)+"],\"distance_m\":"+std::to_string(d)+",\"third_person\":"+(third?"true":"false")+",\"snaps_done\":"+std::to_string(dn));}}
+                            if(eye==0&&(told<4||++told%600==0)){if(told<4)++told;st->log->event("fork_reticle","\"distance_m\":"+std::to_string(d)+",\"pixel\":["+std::to_string(place.x)+","+std::to_string(place.y)+"],\"mode\":"+std::to_string(::evr::fork::reticle::mode.load())+",\"third_person\":"+(third?"true":"false")+",\"depth_uv\":["+std::to_string(st->warp->forkCentreU)+','+std::to_string(st->warp->forkCentreV)+"],\"game_dot_alpha\":"+std::to_string(::evr::fork::reticle::gameDotAlpha.load()));}
+                        }
+                    }
+                 }catch(const std::exception& e){aimMarkFailed=true;st->log->event("fork_reticle_failed","\"reason\":"+jsonString(e.what()));}}
+                return drawn;
+}
 // The warp of the alternate eyes (eye_warp.hpp), at the eyes' extent now (their runtime images' used part).
 void makeEyeWarp(LiveNativeXr& state){
     auto* st=&state;auto& xr=*state.xr;
@@ -640,10 +740,16 @@ void makeEyeWarp(LiveNativeXr& state){
         ",\"format\":"+std::to_string(xr.format)+",\"extent\":["+std::to_string(xr.targets[0].width)+','+std::to_string(xr.targets[0].height)+"]");
     // The eye left out gets the edge tint too, after its warped picture (the copy's afterCopy gives it to a drawn eye).
     state.warp->afterWarp=[st](VkCommandBuffer cmd,uint32_t eye,const TransferImage& dst)->bool{
+        ::evr::fork::seq::record(cmd,eye,dst,true,st->xr->vk,output);   // fork (scubasteve2365): alternate eye lab capture
+        ::evr::fork::eyesnap::record(cmd,eye,dst,true,st->xr->vk,output);::evr::fork::eyeWatch::record(cmd,eye,dst,true,st->xr->vk);   // fork: Snapshot (nothing unless pressed)
+        // fork (scubasteve2365): the reticle, and with Picture Steady the menu and the HUD, go into the rebuilt eye too; before 0.1.57 (reticle 0.1.58) only the drawn eye had
+        // them, so in Rebuilt Stereo they jumped from eye to eye every frame.
+        const auto forkSteady=[&](bool drawn){drawn=forkReticle(st,cmd,eye,dst,drawn,true);return eye<2?::evr::fork::menu::layerMenu().steadyDraw(cmd,dst,st->xr->pendingFrame().views,eye,st->xr->vk,st->xr->format,drawn):drawn;};
         EdgeTintParams p;{std::lock_guard<std::mutex> l(edgeTintLock);p=edgeTintCurrent;}
-        if(p.a<0.002f||edgeTintFailed.load())return false;
+        if(p.a<0.002f||edgeTintFailed.load())return forkSteady(false);
         try{if(!st->edgeTint){st->edgeTint=std::make_unique<EdgeTint>(st->xr->vk,st->xr->format);st->log->event("edge_tint_enabled","\"format\":"+std::to_string(st->xr->format)+",\"by\":\"warp\"");}
-            st->edgeTint->record(cmd,dst,eye,p);return true;}catch(const std::exception& e){edgeTintFailed=true;st->log->event("edge_tint_failed","\"stage\":\"warp\",\"reason\":"+jsonString(e.what()));return false;}
+            st->edgeTint->record(cmd,dst,eye,p);}catch(const std::exception& e){edgeTintFailed=true;st->log->event("edge_tint_failed","\"stage\":\"warp\",\"reason\":"+jsonString(e.what()));return forkSteady(false);}
+        return forkSteady(true);
     };
 }
 // The session of the eyes: made on the hooks' first world frame, or - with EVR_SCREEN_XR=1 - by the game's first
@@ -706,10 +812,11 @@ int createLiveNativeXr(VkInstance instance,VkPhysicalDevice physical,VkDevice de
             {const auto m=std::getenv("EVR_DESKTOP_MIRROR");state->transfer->mirrorRight=m&&!std::strcmp(m,"1");}
             // EVR_EYE_WARP=1: the eye left out shows its last picture warped (second stage); 2: made from the other eye's
             // picture of the frame, its last picture in the holes (third stage, PureDark's way).
-            {const auto w=std::getenv("EVR_EYE_WARP");state->warpWanted=w&&(!std::strcmp(w,"1")||!std::strcmp(w,"2"));state->warpFromOther=w&&!std::strcmp(w,"2");
+            {const auto w=std::getenv("EVR_EYE_WARP");state->warpWanted=w&&(!std::strcmp(w,"1")||!std::strcmp(w,"2")||!std::strcmp(w,"3"))/* fork: mode 3 */;state->warpFromOther=w&&!std::strcmp(w,"2");
              const auto c=std::getenv("EVR_EYE_WARP_CHECK");const auto every=c?std::strtoul(c,nullptr,10):0;state->warpCheck=state->warpWanted&&every>=1;state->warpCheckEvery=every>=1?every:120;}   // EVR_EYE_WARP_CHECK=n: every n-th frame that draws both eyes
             if(state->warpWanted)try{
                 makeEyeWarp(*state);
+                if(::evr::fork::alt::mode3()||::evr::fork::alt::sameMomentEvery())eyeMotion::keepObjectMotion=true;   // fork (scubasteve2365): mode 3 needs the things' own motion kept
                 // Every eye copied keeps its colour and the game's depth of that frame for the warp: the game's picture (keepEye),
                 // or - a game frame of the refresh thread's time - the picture with what was drawn over it (keepDrawn).
                 auto keepPicture=[st=state.get()](VkCommandBuffer cmd,size_t eye,const TransferImage& src){
@@ -724,10 +831,12 @@ int createLiveNativeXr(VkInstance instance,VkPhysicalDevice physical,VkDevice de
                         const auto& snapshot=st->xr->pendingFrame();
                         {const int m=eyeWarpUnjitter(snapshot.frame);eyeWarpUnjitterUsed=m;const float sx=(m==1||m==3)?1.f:(m==2||m==4)?-1.f:0.f,sy=(m==1||m==4)?1.f:(m==2||m==3)?-1.f:0.f;
                          st->warp->depthShift={sx*note.jitterX,sy*note.jitterY};}
+                        if(::evr::fork::alt::skipKeep(uint32_t(eye),snapshot.frame,snapshot.predictedDisplayTime))return;   // fork (scubasteve2365): same-moment check
                         VkImage objectImage{};uint32_t objectWidth=0,objectHeight=0;
                         const bool object=eyeMotion::takeObjectMotion(uint32_t(eye),objectImage,objectWidth,objectHeight);
                         st->warp->keep(cmd,uint32_t(eye),src,note.depth,e.layout,note.width,note.height,note.format,snapshot.views[eye],snapshot.frame,
                             object?objectImage:VK_NULL_HANDLE,objectWidth,objectHeight);
+                        if(eye==0&&::evr::fork::reticle::mode.load())st->warp->forkCopyCentre(cmd,0);   // fork: the reticle's distance (fork/fork_reticle.hpp)
                         const auto n=st->warp->keeps;
                         if(n<=2||n%1200==0)st->log->event("eye_warp_kept","\"frame\":"+std::to_string(snapshot.frame)+",\"eye\":"+std::to_string(eye)+",\"keeps\":"+std::to_string(n)+",\"depth\":"+handleText(note.depth)+
                             ",\"depth_size\":["+std::to_string(note.width)+','+std::to_string(note.height)+"],\"depth_format\":"+std::to_string(note.format)+",\"depth_layout\":"+std::to_string(e.layout)+",\"depth_usage\":"+std::to_string(e.usage));
@@ -737,6 +846,9 @@ int createLiveNativeXr(VkInstance instance,VkPhysicalDevice physical,VkDevice de
                 state->transfer->keepDrawn=[st=state.get(),keepPicture](VkCommandBuffer cmd,size_t eye,const TransferImage& drawn){if(st->xr->pendingAsync())keepPicture(cmd,eye,drawn);};
             }catch(const std::exception& e){state->warpWanted=false;state->warp.reset();state->log->event("eye_warp_unavailable","\"reason\":"+jsonString(e.what()));}
             state->transfer->afterCopy=[st=state.get()](VkCommandBuffer cmd,size_t eye,const TransferImage& dst){
+                ::evr::fork::seq::record(cmd,uint32_t(eye),dst,false,st->xr->vk,output);   // fork (scubasteve2365): alternate eye lab capture
+                ::evr::fork::eyesnap::record(cmd,uint32_t(eye),dst,false,st->xr->vk,output);::evr::fork::eyeWatch::record(cmd,uint32_t(eye),dst,false,st->xr->vk);   // fork: Snapshot (nothing unless pressed)
+                forkLightInputs::output(output);forkLightSnap::record(cmd,uint32_t(eye),st->xr->vk,output);forkAtlasSnap::record(cmd,uint32_t(eye),st->xr->vk,output);{const auto& forkPending=st->xr->pendingFrame();forkLightTrace::record(cmd,uint32_t(eye),forkPending.frame,forkPending.eyeMask,::evr::fork::eyeWatch::enabled.load(std::memory_order_relaxed)&&::evr::fork::eyeWatch::tableRecord.load(std::memory_order_relaxed),st->xr->vk,output);}   // fork 0.1.63: fork_light_trace.hpp   // fork 0.1.62: the light lists of a frame that drew this eye (nothing unless a Snapshot armed it)
                 bool drawn=false; // true once something left the image in COLOR_ATTACHMENT_OPTIMAL
                 EdgeTintParams p;{std::lock_guard<std::mutex> l(edgeTintLock);p=edgeTintCurrent;}
                 if(p.a>=0.002f&&!edgeTintFailed.load()&&!st->xr->pendingAsync()){
@@ -780,6 +892,7 @@ int createLiveNativeXr(VkInstance instance,VkPhysicalDevice physical,VkDevice de
                  }}
                 // The aim mark: the aimed place as this eye sees it (the pose and field of view the eye image is
                 // submitted with), a dot there.
+                drawn=forkReticle(st,cmd,eye,dst,drawn);   // fork (scubasteve2365)
                 Vec3 aimed{};
                 if(eye<2&&!aimMarkFailed.load()&&aimMarkNow(aimed)){
                     try{
@@ -832,6 +945,7 @@ int createLiveNativeXr(VkInstance instance,VkPhysicalDevice physical,VkDevice de
                         }
                     }catch(const std::exception& e){aimPanelFailed=true;st->log->event("aim_panel_failed","\"reason\":"+jsonString(e.what()));}
                 }
+                if(eye<2)drawn=::evr::fork::menu::layerMenu().steadyDraw(cmd,dst,st->xr->pendingFrame().views,eye,st->xr->vk,st->xr->format,drawn);   // fork (scubasteve2365): Picture Steady
                 // The throw's guide: a short white beam from its first point to its last (user 2026-10-18 12:40: "a short laser
                 // rather than a dotted line", 13:20 "white"), about 5 mm thick near the hand, fainter towards its end.
                 std::array<Vec3,16> guide{};
@@ -884,6 +998,8 @@ int createLiveNativeXr(VkInstance instance,VkPhysicalDevice physical,VkDevice de
                     ",\"requested\":"+(requested?"true":"false")+",\"queue_family\":"+std::to_string(binding.queueFamily)+
                     ",\"created_queue_count\":"+std::to_string(binding.createdQueueCount)+",\"binding_queue_family\":"+std::to_string(state->xr->vk.family)+
                     ",\"reason\":"+jsonString(!requested?"strict_default":state->asyncCompletion?(state->ownQueue?"own_queue_semaphores":"single_queue_family_ordered"):"family_queue_identity_unproven"));
+                {char t[200];std::snprintf(t,sizeof t,"completion: async %s (requested %s), the game's queues in family %u: %u, the mod's own queue %s, binding family %u",   // fork (scubasteve2365)
+                    state->asyncCompletion?"yes":"no",requested?"yes":"no",binding.queueFamily,binding.createdQueueCount,state->ownQueue?"yes":"no",state->xr->vk.family);forkSubmitTiming::line(t);}
             }
             const auto motionFlag=std::getenv("EVR_NATIVE_MOTION_HANDS");
             if(motionFlag&&!std::strcmp(motionFlag,"1")){
@@ -918,7 +1034,9 @@ extern "C" __declspec(dllexport) int evrBeginNativeXr(VkInstance instance,VkPhys
         if(!liveNativeXr){if(const int made=createLiveNativeXr(instance,physical,device,family,scale,frame->diagnosticFrames))return made;}
         auto &state=*liveNativeXr;
         if(state.thread!=GetCurrentThreadId()||state.device!=device)throw std::runtime_error("native XR thread/device changed");
+        static ::evr::fork::dlssState::Watch dlssWatch;   // fork (scubasteve2365) 1.0.0, fork_dlss_state.hpp
         if(!state.worldSession){state.worldPairs=0;
+            dlssWatch.newWorld();if(state.warp)state.warp->forget();   // fork: no picture of the world before
             // A world after the first (2026-10-25: a player's second world had no records of the UI left - every kind had reached its
             // limit of the first world): the per-name limits start again, for this log and the layer's.
             if(state.submittedPairs){if(const auto cap=state.log->nameCap())state.log->setNameCap(cap);
@@ -935,6 +1053,13 @@ extern "C" __declspec(dllexport) int evrBeginNativeXr(VkInstance instance,VkPhys
             // requests that evrFinishNativeXr takes (a tag, a burst, a request file on every 15th pair, the evidence pairs).
             uint32_t eyes=(requestedEyes&3)?(requestedEyes&3):3u;
             if(state.alternateRefused)eyes=3;
+            if(state.warpWanted){   // fork (scubasteve2365) 1.0.0: an eye is left out only while DLSS gives the depth (fork_dlss_state.hpp)
+                uint64_t calls=0;{std::lock_guard<std::mutex> noteLock(eyeDepthNoteLock);calls=eyeDepthNoteCount;}
+                static bool ranBefore=false;const bool runs=dlssWatch.frame(calls);
+                if(!runs)eyes=3;
+                ::evr::fork::dlssState::menuBlocked=dlssWatch.tellMenu();
+                if(runs!=ranBefore){ranBefore=runs;state.log->event("fork_dlss_in_eyes","\"running\":"+std::string(runs?"true":"false")+",\"calls\":"+std::to_string(calls)+",\"frame\":"+std::to_string(state.xr->frames));}
+            }
             // EVR_CAPTURE_SINGLE=1 (comparisons, 2026-10-14): pictures are taken of the one eye drawn - each eye then
             // drawn wholly by itself, none of it borrowed from the other - so frames of one eye stay as they are.
             static const bool singleCapture=[]{const auto f=std::getenv("EVR_CAPTURE_SINGLE");return f&&!std::strcmp(f,"1");}();
@@ -977,6 +1102,7 @@ extern "C" __declspec(dllexport) int evrBeginNativeXr(VkInstance instance,VkPhys
             frame->headFlags=flags;frame->sessionGeneration=state.generation;
             if(snapshot.shouldRender&&(flags&3)==3){
                 frame->frame=snapshot.frame;frame->time=snapshot.predictedDisplayTime;frame->views=snapshot.views;frame->eyeMask=snapshot.eyeMask;
+                ::evr::fork::giRoles::frame=snapshot.frame;::evr::fork::giRoles::mask=snapshot.eyeMask;   // fork 0.1.70 (fork/fork_gi_roles.hpp): the eyes this frame draws, for the one indirect light pass
                 frame->head=state.xr->headLocation.pose;
                 frame->headFlags=flags;frame->sessionGeneration=state.generation;
                 for(size_t eye=0;eye<2;++eye){
@@ -1038,6 +1164,13 @@ extern "C" __declspec(dllexport) int evrSetNativeXrStalePose(uint64_t frame,uint
 }
 // The world's motion under the tracking space from the last game frame to this one (hooks: alternateEyes::worldMotion),
 // for the refresh thread (drawRefresh). 0 taken, 1 refused, 2 no session.
+// fork (scubasteve2365) 2026-11-18: the world scale the game draws with now (hooks: 1 in the pad's first person since 0.1.41, else
+// the menu's World scale), for the eye rebuild's separation (fork/fork_warp_scale.hpp). The menu row alone gave 2.5 in first person.
+extern "C" __declspec(dllexport) void evrForkLightSnap() noexcept {forkLightSnap::armed=3;forkAtlasSnap::armed=3;forkLightTrace::dumpIn=24;forkLightInputs::arm(8);}   // fork 0.1.62: fork_light_snap.hpp, armed with the Snapshot
+extern "C" __declspec(dllexport) uint64_t evrForkLightSnapDone() noexcept {return forkLightSnap::done.load();}
+extern "C" __declspec(dllexport) void evrForkSetFirstPerson(int on) noexcept {::evr::fork::reticle::firstPerson=on?1:0;}   // fork: the reticle's First person only
+extern "C" __declspec(dllexport) void evrForkSetSplatExtra(int f) noexcept {::evr::forkSplatExtra.store(f&(1024|2048|4096|8192|16384));}   // fork 2026-12-14: the menu's Rebuilt gaps
+extern "C" __declspec(dllexport) void evrForkSetWarpWorldScale(float s) noexcept {if(std::isfinite(s)&&s>=0.25f&&s<=4.f)::evr::forkWarpWorldScale.store(s);}
 extern "C" __declspec(dllexport) int evrSetNativeXrWorldMotion(uint64_t frame,const XrPosef* motion,int64_t dt) noexcept
 {
     if(!liveNativeXr||!motion)return 2;auto& state=*liveNativeXr;
@@ -1057,6 +1190,7 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
         // The eyes drawn in this frame (alternate-eye rendering: one of them). Pictures of the eyes wait for a frame of
         // both (evrBeginNativeXr asks for one when they are waiting).
         const uint32_t eyes=snapshot.eyeMask;
+        if(eyes!=3)shadowShare::singleEyeUntil=presents.load()+4;   // fork: no shadow map copies in Rebuilt Stereo (shadow_share.hpp)
         static const bool singleCapture=[]{const auto f=std::getenv("EVR_CAPTURE_SINGLE");return f&&!std::strcmp(f,"1");}();
         const bool both=eyes==3||singleCapture;   // with EVR_CAPTURE_SINGLE the picture of the eye drawn is taken alone
         // A game frame of the refresh thread's time (afw_pacing.hpp, pacing 2): its eyes go into the slots and are kept from
@@ -1271,7 +1405,7 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
             // XR and desktop copies (2026-10-22: the UI's part held a picture's frame 55..121 ms; only its one UI picture is kept, below).
             const bool capture=uiReadback&&!bugBurst;
             UiFade uiFade;bool uiProbe=false;
-            if(const int requested=uiHudMode.load()){
+            if(const int requested=::evr::fork::hudprompt::fadeOn.load()?uiHudMode.load():0){   // fork: the menu's Auto-fade HUD (Off: never faded)
                 // The look at the previous frame's UI decides this frame's opacity (one frame late).
                 const auto now=GetTickCount64();const auto at=uiHudAt.load();
                 const auto mode=requested==1&&now>=at&&now-at<=1000?HudMode::Gameplay:HudMode::Forced;
@@ -1285,6 +1419,10 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
                 const auto pins=state.hudChanges.layout().kept(compassKept);const auto& wide=state.hudChanges.layout().pinsWide;const float sx=uiSource.width/1920.f,sy=uiSource.height/1080.f;
                 {static int told=-1;if(told!=int(compassKept)){told=int(compassKept);state.log->event("native_ui_compass","\"frame\":"+std::to_string(frame)+",\"kept_with_the_pins\":"+(compassKept?"true":"false"));}}
                 uiFade.keep={pins.x0*sx,pins.y0*sy,pins.x1*sx,pins.y1*sy};uiFade.keepWide={wide.x0*sx,wide.y0*sy,wide.x1*sx,wide.y1*sy};uiProbe=true;
+                if(!state.uiTransfer->probe().empty()&&forkHudPromptOn()){   // fork 2026-11-16: a prompt past the band's end (fork/fork_hud_prompt.hpp)
+                    const auto reach=::evr::fork::hudprompt::reachPastBand(state.uiTransfer->probe().data(),state.uiTransfer->probeCellsWidth(),state.uiTransfer->probeCellsHeight(),state.hudChanges.layout());
+                    if(reach.x1>reach.x0){uiFade.keepPrompt={reach.x0*sx,reach.y0*sy,reach.x1*sx,reach.y1*sy};
+                        static unsigned told=0;if(told<40&&(frame%90==0||told<4)){++told;state.log->event("fork_hud_prompt_kept","\"frame\":"+std::to_string(frame)+",\"area\":["+std::to_string(reach.x0)+','+std::to_string(reach.y0)+','+std::to_string(reach.x1)+','+std::to_string(reach.y1)+"]");}}}
                 const bool hidden=uiFade.outside<=0;
                 if((int(mode)!=state.hudLoggedMode||hidden!=state.hudLoggedHidden||(change.changed&&before<1))&&state.hudLogs<2000){
                     ++state.hudLogs;state.hudLoggedMode=int(mode);state.hudLoggedHidden=hidden;
@@ -1368,6 +1506,20 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
             // reticle again - user: "as the old reticle-following way".)
             const bool cluster=aiming&&aimCluster()&&xr.maxLayers()>=6&&!(uiPlateFixed.load()&&GetTickCount64()-uiPlateAt.load()<=2000);
             if(aiming&&!cluster&&aimMarkHole()>0)uiFade.hole={uiSource.width*.5f,uiSource.height*.5f,aimMarkHole()*uiSource.height/1080.f,0};
+            // fork (scubasteve2365) 0.1.49: third person, the reticle on the game camera's line (fork/fork_reticle.hpp). Is the game's own
+            // ranged dot in the HUD picture's middle? (the probe of the last draw, cells of 16 pixels); while the fork's dot shows, the
+            // game's is cut out of the HUD.
+            {namespace ret=::evr::fork::reticle;const auto nowMs=GetTickCount64();const auto plateAt=uiPlateAt.load();
+             const bool third=uiPlateFixed.load()==2&&nowMs>=plateAt&&nowMs-plateAt<=2000&&uiHudMode.load()==1&&nowMs-uiHudAt.load()<=1000;
+             if(third&&ret::thirdPersonWanted()){
+                uiProbe=true;const auto& cells=state.uiTransfer->probe();const auto cw=state.uiTransfer->probeCellsWidth(),ch=state.uiTransfer->probeCellsHeight();
+                int alpha=0;
+                if(!cells.empty()&&cw>=4&&ch>=4&&cells.size()>=size_t(cw)*ch*4)
+                    for(uint32_t y=ch/2-1;y<=ch/2;++y)for(uint32_t x=cw/2-1;x<=cw/2;++x)alpha=std::max<int>(alpha,cells[(size_t(y)*cw+x)*4+3]);
+                const int dot=alpha>=ret::dotThreshold()?1:0;ret::gameDotAlpha=alpha;
+                if(dot!=ret::gameDot.exchange(dot)){static unsigned told=0;if(told++<400)state.log->event("fork_game_reticle","\"frame\":"+std::to_string(frame)+",\"shown\":"+(dot?"true":"false")+",\"alpha\":"+std::to_string(alpha)+",\"cells\":["+std::to_string(cw)+','+std::to_string(ch)+']');}
+                if(ret::thirdPersonShown())uiFade.hole={uiSource.width*.5f,uiSource.height*.5f,std::max(aimMarkHole(),14.f)*uiSource.height/1080.f,0};
+             }else ret::gameDot=0;}
             const TransferImage behindUi{mirrorCopy.image,mirrorCopy.width,mirrorCopy.height,mirrorCopy.format,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                 VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT,xr.vk.family};
             const auto bytes=state.uiTransfer->draw({uiSource.image,uiSource.width,uiSource.height,VK_FORMAT_R8G8B8A8_UNORM,
@@ -1476,6 +1628,8 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
                      <<"],\"cluster_metres\":["<<c.width<<','<<c.height<<"],\"aimed\":["<<aimedPoint.x<<','<<aimedPoint.y<<','<<aimedPoint.z<<"],\"space\":\"LOCAL\"";}
                 state.log->event("native_aim_cluster",o.str());
             }
+            if(!placement.partCount)::evr::fork::menu::layerMenu().hud(placement,xr.headLocation);   // fork (scubasteve2365): HUD tab of the mod menu
+            ::evr::fork::menu::layerMenu().noteUi(xr,uiIndex,placement);   // fork (scubasteve2365): Picture Steady for this UI
             xr.markUiRendered(frame,placement);
             std::string fields="\"fixture_capture_tag\":"+std::to_string(fixtureCapture)+",\"frame\":"+std::to_string(frame)+",\"begin_present\":"+std::to_string(state.beginPresent)+
                 ",\"source_present\":"+std::to_string(uiSource.present)+",\"source_version\":"+std::to_string(uiSource.version)+
@@ -1486,6 +1640,10 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
                 ",\"format\":\"RGBA8_SRGB\",\"color_policy\":\"unpremultiply_srgb_decode_premultiply\"";
             // A bug report's picture reads the game's UI back only for its one UI picture (2026-10-22: the copy out of the UI's
             // mapped memory and the statistics of every picture took about 130 of the 160 ms a picture held the frame).
+            if(::evr::fork::eyesnap::wantUi.exchange(false))try{   // fork (scubasteve2365): the Snapshot's HUD picture (fork_eye_snap.hpp)
+                const auto ui=uiDraw::captureSource(state.device,uiSource);
+                if(ui.size()==size_t(uiSource.width)*uiSource.height*4)::evr::fork::eyesnap::writeUi(output+"/native-xr",uiSource.width,uiSource.height,ui);
+            }catch(const std::exception& e){::evr::fork::startup::line(std::string("snapshot UI picture failed: ")+e.what());}
             if(bugBurst&&uiReadback&&bugUiWanted.exchange(false))try{   // the bug report's UI picture: the game's UI alone, no statistics
                 const auto native=uiDraw::captureSource(state.device,uiSource);
                 if(native.size()==size_t(uiSource.width)*uiSource.height*4){const auto prefix=output+"/native-xr/ui-frame-"+std::to_string(frame);
@@ -1529,8 +1687,70 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
         }
         uiDone=std::chrono::steady_clock::now();
         // The eye left out: its kept picture warped to this frame's pose, into the image acquired for it.
+        // fork (scubasteve2365) 2026-11-14: 0.1.20 diagnostic: in Alternate eye, 20 s with the rebuild, 20 s without (the eye left
+        // out shows its last picture at its own pose, momotori's plain alternate eye); each phase's XR frame rate goes to
+        // logs\gpu_timing.log. EVR_FORK_REBUILD_OFFON=0: always rebuilt.
+        static const bool forkOffOn=[]{char v[4]{};return GetEnvironmentVariableA("EVR_FORK_REBUILD_OFFON",v,sizeof v)==1&&v[0]=='1';}();   /* 0.1.29: phases only with =1 */
+        // 0.1.29: without the phases the rebuild is the guide's (EyeWarp::forkGuide), 320 cells; EVR_FORK_GUIDE=0: the grid as before
+        static const bool forkGuideOn=[]{char v[4]{};return !(GetEnvironmentVariableA("EVR_FORK_GUIDE",v,sizeof v)==1&&v[0]=='0');}();
+        // Review build (2026-11-15): four 15 s phases, each a whole picture. The slow thing on the headset PC is the grid draw of the rebuild's
+        // first picture; the hole fill of the same pass is fast there with the same pictures and target. What sets the grid apart:
+        // its vertex count (320 x 320 cells, 614,400 vertices with depth reads), its depth writes, its place as the first draw.
+        // GRID 320 (as before), GRID 160 and GRID 80 (a quarter and a sixteenth of the vertices; the fragments still find their own
+        // place, shaders/eye_warp.frag), NO DEPTH 320 (EyeWarp::forkNoDepth: fill first, then the grid without depth test or write).
+        // Each phase's XR rate, GPU time per step and pixel counts go to logs\gpu_timing.log when it ends. EVR_FORK_REBUILD_OFFON=0:
+        // no phases. EVR_EYE_WARP_CELLS set: the cells stay as set (the NO DEPTH phase still comes).
+        // 0.1.28 (docs/ALT_EYE_REVIEW.md "Second round"): all four of those were slow on the headset PC. The phases now: GRID 320 (as before, the
+        // reference), then GUIDE 320 / 160 / 80 (EyeWarp::forkGuide: the grid into a small image, the picture by one triangle).
+        // In a GUIDE phase "pass start and clear" holds the grid into the guide and "its draw" the triangle over the picture.
+        const bool forkAlt=eyes==1||eyes==2;if(forkAlt&&!EyeWarp::forkAbFrom)EyeWarp::forkAbFrom=GetTickCount64();   /* fork 0.1.30: the mask cycle starts with Alternate eye */static int forkPhase=-1;static uint64_t forkPhaseAt=0,forkPhaseFrames=0;
+        const uint64_t forkNow=GetTickCount64();static const char* const forkPhaseName[4]{"GRID 320","GUIDE 320","GUIDE 160","GUIDE 80"};
+        static const unsigned forkPhaseCells[4]{320,320,160,80};static const bool forkCellsPinned=std::getenv("EVR_EYE_WARP_CELLS")!=nullptr;
+        if(forkOffOn&&forkAlt){++forkPhaseFrames;const int ph=int((forkNow/15000)%4);
+            if(!forkPhaseAt){forkPhaseAt=forkNow;forkPhase=ph;forkPhaseFrames=0;if(state.warp){state.warp->forkStepReset();static bool forkGpuSaid=false;if(!forkGpuSaid){forkGpuSaid=true;forkSubmitTiming::line(std::string("GPU: ")+state.warp->forkGpu);}}}
+            else if(ph!=forkPhase){char t[160];std::snprintf(t,sizeof t,"Alternate eye, rebuild %s for %.1f s: %llu XR frames, %.1f XR frames/s",forkPhaseName[forkPhase],(forkNow-forkPhaseAt)/1000.0,
+                (unsigned long long)forkPhaseFrames,forkPhaseFrames*1000.0/double(std::max<uint64_t>(1,forkNow-forkPhaseAt)));forkSubmitTiming::line(t);
+                if(state.warp){forkSubmitTiming::line(std::string("  that phase, GPU per step: ")+state.warp->forkStepSummary());forkSubmitTiming::line(std::string("  that phase, ")+state.warp->forkOccSummary());state.warp->forkStepReset();}
+                forkPhaseAt=forkNow;forkPhase=ph;forkPhaseFrames=0;}}
+        else forkPhaseAt=0;
+        const bool forkSkipRebuild=false;
+        if(state.warp){state.warp->forkUsePrivate=false;const bool phased=forkOffOn&&forkAlt&&forkPhaseAt&&state.warpFromOther;
+            state.warp->forkNoDepth=false;state.warp->forkGuide=phased?forkPhase>=1:(forkGuideOn&&forkAlt&&state.warpFromOther);
+            {   // fork lab (EVR_FORK_WALK_CYCLE=1): the guide's triangle cycles six walk settings, 15 s each; each one's XR rate, GPU per step
+                // and pixels go to gpu_timing.log when it ends (EyeWarp::forkWalkPipes)
+                static const bool cyc=[]{char w[4]{};return GetEnvironmentVariableA("EVR_FORK_WALK_CYCLE",w,sizeof w)==1&&w[0]=='1';}();
+                static const char* const names[6]{"WALK 0","WALK 3","WALK 1","WALK 2","WALK 3 CAP 48","WALK 3 CAP 24"};
+                static int vi=-1;static uint64_t at=0,frames=0;
+                if(cyc&&forkAlt&&!phased){const int now=int((forkNow/15000)%6);++frames;
+                    if(vi<0){vi=now;at=forkNow;frames=0;state.warp->forkStepReset();}
+                    else if(now!=vi){char t[160];std::snprintf(t,sizeof t,"Alternate eye, %s for %.1f s: %llu XR frames, %.1f XR frames/s",names[vi],(forkNow-at)/1000.0,(unsigned long long)frames,frames*1000.0/double(std::max<uint64_t>(1,forkNow-at)));
+                        forkSubmitTiming::line(t);forkSubmitTiming::line(std::string("  that phase, GPU per step: ")+state.warp->forkStepSummary());forkSubmitTiming::line(std::string("  that phase, ")+state.warp->forkOccSummary());
+                        state.warp->forkStepReset();vi=now;at=forkNow;frames=0;}
+                    state.warp->forkWalkVariant=vi;}
+                else{vi=-1;state.warp->forkWalkVariant=-1;}
+            }
+            {   // fork (0.1.30, fork/fork_splat.inl): the forward splat rebuild. EVR_FORK_SPLAT=1: always (mode 2 starts);
+                // EVR_FORK_SPLAT_CYCLE=1: 15 s the guide, 15 s the splat, each one's XR rate and whole rebuild GPU to gpu_timing.log
+                // 0.1.30 default (no switch set): after the 72 s mask cycle, 120 s of the guide and the splat alternating, then the guide
+                // 0.1.31: the splat is the Alternate eye rebuild; EVR_FORK_SPLAT=0: the guide (0.1.29's);
+                // EVR_FORK_SPLAT_CYCLE=1: the lab's 15 s alternation; EVR_FORK_SPLAT_TEST=1: 0.1.30's timed test after the mask cycle
+                static const int sp=[]{char w[4]{};if(GetEnvironmentVariableA("EVR_FORK_SPLAT_CYCLE",w,sizeof w)==1&&w[0]=='1')return 2;
+                    if(GetEnvironmentVariableA("EVR_FORK_SPLAT_TEST",w,sizeof w)==1&&w[0]=='1')return 3;
+                    return GetEnvironmentVariableA("EVR_FORK_SPLAT",w,sizeof w)==1&&w[0]=='0'?0:1;}();
+                const bool spWindow=sp==3&&EyeWarp::forkAbFrom&&forkNow>=EyeWarp::forkAbFrom+72000&&forkNow<EyeWarp::forkAbFrom+192000;
+                static int sv=-1;static uint64_t sat=0,sframes=0,sCount0=0;static double sSum0=0;
+                if((sp==2||spWindow)&&forkAlt&&state.warpFromOther){const int nowv=int((forkNow/15000)%2);++sframes;
+                    if(sv<0){sv=nowv;sat=forkNow;sframes=0;sSum0=state.warp->gpuSum;sCount0=state.warp->gpuCount;}
+                    else if(nowv!=sv){const uint64_t n=state.warp->gpuCount-sCount0;char t[200];
+                        std::snprintf(t,sizeof t,"Alternate eye, %s for %.1f s: %llu XR frames, %.1f XR frames/s; whole rebuild GPU %.2f ms (%llu timed)",sv?"SPLAT":"GUIDE",(forkNow-sat)/1000.0,
+                            (unsigned long long)sframes,sframes*1000.0/double(std::max<uint64_t>(1,forkNow-sat)),n?(state.warp->gpuSum-sSum0)/double(n):0.0,(unsigned long long)n);
+                        forkSubmitTiming::line(t);sv=nowv;sat=forkNow;sframes=0;sSum0=state.warp->gpuSum;sCount0=state.warp->gpuCount;}
+                    state.warp->forkSplat=sv==1;}
+                else{if(sp==3&&sv>=0&&sframes){const uint64_t n=state.warp->gpuCount-sCount0;char t[200];std::snprintf(t,sizeof t,"Alternate eye, %s for %.1f s: %llu XR frames, %.1f XR frames/s; whole rebuild GPU %.2f ms (%llu timed); the splat test ends",sv?"SPLAT":"GUIDE",(forkNow-sat)/1000.0,(unsigned long long)sframes,sframes*1000.0/double(std::max<uint64_t>(1,forkNow-sat)),n?(state.warp->gpuSum-sSum0)/double(n):0.0,(unsigned long long)n);forkSubmitTiming::line(t);}
+                    sv=-1;state.warp->forkSplat=sp==1&&forkAlt&&state.warpFromOther;}
+            }if(phased&&!forkCellsPinned)state.warp->cells=forkPhaseCells[forkPhase];}
         for(uint32_t eye=0;eye<2;++eye){
-            if((eyes>>eye&1)||!xr.eyeWarpable(eye)||!state.warp||state.warpFailed)continue;
+            if(forkSkipRebuild||(eyes>>eye&1)||!xr.eyeWarpable(eye)||!state.warp||state.warpFailed)continue;
             try{
                 // EVR_EYE_WARP_CAPTURE=N: the first N warped pictures as native-xr/warp-<frame>-eye-<eye>.ppm (from the frame
                 // EVR_EYE_WARP_CAPTURE_FROM, when given), for a look at the warp beside the drawn eye of the same frames.
@@ -1544,7 +1764,7 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
                 // from the pose it was drawn at, as before 2026-10-23.
                 static const bool follow=[]{const auto f=std::getenv("EVR_EYE_WARP_FOLLOW");return !(f&&!std::strcmp(f,"0"));}();
                 const XrPosef* keptAt=follow?xr.staleEyePose(eye):nullptr;
-                const auto bytes=state.warp->draw(eye,runtime,snapshot.views[eye],frame,state.warpFromOther,capture,!async,keptAt);
+                const auto bytes=::evr::fork::alt::mode3()?state.warp->drawMode3(eye,runtime,snapshot.views[eye],capture,!async,keptAt,::evr::fork::alt::motionForFrames(frame,state.warp->keptFrame(eye))):state.warp->draw(eye,runtime,snapshot.views[eye],frame,state.warpFromOther,capture,!async,keptAt);   // fork (scubasteve2365): mode 3
                 if(keptAt)++state.warpFollowed;
                 xr.markEyeWarped(eye,frame);
                 const auto n=++state.warpFrames;
@@ -1553,10 +1773,20 @@ extern "C" __declspec(dllexport) int evrFinishNativeXr(uint64_t frame,const VkIm
                 if(n<=3||n%600==0||capture){const auto& k=state.warp->keptView(eye);std::ostringstream o;o<<std::setprecision(6)<<"\"frame\":"<<frame<<",\"eye\":"<<eye<<",\"warped_frames\":"<<n
                     <<",\"from_self\":"<<(state.warp->lastFromSelf?"true":"false")<<",\"from_other\":"<<(state.warp->lastFromOther?"true":"false")<<",\"other_frame\":"<<state.warp->lastOtherFrame<<",\"gpu_ms\":"<<state.warp->gpuMs<<",\"gpu_mean_ms\":"<<(state.warp->gpuCount?state.warp->gpuSum/state.warp->gpuCount:-1.0)<<",\"gpu_max_ms\":"<<state.warp->gpuMax<<",\"kept_followed\":"<<state.warpFollowed<<",\"draws_from_other\":"<<state.warp->drawsFromOther<<",\"fills\":"<<state.warp->fills<<",\"own_draws\":"<<state.warp->ownDraws
                     <<",\"kept_frame\":"<<state.warp->keptFrame(eye)<<",\"kept_position\":["<<k.pose.position.x<<','<<k.pose.position.y<<','<<k.pose.position.z<<"],\"position\":["<<snapshot.views[eye].pose.position.x<<','<<snapshot.views[eye].pose.position.y<<','<<snapshot.views[eye].pose.position.z
-                    <<"],\"captured\":"<<(capture?"true":"false");state.log->event("eye_warp",o.str());}
+                    <<"]"<<::evr::fork::alt::poseText(k,snapshot.views[eye],keptAt)<<",\"captured\":"<<(capture?"true":"false");state.log->event("eye_warp",o.str());if(n<=2){const auto& v0=snapshot.views[0];const auto& v1=snapshot.views[1];const auto& q0=v0.pose.orientation;const auto& q1=v1.pose.orientation;
+                    const double dot=std::fabs(double(q0.x)*q1.x+double(q0.y)*q1.y+double(q0.z)*q1.z+double(q0.w)*q1.w);const double angle=2.0*std::acos(std::min(1.0,dot))*57.29578;
+                    char g[320];std::snprintf(g,sizeof g,"eyes: image %u x %u; left fov %.1f %.1f %.1f %.1f deg, right fov %.1f %.1f %.1f %.1f deg (left right down up); eyes turned %.2f deg apart, %.1f mm apart; world scale %.2f",
+                        runtime.width,runtime.height,v0.fov.angleLeft*57.29578f,v0.fov.angleRight*57.29578f,v0.fov.angleDown*57.29578f,v0.fov.angleUp*57.29578f,v1.fov.angleLeft*57.29578f,v1.fov.angleRight*57.29578f,v1.fov.angleDown*57.29578f,v1.fov.angleUp*57.29578f,
+                        angle,1000.0*std::sqrt(double(v0.pose.position.x-v1.pose.position.x)*(v0.pose.position.x-v1.pose.position.x)+double(v0.pose.position.y-v1.pose.position.y)*(v0.pose.position.y-v1.pose.position.y)+double(v0.pose.position.z-v1.pose.position.z)*(v0.pose.position.z-v1.pose.position.z)),evr::forkWarpScale());
+                    forkSubmitTiming::line(g);}
+                if(n%600==0){char t[160];std::snprintf(t,sizeof t,"eye rebuild GPU: last %.2f ms, mean %.2f ms, max %.2f ms (%llu rebuilt frames)",state.warp->gpuMs,state.warp->gpuCount?state.warp->gpuSum/state.warp->gpuCount:-1.0,state.warp->gpuMax,(unsigned long long)n);forkSubmitTiming::line(t);forkSubmitTiming::line("eye rebuild GPU per variant (mask: mean ms, frames): "+state.warp->forkSummary());forkSubmitTiming::line("eye rebuild GPU per step: "+state.warp->forkStepSummary());forkSubmitTiming::line(state.warp->forkOccSummary());{char w[160];std::snprintf(w,sizeof w,"eye rebuild CPU waits: last %.2f ms, longest %.2f ms, waits over 0.5 ms %llu; async completion %s",state.warp->waitMs,state.warp->waitMaxMs,(unsigned long long)state.warp->waitsHeld,async?"yes":"no");forkSubmitTiming::line(w);}}}   // fork (scubasteve2365): poseText; gpu_timing.log
             }catch(const std::exception& e){state.warpFailed=true;state.log->event("eye_warp_failed","\"stage\":\"draw\",\"frame\":"+std::to_string(frame)+",\"eye\":"+std::to_string(eye)+",\"reason\":"+jsonString(e.what()));}
         }
         // The self-check of the third stage: on a frame that drew both eyes, every 120th, eye 1 made from eye 0 against eye 1 as drawn.
+        if(state.warp&&!state.warpFailed&&::evr::fork::alt::sameMomentEvery())try{   // fork (scubasteve2365): same-moment check of modes 1, 2, 3
+            TransferImage real;real.image=xr.targets[1].images[snapshot.imageIndices[1]].image;real.width=xr.targets[1].width;real.height=xr.targets[1].height;real.format=xr.format;real.layout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+            const auto& wm=state.pendingMotion;const auto f=::evr::fork::alt::sameMomentCheck(state.warp.get(),real,snapshot,frame,eyes,output,wm.valid&&wm.frame==frame?&wm.perFrame:nullptr,[&]()->const XrPosef*{const auto& m=state.motions[(frame-1)%state.motions.size()];return m.valid&&m.frame==frame-1?&m.perFrame:nullptr;}());if(!f.empty())state.log->event("fork_mode_check",f);
+        }catch(const std::exception& e){state.log->event("fork_mode_check_failed","\"reason\":"+jsonString(e.what()));}
         if(state.warpCheck&&eyes==3&&state.warp&&!state.warpFailed&&++state.warpCheckFrames%state.warpCheckEvery==0&&state.warp->keptThisFrame(0,frame)&&state.warp->keptThisFrame(1,frame)){
             try{// EVR_EYE_WARP_CHECK_CAPTURE=N: the first N checks from EVR_EYE_WARP_CAPTURE_FROM also write the made and the drawn picture and their difference (x4, holes blue) as native-xr/check-<frame>-{made,drawn,diff}.ppm.
                 static const unsigned checkCaptureWanted=[]{const auto f=std::getenv("EVR_EYE_WARP_CHECK_CAPTURE");return f?unsigned(std::strtoul(f,nullptr,10)):0u;}();

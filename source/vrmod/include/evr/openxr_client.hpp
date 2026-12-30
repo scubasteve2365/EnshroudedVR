@@ -1,4 +1,6 @@
 #pragma once
+#include "../../fork/fork_eye_counts.hpp"   // fork (scubasteve2365)
+#include "../../fork/fork_head_sway.hpp"   // fork (scubasteve2365) 0.1.62 lab: a moving head for a still test headset
 #include <iomanip>
 #include <atomic>
 #include <chrono>
@@ -18,6 +20,7 @@
 #include <thread>
 #include <condition_variable>
 #include <mutex>
+#include "../../fork/fork_menu_hook.hpp"   // fork (scubasteve2365): mod menu
 namespace evr
 {
 inline void xrCheck(XrResult r, const char *operation)
@@ -140,7 +143,9 @@ class OpenXrClient : private OpenXrDispatch
     template <class Call> XrResult timed(const char *what, Call &&call)
     {
         const auto start = std::chrono::steady_clock::now();
+        ::evr::fork::startup::callBegin(what);   // fork (scubasteve2365): startup.log names a call that does not return
         const XrResult r = call();
+        ::evr::fork::startup::callEnd();
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         if (ms >= 150 && slowCalls.fetch_add(1) < 300)
         {
@@ -531,6 +536,8 @@ class OpenXrClient : private OpenXrDispatch
     // XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING for this session's LOCAL space counts here with the time
     // from which poses are in the new space; the hooks read them (evrNativeLocalSpaceChange) and take the view's
     // origin again from then on.
+    bool forkSessionFocused() const { return state == XR_SESSION_STATE_FOCUSED; }   // fork (scubasteve2365): R5
+    int64_t forkHeadsetPeriod() const { return headsetPeriod; }   // fork (scubasteve2365): game speed log
     uint64_t localSpaceChanges = 0;
     XrTime localSpaceChangeTime = 0;
     float movementYaw = 0;
@@ -637,6 +644,7 @@ class OpenXrClient : private OpenXrDispatch
                 (alternate && !std::strcmp(alternate, "1")) ? "alternate_eyes" : forced ? "fit_by_setting" : alvrByName ? "alvr_by_name" : alvrRuntime ? "alvr_runtime" : "alvr_driver_in_vrserver";
             if (!std::strcmp(why, "symmetric_fov_off") || !std::strcmp(why, "alternate_eyes")) fitRuntimeFov = false;
             if (fitRuntimeFov) cantedFov = false;
+            ::evr::fork::picture::noteRuntime(props.runtimeName, name.c_str());   // fork (scubasteve2365): Picture Auto
             log.event("xr_system", "\"name\":" + jsonString(name) + ",\"vendor_id\":" + std::to_string(named ? sp.vendorId : 0u) +
                 ",\"fit_runtime_fov\":" + (fitRuntimeFov ? "true" : "false") + ",\"fit_why\":\"" + why + "\",\"fit_setting\":" + jsonString(forced ? fitFlag : "auto") +
                 ",\"alvr_driver\":" + std::to_string(alvrDriver) + ",\"canted_fov\":" + (cantedFov ? "true" : "false"));
@@ -827,7 +835,9 @@ class OpenXrClient : private OpenXrDispatch
         XrSessionCreateInfo sci{XR_TYPE_SESSION_CREATE_INFO};
         sci.next = &binding;
         sci.systemId = system;
+        ::evr::fork::startup::note("xrCreateSession ...");   // fork (scubasteve2365): startup.log
         xrCheck(xrCreateSession(instance, &sci, &session), "xrCreateSession");
+        ::evr::fork::startup::note("xrCreateSession returned");
         XrReferenceSpaceCreateInfo space{XR_TYPE_REFERENCE_SPACE_CREATE_INFO};
         space.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
         space.poseInReferenceSpace = identityPose();
@@ -864,6 +874,10 @@ class OpenXrClient : private OpenXrDispatch
             }
         if (format == VK_FORMAT_UNDEFINED)
             throw std::runtime_error("no supported color format");
+        {   // fork (scubasteve2365) 0.1.30: the eye swapchain format, and what the runtime offers (the headset PC's was never in a log the watcher sends)
+            std::string offered;for (size_t i = 0; i < formats.size() && i < 12; ++i) offered += (i ? " " : "") + std::to_string(formats[i]);
+            ::evr::fork::startup::line("eye swapchain format " + std::to_string(int(format)) + (format == VK_FORMAT_R8G8B8A8_SRGB ? " (R8G8B8A8_SRGB)" : format == VK_FORMAT_B8G8R8A8_SRGB ? " (B8G8R8A8_SRGB)" : format == VK_FORMAT_R8G8B8A8_UNORM ? " (R8G8B8A8_UNORM)" : " (B8G8R8A8_UNORM)") + "; the runtime offers " + offered);
+        }
         availableFormats = formats;
         XrSystemProperties sp{XR_TYPE_SYSTEM_PROPERTIES};
         xrCheck(xrGetSystemProperties(instance, system, &sp), "system properties");
@@ -876,6 +890,8 @@ class OpenXrClient : private OpenXrDispatch
                              std::min(cfg.maxImageRectWidth, sp.graphicsProperties.maxSwapchainImageWidth),
                              std::min(cfg.maxImageRectHeight, sp.graphicsProperties.maxSwapchainImageHeight));
             auto &t = targets[eye];
+            if (forkEdgeMargin() > 0.f)   // fork: the edge margin's pixels (the same density)
+                size[0] = std::min<uint32_t>(uint32_t(std::lround(size[0] * (1.f + forkEdgeMargin()))), std::min(cfg.maxImageRectWidth, sp.graphicsProperties.maxSwapchainImageWidth));
             t.width = size[0];
             t.height = size[1];
             XrSwapchainCreateInfo sc{XR_TYPE_SWAPCHAIN_CREATE_INFO};
@@ -898,6 +914,7 @@ class OpenXrClient : private OpenXrDispatch
                           ",\"recommended_height\":" + std::to_string(cfg.recommendedImageRectHeight) +
                           ",\"width\":" + std::to_string(t.width) + ",\"height\":" +
                           std::to_string(t.height) + ",\"render_scale\":" + std::to_string(renderScale));
+            ::evr::fork::startup::noteEye(eye, cfg.recommendedImageRectWidth, cfg.recommendedImageRectHeight, t.width, t.height, float(renderScale));   // fork (scubasteve2365): eye size readout
         }
     }
     // Optional native UI. Its pixel dimensions come from the native UI surface, not an HMD model.
@@ -990,6 +1007,7 @@ class OpenXrClient : private OpenXrDispatch
                 {
                     state = s.state;
                     log.event("session_state", "\"state\":" + std::to_string(state));
+                    ::evr::fork::startup::noteState(int(state));   // fork (scubasteve2365): startup.log
                     if (state == XR_SESSION_STATE_READY && !running)
                     {
                         XrSessionBeginInfo b{XR_TYPE_SESSION_BEGIN_INFO};
@@ -1158,7 +1176,20 @@ class OpenXrClient : private OpenXrDispatch
     // The fov the game's frames are drawn with and the frames are submitted with (the visibility crop, the symmetric and
     // turned frustums, one field for both eyes) - for the game's frames (gameFrame: the crop is decided, the lens mask
     // looked for and the choice logged) and for the refresh thread's (2026-10-23), which shows the same pictures.
+    // fork (scubasteve2365) 2026-11-17, Rebuilt Stereo's edge margin: EVR_FORK_EDGE_MARGIN=<percent> (0..10; the mod menu's
+    // "Rebuilt Stereo edge margin" through the loader) draws each eye that much wider to the left and right, and its picture that
+    // much wider in pixels, so a rebuilt eye has the strip at the view's side that neither picture had while turning. The submitted field is the drawn one: the runtime shows only its own part.
+    static float forkEdgeMargin(){static const float m=[]{const char* v=std::getenv("EVR_FORK_EDGE_MARGIN");const float p=v?float(std::atof(v)):0.f;return p>0.f&&p<=10.f?p/100.f:0.f;}();return m;}
     void shapeViews(std::array<XrView, 2> &views, bool gameFrame)
+    {
+        shapeViewsOwn(views, gameFrame);
+        if (const float m = forkEdgeMargin(); m > 0.f)
+            for (auto& v : views) {
+                v.fov.angleLeft = std::atan(std::tan(v.fov.angleLeft) * (1.f + m));
+                v.fov.angleRight = std::atan(std::tan(v.fov.angleRight) * (1.f + m));
+            }
+    }
+    void shapeViewsOwn(std::array<XrView, 2> &views, bool gameFrame)
     {
         if (gameFrame && &views == &pending.snapshot.views)
         {
@@ -1247,7 +1278,7 @@ class OpenXrClient : private OpenXrDispatch
             }
         lastShownTime = fs.predictedDisplayTime;
         lastBegunTime = std::max<XrTime>(lastBegunTime, fs.predictedDisplayTime);
-        frames++;
+        frames++;++::evr::fork::startup::xrFrames;   // fork: startup.log
         pending = {};staleOverride = {};
         pending.active = true;
         pending.snapshot.frame = frames;
@@ -1266,6 +1297,7 @@ class OpenXrClient : private OpenXrDispatch
         try
         {
             xrCheck(xrLocateViews(session, &li, &vs, 2, &n, views.data()), "xrLocateViews");
+            ::evr::fork::headSway::apply(views.data(), li.displayTime);   // fork lab (off unless asked)
             const XrViewStateFlags valid =
                 XR_VIEW_STATE_ORIENTATION_VALID_BIT | XR_VIEW_STATE_POSITION_VALID_BIT;
             headLocation = {XR_TYPE_SPACE_LOCATION};
@@ -1348,7 +1380,7 @@ class OpenXrClient : private OpenXrDispatch
         // back, the hands' sample refused it and the session ended - the headset showed the flat plate)
         time = std::max<XrTime>(time, lastBegunTime + 1000000);
         lastBegunTime = time;
-        frames++;
+        frames++;++::evr::fork::startup::xrFrames;   // fork: startup.log
         ++refresh.gameFrames;
         pending = {};staleOverride = {};
         pending.active = true;pending.async = true;
@@ -1364,6 +1396,7 @@ class OpenXrClient : private OpenXrDispatch
             li.space = local;
             uint32_t n = 0;
             xrCheck(xrLocateViews(session, &li, &vs, 2, &n, views.data()), "xrLocateViews (game frame)");
+            ::evr::fork::headSway::apply(views.data(), li.displayTime);   // fork lab (off unless asked)
             headLocation = {XR_TYPE_SPACE_LOCATION};
             xrCheck(xrLocateSpace(headSpace, local, time, &headLocation), "xrLocateSpace HMD (game frame)");
             if ((headLocation.locationFlags & (XR_SPACE_LOCATION_ORIENTATION_VALID_BIT | XR_SPACE_LOCATION_POSITION_VALID_BIT)) == 3)
@@ -1444,6 +1477,7 @@ class OpenXrClient : private OpenXrDispatch
                     li.space = local;
                     uint32_t c = 0;
                     xrCheck(xrLocateViews(session, &li, &vs, 2, &c, views.data()), "xrLocateViews (refresh)");
+            ::evr::fork::headSway::apply(views.data(), li.displayTime);   // fork lab (off unless asked)
                     const XrViewStateFlags valid = XR_VIEW_STATE_ORIENTATION_VALID_BIT | XR_VIEW_STATE_POSITION_VALID_BIT;
                     if (c == 2 && (vs.viewStateFlags & valid) == valid && refresh.draw)
                     {
@@ -1519,6 +1553,7 @@ class OpenXrClient : private OpenXrDispatch
                         }
                     }
                 }
+                {const auto forkMenu=evr::fork::menu::appendHook.load();if(forkMenu)forkMenu({session,local,headLocation,&vk,&queueLock,xrCreateSwapchain,xrEnumerateSwapchainImages,xrAcquireSwapchainImage,xrWaitSwapchainImage,xrReleaseSwapchainImage},layers.data(),end.layerCount,uint32_t(layers.size()),false);}   // fork (scubasteve2365): mod menu quad
                 xrCheck(xrEndFrame(session, &end), "xrEndFrame (refresh)");
                 refresh.predicted = fs.predictedDisplayTime;refresh.period = fs.predictedDisplayPeriod;
                 refresh.count = n;
@@ -1681,6 +1716,7 @@ class OpenXrClient : private OpenXrDispatch
                 releaseUi();
                 layers[end.layerCount++]=reinterpret_cast<const XrCompositionLayerBaseHeader*>(&quad);
             }
+            {const auto forkMenu=evr::fork::menu::appendHook.load();if(forkMenu)forkMenu({session,local,headLocation,&vk,&queueLock,xrCreateSwapchain,xrEnumerateSwapchainImages,xrAcquireSwapchainImage,xrWaitSwapchainImage,xrReleaseSwapchainImage},layers.data(),end.layerCount,uint32_t(layers.size()),true);}   // fork (scubasteve2365): mod menu quad
             pending.endAttempted = true;staleOverride = {};
             xrCheck(timed("xrEndFrame", [&] { return xrEndFrame(session, &end); }), "xrEndFrame");
             if(pending.uiAttempted)log.event("ui_quad_submitted","\"frame\":"+std::to_string(snapshot.frame)+",\"layers\":"+std::to_string(end.layerCount)+
@@ -1689,14 +1725,14 @@ class OpenXrClient : private OpenXrDispatch
                 ",\"position\":["+std::to_string(quad.pose.position.x)+","+std::to_string(quad.pose.position.y)+","+std::to_string(quad.pose.position.z)+"]");
             if(snapshot.screenOnly)log.event("screen_frame","\"frame\":"+std::to_string(snapshot.frame)+
                 ",\"predicted_time\":"+std::to_string(snapshot.predictedDisplayTime)+",\"layers\":1,\"world_eyes_rendered\":0");
-            else
+            else{::evr::fork::eyecount::note(snapshot.eyeMask);   // fork (scubasteve2365): fork/fork_eye_counts.hpp
             log.event("stereo_frame",
                       "\"frame\":" + std::to_string(frames) +
                           ",\"predicted_time\":" + std::to_string(snapshot.predictedDisplayTime) +
                           ",\"left_draws\":" + std::to_string(draws[0]) +
                           ",\"right_draws\":" + std::to_string(draws[1]) +
                           ",\"eyes\":" + std::to_string(snapshot.eyeMask),
-                      true);
+                      true);}
             pending = {};
         }
         catch (...)

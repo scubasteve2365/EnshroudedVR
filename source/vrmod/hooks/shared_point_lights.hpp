@@ -27,8 +27,8 @@ inline bool decalsRequested=false;inline std::atomic<unsigned> decalFailures{0},
 // own shifted copy. This borrowing stays opt-in until an effect is found that it does bring into the other eye.
 using DecalDescriptor=void*(__fastcall*)(void*,void*);
 inline DecalDescriptor originalDecalDescriptor=nullptr;inline bool decalDescriptorEnabled=false;
-constexpr uintptr_t decalDescriptorRva=0x122020;constexpr std::array<uintptr_t,2> decalDescriptorCallers{0x1302a5,0x1302a5};   // 1.0: built once, by the render itself before the shading bindings
-constexpr const char* decalDescriptorPattern="48 83 EC 58 48 83 BA 80 05 00 00 00 ? ? 0F 10 82 80 05 00 00 8B 82 C8 00 00 00 C6 04 24 09 0F 11 44 24 08 48 C7 44 24 18 00 00 00 00 0F";
+constexpr uintptr_t decalDescriptorRva=0x1239b0;constexpr std::array<uintptr_t,2> decalDescriptorCallers{0x131c45,0x131c45};   // 1.0: built once, by the render itself before the shading bindings
+constexpr const char* decalDescriptorPattern="48 83 EC 58 48 83 BA 80 05 00 00 00 ? ? 0F 10 82 80 05 00 00 8B 82 D4 00 00 00 C6 04 24 09 0F 11 44 24 08 48 C7 44 24 18 00 00 00 00 0F";
 // The point lights have the same trap (2026-10-14, user: "the brightness of the walls differs between the eyes here
 // and there - that is what feels wrong"; Mock self-test game-20261014-184902: a warm light on the logs in one eye
 // only, the brighter eye changing from place to place). f7c50 hands View+918 to four users through eec60: 10aaf0
@@ -44,10 +44,10 @@ constexpr const char* decalDescriptorPattern="48 83 EC 58 48 83 BA 80 05 00 00 0
 using ShadingBindings=uint64_t(__fastcall*)(void*,void*,void*,void*,void*,void*,uint64_t,void*,uint64_t);
 inline ShadingBindings originalShading=nullptr;inline bool shadingEnabled=false;
 inline std::atomic<unsigned> lightDescriptorFailures{0},lightDescriptorStates{0};
-constexpr uintptr_t shadingRva=0x13fef0,shadingCaller=0x1328d4;
-constexpr const char* shadingPattern="4C 89 44 24 18 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 A8 9D FF FF";   // 1.0: 8 arguments (9 before); the 9-argument detour passes them on
-constexpr uintptr_t rva=0x65ab0,callerRva=0x133f81;
-constexpr const char* pattern="48 8B C4 48 89 58 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 68";
+constexpr uintptr_t shadingRva=0x141850,shadingCaller=0x134274;
+constexpr const char* shadingPattern="4C 89 44 24 18 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 98 9D FF FF";   // 1.0: 8 arguments (9 before); the 9-argument detour passes them on
+constexpr uintptr_t rva=0x67980,callerRva=0x135921;
+constexpr const char* pattern="48 8B C4 48 89 58 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 68 FE FF FF 48";
 // 1.0 (2026-10-16): the View's lists moved (lights 0x918 -> 0x570, decals 0x928 -> 0x580, fog instances 0x938 -> 0x590; a
 // fourth list at 0x5a0), their capacities (0x7c / 0x80 / 0x84 -> 0xc4 / 0xc8 / 0xcc) and counter ids (0x8e0 / 0x8e4 / 0x8e8 ->
 // 0xb6c / 0xb70 / 0xb74: the reset 107570 against d3bf0). The clustered culling 65170 (called at 1319f8) takes the descriptors at
@@ -58,8 +58,8 @@ constexpr const char* pattern="48 8B C4 48 89 58 08 55 56 57 41 54 41 55 41 56 4
 // +0x590 a second list of 112-byte records, +0x5a0 the fog's VFX instances (June +0x938), their counters +0xb6c.. and
 // capacities +0xc4.. in the same order; the culling's arguments take the counters as +0xe0 light, +0xe8 decal, +0xe4 the
 // second list, +0xec fog, and the capacities in order from +0xf0.
-namespace viewList {constexpr uintptr_t lights=0x570,decals=0x580,fog=0x5a0,lightCapacity=0xc4,decalCapacity=0xc8,fogCapacity=0xd0,
-    lightCounter=0xb6c,decalCounter=0xb70,fogCounter=0xb78,second=0x590,secondCounter=0xb74,secondCapacity=0xcc,shadows=0xb48,cpuLights=0xfa0,parameterAnchor=0x6b0,
+namespace viewList {constexpr uintptr_t lights=0x570,decals=0x580,fog=0x5a0,lightCapacity=0xd0,decalCapacity=0xd4,fogCapacity=0xdc,
+    lightCounter=0xb6c,decalCounter=0xb70,fogCounter=0xb78,second=0x590,secondCounter=0xb74,secondCapacity=0xd8,shadows=0xb48,cpuLights=0xfa0,parameterAnchor=0x6b0,
     anchorLights=0xc28,anchorDecals=0xca0;}   // the block at +0x6b0 keeps its own copies of the two buffers (see Context::anchor)
 // 1.0 (Mock game-20261016-103430, the arguments as they are): five 40-byte descriptors from +0x10 - lights (52 bytes a
 // record, June 64), decals (112), a second list of 112-byte records, the fog's VFX instances (32) and 256 records of 16.
@@ -604,7 +604,7 @@ inline void install(){
         if(MH_CreateHook(reinterpret_cast<void*>(decalTarget),reinterpret_cast<void*>(&decalDescriptor),reinterpret_cast<void**>(&originalDecalDescriptor))!=MH_OK||
            MH_EnableHook(reinterpret_cast<void*>(decalTarget))!=MH_OK)throw std::runtime_error("decal descriptor hook failed");
         decalDescriptorEnabled=true;
-        logFile->event("shared_decals_hook_enabled","\"rva\":"+hex(decalDescriptorRva)+",\"callers\":[\"0x141182\",\"0x142cbb\"],\"pattern\":"+jsonString(decalDescriptorPattern));
+        logFile->event("shared_decals_hook_enabled","\"rva\":"+hex(decalDescriptorRva)+",\"callers\":[\"0x142ae2\",\"0x14461b\"],\"pattern\":"+jsonString(decalDescriptorPattern));
     }
     logFile->event("shared_point_lights_hook_enabled","\"rva\":"+hex(rva)+",\"caller\":"+hex(callerRva)+",\"pattern\":"+jsonString(pattern));
 }

@@ -58,7 +58,7 @@ inline Recommendation recommend(const Machine& m){
     const double gb=m.known?gigabytes(m.videoMemory):16.;
     const int tier=gb>=11.?2:gb>=7.5?1:0;
     char text[32];std::snprintf(text,sizeof text,"%.0f GB",gb);r.tier=m.known?text:"unknown";
-    r.renderScale=tier==2?"0.8":"0.7";
+    r.renderScale=tier==2?"1.0":"0.7";   /* fork (scubasteve2365): 100% is the default */
     r.giQuality=tier==2?"High":"Performance";
     r.render={{"antiAliasing",m.vendor&&m.vendor!=nvidia?"Fsr3":"Dlss"},{"preset","Custom"},{"shadows","Low"},{"contactShadows","Disabled"},{"reflections","Balance"},{"water","Balance"},
         {"fog","Medium"},{"ssao","Disabled"},{"distantObjects","Medium"},{"decoObjects","Medium"},{"detailScattering","Medium"},

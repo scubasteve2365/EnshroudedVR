@@ -12,7 +12,8 @@ layout(set=0,binding=1) uniform sampler2D overlayPicture;
 // none) takes the game's own reticle - the dot in the middle of the HUD - out of this image.
 // The desktop's picture (include/evr/ui_transfer.hpp): `display` above 0.5 leaves the values as the game stored them
 // - display values, premultiplied - for a target that holds display values and blends them as the game itself does.
-layout(push_constant) uniform Fade { vec4 keep; vec4 keepWide; vec4 cursor; vec4 hole; float outside; float display; vec4 overlay; } fade;
+layout(push_constant) uniform Fade { vec4 keep; vec4 keepWide; vec4 cursor; vec4 hole; float outside; float display; vec4 overlay;
+    vec4 keepPrompt; } fade;   // fork 2026-11-16: a prompt carried past keepWide's right end (fork/fork_hud_prompt.hpp)
 bool inside(vec4 r) { return all(greaterThanEqual(gl_FragCoord.xy,r.xy)) && all(lessThan(gl_FragCoord.xy,r.zw)); }
 layout(location=0) out vec4 color;
 vec3 srgbDecode(vec3 x) {
@@ -24,7 +25,7 @@ void main() {
     // Flattened gamma-space overlap cannot be inverted exactly; see docs/ui_rendering.md.
     vec4 p = texelFetch(sourceUi,ivec2(gl_FragCoord.xy),0);
     vec3 linear = fade.display > 0.5 ? p.rgb : (p.a > 0.0 ? srgbDecode(p.rgb / p.a) * p.a : srgbDecode(p.rgb));
-    color = vec4(linear,p.a) * (inside(fade.keep) || inside(fade.keepWide) ? 1.0 : fade.outside);
+    color = vec4(linear,p.a) * (inside(fade.keep) || inside(fade.keepWide) || inside(fade.keepPrompt) ? 1.0 : fade.outside);
     if (fade.hole.z > 0.0) color *= smoothstep(fade.hole.z, fade.hole.z + 2.0, distance(gl_FragCoord.xy, fade.hole.xy));
     if (fade.overlay.z > fade.overlay.x && inside(fade.overlay)) {
         vec4 o = texture(overlayPicture, (gl_FragCoord.xy - fade.overlay.xy) / (fade.overlay.zw - fade.overlay.xy));

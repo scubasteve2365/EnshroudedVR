@@ -39,6 +39,7 @@ inline std::string get(const std::wstring& path,std::string& why){
 }
 inline void start() noexcept {
     if(started.exchange(true))return;
+    note("mod_update_check","\"skipped\":\"off in this fork\"");return;   // fork (scubasteve2365): no update look-up at all
     try{
         const char* f=std::getenv("EVR_UPDATE_NOTICE");
         if(f&&!std::strcmp(f,"0")){note("mod_update_check","\"skipped\":\"EVR_UPDATE_NOTICE=0\"");return;}

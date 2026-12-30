@@ -63,6 +63,7 @@ VKAPI_ATTR VkResult VKAPI_CALL evrCreateImageView(VkDevice device, const VkImage
     const auto result = deviceFn<PFN_vkCreateImageView>(device, "vkCreateImageView")(device, info, allocator, view);
     if (result == VK_SUCCESS) try
     {
+        forkLightInputs::viewCreated(*view, info->image);   // fork 0.1.81 lab (fork_light_inputs.hpp)
         const auto generation = ++imageViewGeneration;
         { std::lock_guard<std::mutex> lock(mutex);
           auto &entries = imageViews[key(device)];

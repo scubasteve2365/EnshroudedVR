@@ -201,6 +201,7 @@ if(EVR_DIAGNOSTIC_OUTPUT_DIR)
   set_target_properties(evr_diagnostic evr_camera_observer evr_render_observer evr_projection_probe evr_render_resource_probe evr_view_resource_probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${EVR_DIAGNOSTIC_OUTPUT_DIR}")
 endif()
 target_link_libraries(evr_diagnostic PRIVATE evr_core minhook)
+target_link_options(evr_diagnostic PRIVATE /MAP)   # fork (scubasteve2365): function names for fork/hang_stacks.py
 add_executable(evr_native_cpu_arena_tests tests/native_cpu_arena_tests.cpp)
 target_link_libraries(evr_native_cpu_arena_tests PRIVATE evr_core minhook)
 add_test(NAME native_cpu_arena COMMAND evr_native_cpu_arena_tests)
@@ -245,6 +246,10 @@ add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/edge_tint_fragment.h"
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/eye_mark_fragment.h"
  COMMAND "${UI_GLSLANG}" -V --vn eyeMarkFragment -o "${CMAKE_BINARY_DIR}/generated/eye_mark_fragment.h" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/eye_mark.frag"
  DEPENDS shaders/eye_mark.frag)
+# fork (scubasteve2365): Picture Steady, the UI drawn into the eyes (fork/fork_steady_hud.hpp)
+add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/fork_eye_ui_fragment.h"
+ COMMAND "${UI_GLSLANG}" -V --vn forkEyeUiFragment -o "${CMAKE_BINARY_DIR}/generated/fork_eye_ui_fragment.h" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/fork_eye_ui.frag"
+ DEPENDS shaders/fork_eye_ui.frag)
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/eye_panel_fragment.h"
  COMMAND "${UI_GLSLANG}" -V --vn eyePanelFragment -o "${CMAKE_BINARY_DIR}/generated/eye_panel_fragment.h" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/eye_panel.frag"
  DEPENDS shaders/eye_panel.frag)
@@ -275,10 +280,13 @@ add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/eye_warp_fragment.h"
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/eye_motion_fix.h"
  COMMAND "${UI_GLSLANG}" -V --target-env vulkan1.2 --vn eyeMotionFix -o "${CMAKE_BINARY_DIR}/generated/eye_motion_fix.h" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/eye_motion_fix.comp"
  DEPENDS shaders/eye_motion_fix.comp)
+add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/fork_splat_compute.h"
+ COMMAND "${UI_GLSLANG}" -V --vn forkSplatCompute -o "${CMAKE_BINARY_DIR}/generated/fork_splat_compute.h" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/fork_splat.comp"
+ DEPENDS shaders/fork_splat.comp)
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/eye_depth_copy_fragment.h"
  COMMAND "${UI_GLSLANG}" -V --vn eyeDepthCopyFragment -o "${CMAKE_BINARY_DIR}/generated/eye_depth_copy_fragment.h" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/eye_depth_copy.frag"
  DEPENDS shaders/eye_depth_copy.frag)
-add_custom_target(evr_ui_transfer_shaders DEPENDS "${CMAKE_BINARY_DIR}/generated/eye_motion_fix.h" "${CMAKE_BINARY_DIR}/generated/fog_reproject.h" "${CMAKE_BINARY_DIR}/generated/fsr_exposure_copy.h" "${CMAKE_BINARY_DIR}/generated/ssr_reproject.h" "${CMAKE_BINARY_DIR}/generated/gi_reproject_capture.h" "${CMAKE_BINARY_DIR}/generated/gi_reproject_apply.h" "${CMAKE_BINARY_DIR}/generated/eye_depth_copy_fragment.h" "${CMAKE_BINARY_DIR}/generated/eye_warp_vertex.h" "${CMAKE_BINARY_DIR}/generated/eye_warp_fragment.h" "${CMAKE_BINARY_DIR}/generated/vfx_decal_writeback.h" "${CMAKE_BINARY_DIR}/generated/ui_transfer_vertex.h" "${CMAKE_BINARY_DIR}/generated/ui_transfer_fragment.h" "${CMAKE_BINARY_DIR}/generated/edge_tint_fragment.h" "${CMAKE_BINARY_DIR}/generated/eye_mark_fragment.h" "${CMAKE_BINARY_DIR}/generated/eye_panel_fragment.h")
+add_custom_target(evr_ui_transfer_shaders DEPENDS "${CMAKE_BINARY_DIR}/generated/eye_motion_fix.h" "${CMAKE_BINARY_DIR}/generated/fog_reproject.h" "${CMAKE_BINARY_DIR}/generated/fsr_exposure_copy.h" "${CMAKE_BINARY_DIR}/generated/ssr_reproject.h" "${CMAKE_BINARY_DIR}/generated/gi_reproject_capture.h" "${CMAKE_BINARY_DIR}/generated/gi_reproject_apply.h" "${CMAKE_BINARY_DIR}/generated/eye_depth_copy_fragment.h" "${CMAKE_BINARY_DIR}/generated/eye_warp_vertex.h" "${CMAKE_BINARY_DIR}/generated/eye_warp_fragment.h" "${CMAKE_BINARY_DIR}/generated/fork_splat_compute.h" "${CMAKE_BINARY_DIR}/generated/vfx_decal_writeback.h" "${CMAKE_BINARY_DIR}/generated/ui_transfer_vertex.h" "${CMAKE_BINARY_DIR}/generated/ui_transfer_fragment.h" "${CMAKE_BINARY_DIR}/generated/edge_tint_fragment.h" "${CMAKE_BINARY_DIR}/generated/eye_mark_fragment.h" "${CMAKE_BINARY_DIR}/generated/eye_panel_fragment.h" "${CMAKE_BINARY_DIR}/generated/fork_eye_ui_fragment.h")
 add_library(evr_ui_transfer INTERFACE)
 add_dependencies(evr_ui_transfer evr_ui_transfer_shaders)
 target_link_libraries(evr_ui_transfer INTERFACE evr_core)
@@ -676,6 +684,25 @@ add_executable(evr_auto_start_tests tests/auto_start_tests.cpp)
 target_include_directories(evr_auto_start_tests PRIVATE include)
 target_compile_options(evr_auto_start_tests PRIVATE /utf-8 /W4 /EHsc)
 add_test(NAME auto_start COMMAND evr_auto_start_tests)
+add_executable(fork_game_settings_tests fork/fork_game_settings_tests.cpp)
+target_include_directories(fork_game_settings_tests PRIVATE include)
+target_compile_options(fork_game_settings_tests PRIVATE /utf-8 /W4 /EHsc)
+add_test(NAME fork_game_settings COMMAND fork_game_settings_tests)
+add_executable(fork_menu_tests fork/fork_menu_tests.cpp)
+target_include_directories(fork_menu_tests PRIVATE include)
+target_compile_definitions(fork_menu_tests PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_options(fork_menu_tests PRIVATE /utf-8 /W4 /EHsc)
+target_link_libraries(fork_menu_tests PRIVATE gdi32 winmm)
+add_executable(fork_gi_roles_tests fork/fork_gi_roles_tests.cpp)
+target_compile_options(fork_gi_roles_tests PRIVATE /utf-8 /W4 /EHsc)
+add_test(NAME fork_gi_roles COMMAND fork_gi_roles_tests)
+add_executable(fork_picture_tests fork/fork_picture_tests.cpp)
+target_compile_options(fork_picture_tests PRIVATE /utf-8 /W4 /EHsc)
+add_test(NAME fork_picture COMMAND fork_picture_tests)
+add_executable(fork_dialog_tests fork/fork_dialog_tests.cpp)
+target_compile_options(fork_dialog_tests PRIVATE /utf-8 /W4 /EHsc)
+target_link_libraries(fork_dialog_tests PRIVATE user32)
+add_test(NAME fork_menu COMMAND fork_menu_tests)
 add_executable(evr_tiny_text_tests tests/tiny_text_tests.cpp)
 target_include_directories(evr_tiny_text_tests PRIVATE include)
 target_compile_options(evr_tiny_text_tests PRIVATE /utf-8 /W4 /EHsc)
@@ -749,6 +776,9 @@ add_test(NAME live_secondary COMMAND evr_live_secondary_tests)
 add_executable(evr_hud_fade_tests tests/hud_fade_tests.cpp)
 target_link_libraries(evr_hud_fade_tests PRIVATE evr_core)
 add_test(NAME hud_fade COMMAND evr_hud_fade_tests)
+add_executable(evr_fork_hud_prompt_tests tests/fork_hud_prompt_tests.cpp)   # fork 2026-11-16
+target_link_libraries(evr_fork_hud_prompt_tests PRIVATE evr_core)
+add_test(NAME fork_hud_prompt COMMAND evr_fork_hud_prompt_tests)
 add_executable(evr_guard_rule_tests tests/guard_rule_tests.cpp)
 target_link_libraries(evr_guard_rule_tests PRIVATE evr_core)
 add_test(NAME guard_rule COMMAND evr_guard_rule_tests)
@@ -764,3 +794,8 @@ add_test(NAME fov_fit COMMAND evr_fov_fit_tests)
 add_executable(evr_pointer_aim_camera_tests tests/pointer_aim_camera_tests.cpp)
 target_link_libraries(evr_pointer_aim_camera_tests PRIVATE evr_core)
 add_test(NAME pointer_aim_camera COMMAND evr_pointer_aim_camera_tests)
+
+# fork Stage B (2026-12-13): offline check of the code map against a game exe file
+add_executable(code_map_check fork/stageb/code_map_check.cpp)
+target_include_directories(code_map_check PRIVATE include)
+target_compile_definitions(code_map_check PRIVATE UNICODE _UNICODE NOMINMAX)

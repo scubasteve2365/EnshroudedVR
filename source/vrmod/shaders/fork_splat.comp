@@ -1,0 +1,338 @@
+#version 450
+// Fork (scubasteve2365) 2026-11-15: the eye left out, rebuilt by a forward splat (Rift Apart VR's "Depth Based" way, its
+// RiftApartVR, Alternate_Eye_Depth_Rebuild_Guide.md, MIT; ideas only, written new here). No ray walk: every
+// depth texel of the eye drawn this frame is moved into the eye left out, the nearest per texel kept; then each pixel of the
+// eye left out takes its colour from the source texel that landed nearest to it (a 3 x 3 search closes the cracks), and
+// where none landed (what the drawn eye could not see) this eye's own last picture. include/evr/eye_warp.hpp forkSplat,
+// fork/fork_splat.inl. Three stages (constant 0):
+//   0: per source depth texel, atomicMin of its distance in the new view into zImg (at the depth's size)
+//   1: the same again; the texel whose distance won writes its index + 1 into idxImg
+//   2: per output pixel (the eye's size), the colour into outImg (UNORM bytes; sRGB encoded when the eye is sRGB)
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(constant_id = 0) const int stage = 0;
+layout(set = 0, binding = 0) uniform sampler2D depthTex;      // the drawn eye's kept depth (reversed: near / distance), NEAREST
+layout(set = 0, binding = 1) uniform sampler2D colourTex;     // the drawn eye's kept colour (linear filter)
+layout(set = 0, binding = 2) uniform sampler2D ownTex;        // this eye's own last picture (the holes)
+layout(set = 0, binding = 3, r32ui) uniform uimage2D zImg;
+layout(set = 0, binding = 4, r32ui) uniform uimage2D idxImg;
+layout(set = 0, binding = 5, rgba8) uniform writeonly image2D outImg;
+// v6 (lab 2026-11-16, Rift Apart's order): this eye's own last picture is moved to this frame too and used first; the drawn
+// eye only where it sees something nearer, where things move by themselves, or where the own picture has nothing
+layout(set = 0, binding = 6) uniform sampler2D ownDepthTex;   // this eye's own kept depth, NEAREST
+layout(set = 0, binding = 7, r32ui) uniform uimage2D zOwn;
+layout(set = 0, binding = 8, r32ui) uniform uimage2D idxOwn;
+layout(set = 0, binding = 9, rg32f) uniform image2D landOwn;   // where the winning own texel landed (UV)
+layout(set = 0, binding = 10) uniform sampler2D ownMotionTex;  // the own picture's things' own motion (UV, R16G16), NEAREST
+layout(push_constant) uniform Splat {
+    mat4 oldToNew;   // drawn eye's view space -> this eye's view space
+    vec4 oldTan;     // tan of the drawn eye's fov: left, right, down, up
+    vec4 newTan;     // the same for this eye
+    vec4 params;     // x near, y the distance shown for depth 0, z flags (1 sRGB, 2 BGRA, 4 stages 0 / 1 for the own picture, 8 own motion valid,
+                     //   16 guide step 7, 32 step 8, 64 step 9), w frames since the own picture was drawn (its things' motion to carry)
+    vec4 sizes;      // x, y the depth's size; z, w the output's size
+} pc;
+
+float distanceOf(float d) { return min(d > 1e-7 ? pc.params.x / d : pc.params.y, pc.params.y); }
+int flags() { return int(pc.params.z + 0.5); }
+bool ownSource() { return (flags() & 4) != 0; }
+float rawDepth(ivec2 s) { return ownSource() ? texelFetch(ownDepthTex, s, 0).r : texelFetch(depthTex, s, 0).r; }
+// a source texel into this eye: its place there in UV and its distance there (w); false when behind the eye or off the picture
+bool project(ivec2 s, out vec2 uv2, out float w) {
+    vec2 uv = (vec2(s) + 0.5) / pc.sizes.xy;
+    float dist = distanceOf(rawDepth(s));
+    // guide step 7: a thing in the own picture that moves by itself is carried on by its motion over the frames since (the
+    // motion is previous - current in UV per frame); the colour is still read where it was (stage 2: the texel's centre)
+    if (ownSource() && (flags() & 24) == 24) uv -= texelFetch(ownMotionTex, s, 0).xy * pc.params.w;
+    float x = pc.oldTan.x + (pc.oldTan.y - pc.oldTan.x) * uv.x;
+    float y = pc.oldTan.w - (pc.oldTan.w - pc.oldTan.z) * uv.y;   // row 0 is the top
+    vec4 p = pc.oldToNew * vec4(x * dist, y * dist, -dist, 1.0);
+    w = -p.z;
+    if (w < 0.02) return false;
+    uv2 = vec2((p.x / w - pc.newTan.x) / (pc.newTan.y - pc.newTan.x), (pc.newTan.w - p.y / w) / (pc.newTan.w - pc.newTan.z));
+    return all(greaterThanEqual(uv2, vec2(0.0))) && all(lessThan(uv2, vec2(1.0)));
+}
+// a place of the drawn eye's picture (UV) at a distance into this eye
+bool projectUv(vec2 uv, float dist, out vec2 uv2, out float w) {
+    float x = pc.oldTan.x + (pc.oldTan.y - pc.oldTan.x) * uv.x;
+    float y = pc.oldTan.w - (pc.oldTan.w - pc.oldTan.z) * uv.y;
+    vec4 p = pc.oldToNew * vec4(x * dist, y * dist, -dist, 1.0);
+    w = -p.z;
+    if (w < 0.02) return false;
+    uv2 = vec2((p.x / w - pc.newTan.x) / (pc.newTan.y - pc.newTan.x), (pc.newTan.w - p.y / w) / (pc.newTan.w - pc.newTan.z));
+    return true;
+}
+// the distance at a place between depth texels: bilinear on the reversed depth within one surface (the four within 7 %),
+// else the nearest texel's
+float distanceAtUv(vec2 uv) {
+    ivec2 size = ivec2(pc.sizes.xy);
+    vec2 at = uv * pc.sizes.xy - 0.5;
+    ivec2 i0 = ivec2(floor(at)); vec2 f = at - vec2(i0);
+    ivec2 lo = ivec2(0), hi = size - 1;
+    float d00 = texelFetch(depthTex, clamp(i0, lo, hi), 0).r, d10 = texelFetch(depthTex, clamp(i0 + ivec2(1, 0), lo, hi), 0).r;
+    float d01 = texelFetch(depthTex, clamp(i0 + ivec2(0, 1), lo, hi), 0).r, d11 = texelFetch(depthTex, clamp(i0 + ivec2(1, 1), lo, hi), 0).r;
+    float dMin = min(min(d00, d10), min(d01, d11)), dMax = max(max(d00, d10), max(d01, d11));
+    if (dMin <= 0.0 || dMax > dMin * 1.07) return distanceOf(texelFetch(depthTex, clamp(ivec2(floor(at + 0.5)), lo, hi), 0).r);
+    return distanceOf(mix(mix(d00, d10, f.x), mix(d01, d11, f.x), f.y));
+}
+// v5: the exact place in the drawn eye's picture that lands on this pixel - from a first guess, twice: the distance there,
+// where that lands, moved by what is left (the depth's texels are three of the picture's pixels with DLSS Ultra
+// Performance; the guess from a texel's centre read the colour a part of a pixel off, and the picture swam a little)
+vec2 refine(vec2 s, vec2 uvo, float surface) {
+    for (int it = 0; it < 2; ++it) {
+        float d = distanceAtUv(s);
+        if (abs(d - surface) > 0.07 * surface) break;   // walked off the surface: keep the last place
+        vec2 q; float w;
+        if (!projectUv(s, d, q, w)) break;
+        s += uvo - q;
+    }
+    return s;
+}
+vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+
+// 2026-11-16, flag 128: colour read with a Catmull-Rom filter (9 bilinear taps) instead of one bilinear tap - the same-moment check put
+// 40 % of the error moving on sharp edges (leaves against the sky), where a bilinear read at a part-pixel offset softens them.
+vec3 sampleCR(sampler2D t, vec2 uv) {
+    vec2 size = vec2(textureSize(t, 0));
+    vec2 sp = uv * size;
+    vec2 tp = floor(sp - 0.5) + 0.5;
+    vec2 f = sp - tp;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    vec2 w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2;
+    vec2 t0 = (tp - 1.0) / size, t3 = (tp + 2.0) / size, t12 = (tp + w2 / w12) / size;
+    vec3 c = textureLod(t, vec2(t0.x, t0.y), 0.0).rgb * w0.x * w0.y + textureLod(t, vec2(t12.x, t0.y), 0.0).rgb * w12.x * w0.y + textureLod(t, vec2(t3.x, t0.y), 0.0).rgb * w3.x * w0.y
+           + textureLod(t, vec2(t0.x, t12.y), 0.0).rgb * w0.x * w12.y + textureLod(t, vec2(t12.x, t12.y), 0.0).rgb * w12.x * w12.y + textureLod(t, vec2(t3.x, t12.y), 0.0).rgb * w3.x * w12.y
+           + textureLod(t, vec2(t0.x, t3.y), 0.0).rgb * w0.x * w3.y + textureLod(t, vec2(t12.x, t3.y), 0.0).rgb * w12.x * w3.y + textureLod(t, vec2(t3.x, t3.y), 0.0).rgb * w3.x * w3.y;
+    return max(c, vec3(0.0));
+}
+vec3 readColour(sampler2D t, vec2 uv) { return (flags() & 128) != 0 ? sampleCR(t, uv) : textureLod(t, uv, 0.0).rgb; }
+// 2026-12-14, flag 4096 (REBUILT_STEREO.md "Sky: nearest-pixel fetch in the rebuilt eye"): where the source depth is the sky
+// (no depth), the colour at the nearest pixel, so the game's fine sky dither is not averaged away in rebuilt frames
+vec3 readColourSky(sampler2D t, vec2 uv, bool sky) {
+    if (sky && (flags() & 4096) != 0) { ivec2 sz = textureSize(t, 0); return texelFetch(t, clamp(ivec2(uv * vec2(sz)), ivec2(0), sz - 1), 0).rgb; }
+    return readColour(t, uv);
+}
+bool skyAt(sampler2D d, vec2 uv) { ivec2 sz = textureSize(d, 0); return texelFetch(d, clamp(ivec2(uv * vec2(sz)), ivec2(0), sz - 1), 0).r <= 1e-7; }
+
+void main() {
+    ivec2 g = ivec2(gl_GlobalInvocationID.xy);
+    if (stage < 2) {
+        ivec2 size = ivec2(pc.sizes.xy);
+        if (any(greaterThanEqual(g, size))) return;
+        vec2 uv2; float w;
+        if (!project(g, uv2, w)) return;
+        ivec2 t = ivec2(uv2 * pc.sizes.xy);
+        uint key = floatBitsToUint(w);   // positive floats keep their order as unsigned
+        if (ownSource()) {
+            if (stage == 0) imageAtomicMin(zOwn, t, key);
+            else if (imageLoad(zOwn, t).r == key) { imageStore(idxOwn, t, uvec4(uint(g.y * size.x + g.x) + 1u)); imageStore(landOwn, t, vec4(uv2, 0.0, 0.0)); }
+        } else {
+            if (stage == 0) imageAtomicMin(zImg, t, key);
+            else if (imageLoad(zImg, t).r == key) imageStore(idxImg, t, uvec4(uint(g.y * size.x + g.x) + 1u));
+        }
+        return;
+    }
+    ivec2 osize = ivec2(pc.sizes.zw);
+    if (any(greaterThanEqual(g, osize))) return;
+    vec2 uvo = (vec2(g) + 0.5) / pc.sizes.zw;
+    ivec2 ssize = ivec2(pc.sizes.xy);
+    ivec2 c = ivec2(uvo * pc.sizes.xy);
+    // v4 (lab 2026-11-16): the surfaces that landed within a texel of this pixel, nearest first; the first one the drawn eye
+    // confirms at the exact place (its depth there within 7 % of the surface's) gives the colour, read at that place - so an
+    // edge falls where the drawn eye has it, not on the depth's coarser texels (v3 painted a faint strip beside the
+    // character there). Where none is confirmed: a hole, this eye's own last picture (it saw what the drawn eye could not).
+    const int r = 1;
+    float cw[9]; vec2 cuv[9]; float cd[9]; int n = 0;
+    for (int j = -r; j <= r; ++j)
+        for (int i = -r; i <= r; ++i) {
+            ivec2 t = clamp(c + ivec2(i, j), ivec2(0), ssize - 1);
+            uint idx = imageLoad(idxImg, t).r;
+            if (idx == 0u || n >= 9) continue;
+            ivec2 s = ivec2(int((idx - 1u) % uint(ssize.x)), int((idx - 1u) / uint(ssize.x)));
+            vec2 uv2; float w;
+            if (!project(s, uv2, w)) continue;
+            vec2 off = (uv2 - uvo) * pc.sizes.xy;   // in texels
+            if (max(abs(off.x), abs(off.y)) > 1.0) continue;
+            cw[n] = w; cuv[n] = (vec2(s) + 0.5) / pc.sizes.xy + (uvo - uv2); cd[n] = distanceOf(texelFetch(depthTex, s, 0).r); ++n;
+        }
+    float best = 1e30; vec2 bestUv = vec2(-1.0); float chosenW = 1e30;
+    for (int k = 0; k < n; ++k) {
+        // the nearest left
+        int m = -1; float mw = 1e30;
+        for (int q = 0; q < n; ++q) if (cw[q] < mw) { mw = cw[q]; m = q; }
+        if (m < 0) break;
+        float there = distanceOf(texelFetch(depthTex, clamp(ivec2(cuv[m] * pc.sizes.xy), ivec2(0), ssize - 1), 0).r);
+        if (abs(there - cd[m]) <= 0.07 * cd[m]) { best = 0.0; bestUv = refine(cuv[m], uvo, cd[m]); chosenW = cw[m]; break; }
+        cw[m] = 1e31;
+    }
+    float drawnW = best < 1e29 ? chosenW : 1e30;
+    // the own picture moved to this frame: the nearest own surface that landed within a texel
+    float ownW = 1e30; vec2 ownUv = vec2(-1.0); bool ownMoves = false;
+    // 2026-12-17, flag 16384 (Wo Long's Try2 "seen" check, the player's other mod, rebuild_gpu.inc): an own surface is taken only
+    // where the own picture itself shows that surface at the exact place the colour is read (its depth there within 7 % of
+    // the surface's). Without it the nearest own surface within a texel wins, so the character's edge from the last frame
+    // reaches a texel into the background beside it (an outline copy). Nearest first, the first confirmed one.
+    const bool ownSeen = (flags() & 16384) != 0;
+    float ownSkip = -1.0;
+    for (int pass = 0; pass < (ownSeen ? 9 : 1); ++pass) {
+    float passW = 1e30; vec2 passUv = vec2(-1.0); ivec2 passS = ivec2(0);
+    for (int j = -r; j <= r; ++j)
+        for (int i = -r; i <= r; ++i) {
+            ivec2 t = clamp(c + ivec2(i, j), ivec2(0), ssize - 1);
+            uint idx = imageLoad(idxOwn, t).r;
+            if (idx == 0u) continue;
+            vec2 land = imageLoad(landOwn, t).xy;
+            vec2 off = (land - uvo) * pc.sizes.xy;
+            if (max(abs(off.x), abs(off.y)) > 1.0) continue;
+            float w = uintBitsToFloat(imageLoad(zOwn, t).r);
+            if (ownSeen) {
+                if (w <= ownSkip || w >= passW) continue;
+                passW = w; passS = ivec2(int((idx - 1u) % uint(ssize.x)), int((idx - 1u) / uint(ssize.x)));
+                passUv = (vec2(passS) + 0.5) / pc.sizes.xy + (uvo - land);
+                continue;
+            }
+            if (w < ownW) {
+                ownW = w;
+                ivec2 s = ivec2(int((idx - 1u) % uint(ssize.x)), int((idx - 1u) / uint(ssize.x)));
+                ownUv = (vec2(s) + 0.5) / pc.sizes.xy + (uvo - land);
+                vec2 m = (flags() & 8) != 0 ? texelFetch(ownMotionTex, s, 0).xy : vec2(0.0);
+                if ((flags() & 32) != 0) {
+                    // guide step 8: moves by itself more than 0.003 x its distance per tick (here per frame, in the picture: the
+                    // UV motion over the field of view's span, as an angle)
+                    vec2 ang = m * vec2(pc.oldTan.y - pc.oldTan.x, pc.oldTan.w - pc.oldTan.z);
+                    ownMoves = length(ang) > 0.003;
+                } else {
+                    vec2 mt = m * pc.sizes.xy;
+                    ownMoves = dot(mt, mt) > 1.5 * 1.5;   // v6: moved by itself by 1.5 depth texels or more over its frame
+                }
+            }
+        }
+    if (!ownSeen) break;
+    if (passW >= 1e29) break;
+    ivec2 osz2 = textureSize(ownDepthTex, 0);
+    float surf = distanceOf(texelFetch(ownDepthTex, clamp(passS, ivec2(0), osz2 - 1), 0).r);
+    float there = distanceOf(texelFetch(ownDepthTex, clamp(ivec2(passUv * vec2(osz2)), ivec2(0), osz2 - 1), 0).r);
+    if (abs(there - surf) <= 0.07 * surf) {
+        ownW = passW; ownUv = passUv;
+        vec2 m = (flags() & 8) != 0 ? texelFetch(ownMotionTex, passS, 0).xy : vec2(0.0);
+        if ((flags() & 32) != 0) { vec2 ang = m * vec2(pc.oldTan.y - pc.oldTan.x, pc.oldTan.w - pc.oldTan.z); ownMoves = length(ang) > 0.003; }
+        else { vec2 mt = m * pc.sizes.xy; ownMoves = dot(mt, mt) > 1.5 * 1.5; }
+        break;
+    }
+    ownSkip = passW;
+    }
+    vec3 colour;
+    // step 8: the drawn eye for a moving thing only where it sees the same surface (within 5 %); else the own picture (carried by
+    // step 7). v6: the drawn eye wherever the own thing moves.
+    const bool sameSurface = best < 1e29 && ownW < 1e29 && abs(drawnW - ownW) <= 0.05 * ownW;
+    bool takeDrawnForMotion = ownMoves && ((flags() & 32) == 0 || sameSurface);
+    // 2026-11-17, flag 256: animated effects (fire, smoke, sparks) write no depth and have no motion vectors, so the own picture
+    // shows them a frame late. Where both pictures see the same surface but the colours differ a lot, the drawn eye (this
+    // frame's) is taken.
+    if ((flags() & 256) != 0 && sameSurface && !takeDrawnForMotion) {
+        const vec3 a = textureLod(ownTex, ownUv, 0.0).rgb, b = textureLod(colourTex, bestUv, 0.0).rgb;
+        const float la = dot(a, vec3(0.2126, 0.7152, 0.0722)), lb = dot(b, vec3(0.2126, 0.7152, 0.0722));
+        takeDrawnForMotion = abs(la - lb) > 0.06 + 0.25 * min(la, lb);
+    }
+    // 2026-12-14, flag 2048 (REBUILT_STEREO.md "Outline rules", blended edge colours): the own picture's colour next to a depth
+    // step is a blend of both sides; fetched with the background's depth it travels with the background and leaves a faint copy
+    // of the outline. Where the own picture's depth in the 3 x 3 around the fetch is clearly nearer (more than 1.07 squared) than
+    // the surface fetched, the drawn eye is taken when it has this place.
+    bool ownEdge = false;
+    if ((flags() & 2048) != 0 && ownW < 1e29 && best < 1e29) {
+        ivec2 osz = textureSize(ownDepthTex, 0);
+        ivec2 oc = clamp(ivec2(ownUv * vec2(osz)), ivec2(0), osz - 1);
+        float here = distanceOf(texelFetch(ownDepthTex, oc, 0).r);
+        for (int j = -1; j <= 1 && !ownEdge; ++j)
+            for (int i = -1; i <= 1; ++i)
+                if (distanceOf(texelFetch(ownDepthTex, clamp(oc + ivec2(i, j), ivec2(0), osz - 1), 0).r) * 1.145 < here) { ownEdge = true; break; }
+    }
+    if (ownW < 1e29 && !takeDrawnForMotion && !ownEdge && !(drawnW < ownW * 0.95)) colour = readColourSky(ownTex, ownUv, skyAt(ownDepthTex, ownUv));
+    else if (best < 1e29) colour = readColourSky(colourTex, bestUv, skyAt(depthTex, bestUv));
+    else if (ownW < 1e29) colour = readColourSky(ownTex, ownUv, skyAt(ownDepthTex, ownUv));
+    else if ((flags() & 1024) != 0) {
+        // 2026-12-14, flag 1024 (REBUILT_STEREO.md "A pixel with no valid source: stretch the nearest valid background", Wo Long
+        // builds 74 to 80): neither picture has this place - the band beside a near thing (the character) that the own picture
+        // (a tick old) and the drawn eye (the other side) both miss; it is as wide as the thing's parallax, so it grows with the
+        // World scale. Walk out 8 ways to the first texel either picture has, leave out the nearest thing found (the outline
+        // that uncovered the spot), take the closest of the rest and stretch its colour over the gap. Reach from the eye
+        // geometry: focal length in depth texels x eye distance / a near distance (0.75), x 1.25 + 4, 8 .. 192.
+        const float focal = pc.sizes.x / max(pc.oldTan.y - pc.oldTan.x, 1e-3);
+        const float reach = clamp(focal * length(pc.oldToNew[3].xyz) / 0.75 * 1.25 + 4.0, 8.0, 192.0);
+        const ivec2 dirs[8] = ivec2[8](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1), ivec2(1, 1), ivec2(-1, 1), ivec2(1, -1), ivec2(-1, -1));
+        float fw[8]; float fs[8]; vec2 fuv[8]; bool fown[8]; bool fsky[8];
+        int nearK = -1; float nearW = 1e30;
+        for (int k = 0; k < 8; ++k) {
+            fw[k] = -1.0; fs[k] = 1e30;
+            float st = 1.0;
+            while (st <= reach) {
+                ivec2 t = c + dirs[k] * int(st);
+                if (any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, ssize))) break;
+                uint io = imageLoad(idxOwn, t).r, id = imageLoad(idxImg, t).r;
+                if (io != 0u || id != 0u) {
+                    float wo = io != 0u ? uintBitsToFloat(imageLoad(zOwn, t).r) : -1.0;
+                    float wd = id != 0u ? uintBitsToFloat(imageLoad(zImg, t).r) : -1.0;
+                    bool own = wo >= wd;   // both: the farther (the background side)
+                    uint idx = own ? io : id;
+                    ivec2 s = ivec2(int((idx - 1u) % uint(ssize.x)), int((idx - 1u) / uint(ssize.x)));
+                    fw[k] = own ? wo : wd; fs[k] = st; fown[k] = own; fuv[k] = (vec2(s) + 0.5) / pc.sizes.xy;
+                    fsky[k] = (own ? texelFetch(ownDepthTex, s, 0).r : texelFetch(depthTex, s, 0).r) <= 1e-7;
+                    if (fw[k] < nearW) { nearW = fw[k]; nearK = k; }
+                    break;
+                }
+                st += st < 8.0 ? 1.0 : st < 32.0 ? 2.0 : 4.0;
+            }
+        }
+        int pick = -1; float pickS = 1e30; int foundN = 0;
+        for (int k = 0; k < 8; ++k) if (fw[k] > 0.0) ++foundN;
+        for (int k = 0; k < 8; ++k) {
+            if (fw[k] <= 0.0 || (foundN > 1 && k == nearK)) continue;
+            if (fs[k] < pickS) { pickS = fs[k]; pick = k; }
+        }
+        if (pick >= 0) colour = fown[pick] ? readColourSky(ownTex, fuv[pick], fsky[pick]) : readColourSky(colourTex, fuv[pick], fsky[pick]);
+        else colour = readColour(ownTex, uvo);
+        if ((flags() & 8192) != 0) colour = pick >= 0 ? vec3(1.0, 0.0, 1.0) : vec3(0.0, 1.0, 1.0);   // lab: gap fills shown magenta, last resort cyan
+    }
+    else {
+        // a hole in both: guide step 9, the background side - the farthest drawn-eye surface that landed within 8 texels, its
+        // colour carried across only where the drawn eye still sees that background there; v6: the own picture at this place
+        vec2 holeUv = vec2(-1.0); float farW = -1.0;
+        if ((flags() & 64) != 0) {
+            for (int j = -8; j <= 8; j += 2)
+                for (int i = -8; i <= 8; i += 2) {
+                    ivec2 t = clamp(c + ivec2(i, j), ivec2(0), ssize - 1);
+                    uint idx = imageLoad(idxImg, t).r;
+                    if (idx == 0u) continue;
+                    ivec2 s = ivec2(int((idx - 1u) % uint(ssize.x)), int((idx - 1u) / uint(ssize.x)));
+                    vec2 uv2; float w;
+                    if (!project(s, uv2, w) || w <= farW) continue;
+                    farW = w;
+                    vec2 centre = (vec2(s) + 0.5) / pc.sizes.xy;
+                    holeUv = centre + (uvo - uv2);
+                    float d0 = distanceOf(texelFetch(depthTex, s, 0).r);
+                    float there = distanceOf(texelFetch(depthTex, clamp(ivec2(holeUv * pc.sizes.xy), ivec2(0), ssize - 1), 0).r);
+                    if (there < d0 * 0.93) holeUv = centre;
+                }
+        }
+        colour = farW > 0.0 ? readColour(colourTex, holeUv) : readColour(ownTex, uvo);
+    }
+    int fmt = flags();
+    if ((fmt & 1) != 0) colour = toSrgb(clamp(colour, 0.0, 1.0));
+    if ((fmt & 2) != 0) colour = colour.bgr;
+    // 2026-11-17, flag 512: at a depth edge of the drawn eye (its depth around the landing point differs by more than 10 %), the
+    // own picture and the drawn eye are blended half and half where both see this place (the edges carry the largest share of
+    // the rebuild's error).
+    if ((flags() & 512) != 0 && best < 1e29 && ownW < 1e29) {
+        const vec2 px = 1.0 / pc.sizes.xy;
+        float dmin = 1e30, dmax = 0.0;
+        for (int k = 0; k < 4; ++k) {
+            const vec2 o = k == 0 ? vec2(px.x, 0) : k == 1 ? vec2(-px.x, 0) : k == 2 ? vec2(0, px.y) : vec2(0, -px.y);
+            const float d = distanceOf(texelFetch(depthTex, clamp(ivec2((bestUv + o) * pc.sizes.xy), ivec2(0), ssize - 1), 0).r);
+            dmin = min(dmin, d); dmax = max(dmax, d);
+        }
+        if (dmax > dmin * 1.1) colour = 0.5 * (readColour(ownTex, ownUv) + readColour(colourTex, bestUv));
+    }
+    imageStore(outImg, g, vec4(colour, 1.0));
+}

@@ -8,6 +8,10 @@
 #include "device_metadata.hpp"
 #include "xr_preflight.hpp"
 #include <evr/openxr_client.hpp>
+#include "../fork/fork_menu_game_settings.hpp"   // fork (scubasteve2365): mod menu
+#include "../fork/fork_alt_eye.hpp"   // fork (scubasteve2365): alternate eye mode 3
+#include "../fork/fork_xr_start.hpp"   // fork (scubasteve2365): -32 retry, VR DID NOT START
+#include "../fork/fork_present_mode.hpp"   // fork (scubasteve2365): VSync held off
 #include <atomic>
 #include <map>
 #include <algorithm>
@@ -60,6 +64,7 @@ struct SwapData
 std::unordered_map<VkQueue, uint32_t> queueFamilies;
 std::unordered_map<VkSwapchainKHR, SwapData> swapData;
 std::mutex mutex;
+const bool forkWatchLock = (::evr::fork::startup::watchLock = &mutex, true);   // fork (scubasteve2365): hang dump names its owner
 struct BufferAudit {VkDeviceSize size=0;VkBufferUsageFlags usage=0;unsigned fills=0;VkDeviceMemory memory=VK_NULL_HANDLE;VkDeviceSize memoryOffset=0;};
 std::unordered_map<void*,std::unordered_map<VkBuffer,BufferAudit>> bufferAudits;
 std::unordered_map<void *, InstanceDispatch> instances;
@@ -125,24 +130,52 @@ bool preflightCandidate(const VkInstanceCreateInfo &info, bool &fixture)
     auto *nt = reinterpret_cast<const IMAGE_NT_HEADERS64 *>(base + dos->e_lfanew);
     // the render function's first bytes (1.0: 0x129e20; tools/match_functions.py maps it at the next update)
     const uint8_t signature[]{0x4c,0x89,0x4c,0x24,0x20,0x4c,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10,0x48,0x89,0x4c,0x24,0x08};
-    if (nt->FileHeader.TimeDateStamp != evr::gameBuild::timeDateStamp || nt->OptionalHeader.SizeOfImage != evr::gameBuild::sizeOfImage ||
-        std::memcmp(base + 0x12c3b0, signature, sizeof(signature)))
+    if (!evr::gameBuild::supported(GetModuleHandleW(nullptr)) ||
+        std::memcmp(base + evr::codeMap::forward(0x12dd40), signature, sizeof(signature)))
     { note("preflight_disabled", "\"reason\":\"unsupported_loaded_game_build\""); return false; }
     const auto names = diagnostic::extensionNames(info.enabledExtensionCount, info.ppEnabledExtensionNames);
     return std::find(names.begin(), names.end(), "VK_KHR_win32_surface") != names.end() &&
            std::find(names.begin(), names.end(), "VK_KHR_surface") != names.end();
 }
+// fork (scubasteve2365), the headset PC hang 2026-11-12: the next layer's GetProcAddr is called after the lock is let go.
+// Called under it, a game shader thread held this lock while it waited for the Vulkan loader's lock, and SteamVR (asking
+// for the GPU on the render thread) held the loader's lock while it waited for this one: both stood still for good.
+#include "../fork/fork_fn_cache.hpp"   // fork (scubasteve2365) 2026-11-13: deviceFn without the lock per call
+template <class F, class H> F deviceFnUncached(H h, const char *name)
+{
+    VkDevice device{};
+    PFN_vkGetDeviceProcAddr gdpa = nullptr;
+    {
+        std::lock_guard<std::mutex> l(mutex);
+        auto it = devices.find(key(h));
+        if (it == devices.end()) return nullptr;
+        device = it->second.device;
+        gdpa = it->second.gdpa;
+    }
+    return reinterpret_cast<F>(gdpa(device, name));
+}
+// fork: every hooked draw, bind and barrier of the game's recording threads called deviceFn, which took the layer's global
+// lock and asked the next layer for the function by name each time. Names here are string literals; the pointer is cached
+// per (name, device dispatch) after the first look-up. EVR_FORK_FN_CACHE=0: momotori's way.
 template <class F, class H> F deviceFn(H h, const char *name)
 {
-    std::lock_guard<std::mutex> l(mutex);
-    auto it = devices.find(key(h));
-    return it == devices.end() ? nullptr : reinterpret_cast<F>(it->second.gdpa(it->second.device, name));
+    if (!forkFnCache::on()) return deviceFnUncached<F>(h, name);
+    void *dispatch = key(h);
+    if (auto f = forkFnCache::find(name, dispatch)) return reinterpret_cast<F>(f);
+    auto f = deviceFnUncached<PFN_vkVoidFunction>(h, name);
+    if (f) { std::lock_guard<std::mutex> l(mutex); forkFnCache::put(name, dispatch, f); }
+    return reinterpret_cast<F>(f);
 }
 template <class F> F instanceFn(VkInstance h, const char *name)
 {
-    std::lock_guard<std::mutex> l(mutex);
-    auto it = instances.find(key(h));
-    return it == instances.end() ? nullptr : reinterpret_cast<F>(it->second.gipa(h, name));
+    PFN_vkGetInstanceProcAddr gipa = nullptr;
+    {
+        std::lock_guard<std::mutex> l(mutex);
+        auto it = instances.find(key(h));
+        if (it == instances.end()) return nullptr;
+        gipa = it->second.gipa;
+    }
+    return reinterpret_cast<F>(gipa(h, name));
 }
 std::string stack()
 {
@@ -216,8 +249,11 @@ void giReprojectModuleDestroyed(VkShaderModule module) noexcept;void giReproject
 void gpuTimingBegin(VkCommandBuffer cmd) noexcept;void gpuTimingEnd(VkCommandBuffer cmd) noexcept;void gpuTimingNote(VkCommandBuffer cmd,uint32_t kind,uint32_t width=0,uint32_t height=0) noexcept;void gpuTimingRenderBegin(VkCommandBuffer cmd,const VkRenderingInfo* info) noexcept;void gpuTimingRenderEnd(VkCommandBuffer cmd) noexcept;void gpuTimingBind(VkCommandBuffer cmd,VkPipelineBindPoint point,VkPipeline pipeline) noexcept;void gpuTimingDispatch(VkCommandBuffer cmd,uint32_t x,uint32_t y,uint32_t z) noexcept;void gpuTimingSets(VkCommandBuffer cmd,VkPipelineBindPoint point,uint32_t first,uint32_t count,const VkDescriptorSet* sets,uint32_t dynamicCount,const uint32_t* offsets) noexcept;void gpuTimingDescriptorWrites(uint32_t count,const VkWriteDescriptorSet* writes) noexcept;
 void giReprojectModule(VkShaderModule module,const VkShaderModuleCreateInfo* info) noexcept;void giReprojectPipeline(VkShaderModule module,VkPipeline pipeline) noexcept;void giReprojectWrites(uint32_t count,const VkWriteDescriptorSet* writes,uint32_t copies,const VkCopyDescriptorSet* copy) noexcept;void giReprojectReset(VkCommandBuffer c) noexcept;void giReprojectBind(VkCommandBuffer c,VkPipelineBindPoint point,VkPipeline pipeline) noexcept;void giReprojectSets(VkCommandBuffer c,VkPipelineBindPoint point,VkPipelineLayout layout,uint32_t first,uint32_t count,const VkDescriptorSet* sets,uint32_t dynamicCount,const uint32_t* offsets) noexcept;void giReprojectForget(VkDevice device,VkImage image) noexcept;void giReprojectDispatch(VkCommandBuffer c,uint32_t gx,uint32_t gy,uint32_t gz) noexcept;void giReprojectAfterDispatch(VkCommandBuffer c,uint32_t gx,uint32_t gy,uint32_t gz) noexcept;void giReprojectDestroy(VkDevice device) noexcept;
 bool atmosphereShareCreate(const VkImageCreateInfo& in,VkImageCreateInfo& out) noexcept;void atmosphereShareBarrier(VkCommandBuffer c,uint32_t count,const VkImageMemoryBarrier* images) noexcept;void atmosphereShareBarrier2(VkCommandBuffer c,const VkDependencyInfo* info) noexcept;void atmosphereShareForget(VkImage image) noexcept;bool shadowShareCreate(const VkImageCreateInfo& in,VkImageCreateInfo& out) noexcept;void shadowShareBarrier(VkCommandBuffer c,uint32_t count,const VkImageMemoryBarrier* images) noexcept;void shadowShareBarrier2(VkCommandBuffer c,const VkDependencyInfo* info) noexcept;void shadowShareForget(VkImage image) noexcept;
+#include "../fork/fork_light_inputs.hpp"   // fork (scubasteve2365) 0.1.80 lab: what each eye's lighting pass is given, only with EVR_FORK_LIGHT_INPUTS=1
 #include "render_trace.hpp"
 #include "ui_glyph.hpp"
+#include "../fork/fork_submit_timing.hpp"   // fork (scubasteve2365): GPU time per game submit
+void forkAtlasBarrier(VkImage image, VkImageLayout newLayout) noexcept;   // fork (scubasteve2365) 0.1.65: fork_atlas_snap.hpp
 #include "image_state.hpp"
 std::string imageAliasReportLocked(VkImage image);void forgetImageBindingLocked(VkImage image);VkDeviceMemory takeDealiasedMemoryLocked(VkImage image);void forgetSweepImageLocked(VkImage image);
 void sweepDepthRendering(VkCommandBuffer cmd,const VkRenderingInfo* info) noexcept;void sweepDepthEnd(VkCommandBuffer cmd) noexcept;void sweepDepthDraw(VkCommandBuffer cmd,uint32_t kind=0) noexcept;
@@ -233,10 +269,14 @@ void sweepDepthClearAttachments(VkCommandBuffer cmd,uint32_t count,const VkClear
 #include "atmosphere_share.hpp"
 void desktopMirrorSource(VkDevice device,VkImage right) noexcept;
 void desktopMirrorOwnedSource(VkDevice device,VkImage image,uint32_t width,uint32_t height) noexcept;
+#include "../fork/fork_light_snap.hpp"   // fork (scubasteve2365) 0.1.62: the Snapshot reads back the light lists
+#include "../fork/fork_light_trace.hpp"   // fork (scubasteve2365) 0.1.63: the small-light tables frame by frame
+#include "../fork/fork_atlas_snap.hpp"   // fork (scubasteve2365) 0.1.65: the Snapshot reads back the lamp shadow pictures
 #include "native_xr.hpp"
 #include "desktop_mirror.hpp"
 #include "mod_update_check.hpp"
 #include "screen_xr.hpp"
+#include "../fork/fork_lod_bias.hpp"   // fork (scubasteve2365): the game's samplers, EVR_FORK_LOD_BIAS
 extern "C"
     __declspec(dllexport) PFN_vkVoidFunction VKAPI_CALL evrGetInstanceProcAddr(VkInstance, const char *);
 extern "C" __declspec(dllexport) PFN_vkVoidFunction VKAPI_CALL evrGetDeviceProcAddr(VkDevice, const char *);
@@ -297,7 +337,7 @@ VKAPI_ATTR VkResult VKAPI_CALL evrCreateInstance(const VkInstanceCreateInfo *inf
     {
         if (preflightCandidate(*info, fixture))
         {
-            preflight = std::make_shared<diagnostic::XrPreflight>();
+            preflight = ::evr::fork::xrstart::makeWithRetry([] { return std::make_shared<diagnostic::XrPreflight>(); });   // fork: -32 retry
             preflight->validateApi(info->pApplicationInfo ? info->pApplicationInfo->apiVersion : 0);
             // Pre-instance layer entry points may use the loader's four-argument
             // chain ABI, despite being returned by a downstream GIPA (RenderDoc
@@ -317,7 +357,7 @@ VKAPI_ATTR VkResult VKAPI_CALL evrCreateInstance(const VkInstanceCreateInfo *inf
         }
     }
     catch (const std::exception &e)
-    { preflight.reset(); info = original; note("preflight_fallback", "\"phase\":\"instance_plan\",\"reason\":" + jsonString(e.what())); }
+    { preflight.reset(); info = original; note("preflight_fallback", "\"phase\":\"instance_plan\",\"reason\":" + jsonString(e.what())); ::evr::fork::vrfailed::report(e.what()); }   // fork: VR DID NOT START
     auto r = create(info, allocator, result);
     if (r != VK_SUCCESS && info != original)
     {
@@ -388,7 +428,7 @@ static void enlargeTerrainArena()
     const std::wstring name = exe.substr(exe.find_last_of(L"\\/") + 1);
     if (_wcsicmp(name.c_str(), L"enshrouded.exe"))
         return;
-    auto *at = reinterpret_cast<uint8_t *>(GetModuleHandleW(nullptr)) + 0x4fbc5;
+    auto *at = reinterpret_cast<uint8_t *>(GetModuleHandleW(nullptr)) + 0x51a95;
     const uint8_t expected[8]{0x48, 0xc7, 0x45, 0xe7, 0x00, 0x00, 0x7d, 0x00};
     const uint32_t bytes = 0x1770000;
     if (std::memcmp(at, expected, 8))
@@ -403,7 +443,7 @@ static void enlargeTerrainArena()
     DWORD ignored = 0;
     VirtualProtect(at + 4, 4, old, &ignored);
     FlushInstructionCache(GetCurrentProcess(), at, 8);
-    note("terrain_arena_enlarged", "\"site\":\"0x4fbc5\",\"native_bytes\":8192000,\"bytes\":24576000,\"by\":\"layer\"");
+    note("terrain_arena_enlarged", "\"site\":\"0x51a95\",\"native_bytes\":8192000,\"bytes\":24576000,\"by\":\"layer\"");
 }
 VKAPI_ATTR VkResult VKAPI_CALL evrCreateDevice(VkPhysicalDevice physical, const VkDeviceCreateInfo *info,
                                                const VkAllocationCallbacks *allocator, VkDevice *result)
@@ -635,6 +675,7 @@ VKAPI_ATTR void VKAPI_CALL evrDestroyDevice(VkDevice device, const VkAllocationC
     presentRetirement::pump(1);
     exitProgress::Scope exitTrace("destroy_device",reinterpret_cast<uint64_t>(device));
     auto fn = deviceFn<PFN_vkDestroyDevice>(device, "vkDestroyDevice");
+    { std::lock_guard<std::mutex> l(mutex); forkFnCache::forget(key(device)); }   // fork: fork_fn_cache.hpp
     std::shared_ptr<body::PayloadStore> bodyStore;
     {std::lock_guard<std::mutex> lock(mutex);auto it=devices.find(key(device));if(it!=devices.end())bodyStore=it->second.bodyPayloads;}
     if(bodyStore){try{const auto n=bodyStore->releaseAtDeviceDestroy();note("body_payloads_released","\"allocations\":"+std::to_string(n)+",\"boundary\":\"native_device_destroy\"");}catch(const std::exception& e){note("body_payload_release_failure","\"reason\":"+jsonString(e.what()));}}
@@ -757,14 +798,17 @@ VKAPI_ATTR VkResult VKAPI_CALL evrCreateSwapchainKHR(VkDevice d, const VkSwapcha
                                                      const VkAllocationCallbacks *a, VkSwapchainKHR *s)
 {
     auto fn = deviceFn<PFN_vkCreateSwapchainKHR>(d, "vkCreateSwapchainKHR");
+    VkPresentModeKHR forkAsked{}, forkUsed{};   // fork (scubasteve2365): VSync held off, fork/fork_present_mode.hpp
+    const auto forkCreate = [&](VkDevice dd, const VkSwapchainCreateInfoKHR *ii, const VkAllocationCallbacks *aa, VkSwapchainKHR *ss) { return ::evr::fork::createWithoutVsync(fn, dd, ii, aa, ss, forkAsked, forkUsed); };
     // Desktop mirror: the right-eye blit needs TRANSFER_DST (and the diagnostic capture TRANSFER_SRC) on the swapchain images.
     VkSwapchainCreateInfoKHR mirrorInfo{};
     if (info && desktopMirror::requested() && (info->imageUsage & (VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT)) != (VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT)) { mirrorInfo = *info; mirrorInfo.imageUsage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT; }
-    auto r = mirrorInfo.sType ? fn(d, &mirrorInfo, a, s) : fn(d, info, a, s);
+    auto r = mirrorInfo.sType ? forkCreate(d, &mirrorInfo, a, s) : forkCreate(d, info, a, s);
     if (mirrorInfo.sType) { note("desktop_mirror_swapchain_usage", "\"usage\":" + std::to_string(mirrorInfo.imageUsage) + ",\"result\":" + std::to_string(r));
-        if (r != VK_SUCCESS) { r = fn(d, info, a, s); mirrorInfo = {}; } else info = &mirrorInfo; }
+        if (r != VK_SUCCESS) { r = forkCreate(d, info, a, s); mirrorInfo = {}; } else info = &mirrorInfo; }
     if (r == VK_SUCCESS)
         rememberSwap(d, *s, info);
+    note("fork_present_mode", std::string("\"asked\":\"") + ::evr::fork::presentModeName(forkAsked) + "\",\"used\":\"" + ::evr::fork::presentModeName(forkUsed) + "\",\"hold_vsync_off\":" + (::evr::fork::holdVsyncOff() ? "true" : "false") + ",\"result\":" + std::to_string(r));   // fork (scubasteve2365)
     note("game_swapchain", "\"width\":" + std::to_string(info->imageExtent.width) +
                                ',' + handleField("swapchain", r == VK_SUCCESS ? *s : VK_NULL_HANDLE) +
                                ",\"height\":" + std::to_string(info->imageExtent.height) +
@@ -798,6 +842,7 @@ VKAPI_ATTR void VKAPI_CALL evrDestroySwapchainKHR(VkDevice device, VkSwapchainKH
 VKAPI_ATTR VkResult VKAPI_CALL evrQueuePresentKHR(VkQueue q, const VkPresentInfoKHR *p)
 {
     exitProgress::Scope exitTrace("present",reinterpret_cast<uint64_t>(q));
+    ::evr::fork::startup::onPresent();   // fork (scubasteve2365): startup.log (count and thread)
     diagnostic::cpuArena::retireHook();
     auto fn = deviceFn<PFN_vkQueuePresentKHR>(q, "vkQueuePresentKHR");
     VkPresentInfoKHR replacement = *p;
@@ -1076,8 +1121,12 @@ VKAPI_ATTR VkResult VKAPI_CALL evrCreateImage(VkDevice d, const VkImageCreateInf
     if (info && shadowShareCreate(*info, shareable)) info = &shareable;
     VkImageCreateInfo atmosphere{};
     if (info && atmosphereShareCreate(*info, atmosphere)) info = &atmosphere;
+    VkImageCreateInfo forkAtlas{};   // fork 0.1.65 (fork_atlas_snap.hpp): the lamp shadow pictures can be read back by a Snapshot
+    if (info && forkAtlasSnap::create(*info, forkAtlas)) info = &forkAtlas;
+    VkImageCreateInfo forkLightPicture{};   // fork 0.1.81 lab (fork_light_inputs.hpp), only with EVR_FORK_LIGHT_INPUTS=1
+    if (info && forkLightInputs::imageCreate(*info, forkLightPicture)) info = &forkLightPicture;
     auto r = deviceFn<PFN_vkCreateImage>(d, "vkCreateImage")(d, info, a, p);
-    if (r == VK_SUCCESS && p) uiGlyph::created(info, *p);
+    if (r == VK_SUCCESS && p) { uiGlyph::created(info, *p); forkAtlasSnap::created(info, *p); forkLightInputs::imageCreated(info, *p); }
     if (info->usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT |
                        VK_IMAGE_USAGE_STORAGE_BIT))
     try {
@@ -1104,6 +1153,10 @@ VKAPI_ATTR VkResult VKAPI_CALL evrCreateImage(VkDevice d, const VkImageCreateInf
     return r;
 }
 VKAPI_ATTR VkResult VKAPI_CALL evrCreateBuffer(VkDevice d,const VkBufferCreateInfo* info,const VkAllocationCallbacks* a,VkBuffer* p){
+    VkBufferCreateInfo forkInfo;   // fork 0.1.62 (fork_light_snap.hpp): the small light and shadow lists can be read back by a Snapshot
+    if(info&&forkLightSnap::wantsSource(info->size)&&!(info->usage&VK_BUFFER_USAGE_TRANSFER_SRC_BIT)){forkInfo=*info;forkInfo.usage|=VK_BUFFER_USAGE_TRANSFER_SRC_BIT;info=&forkInfo;}
+    if(info&&::evr::fork::lightParts::armed()&&info->usage==VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT){if(info!=&forkInfo)forkInfo=*info;forkInfo.usage|=VK_BUFFER_USAGE_TRANSFER_DST_BIT;info=&forkInfo;}   // fork 0.1.73 lab (fork_light_parts.hpp), only with EVR_FORK_LIGHT_PARTS=1
+    if(info&&forkLightInputs::armed()&&!(info->usage&VK_BUFFER_USAGE_TRANSFER_SRC_BIT)){if(info!=&forkInfo)forkInfo=*info;forkInfo.usage|=VK_BUFFER_USAGE_TRANSFER_SRC_BIT;info=&forkInfo;}   // fork 0.1.80 lab (fork_light_inputs.hpp), only with EVR_FORK_LIGHT_INPUTS=1
     const auto r=deviceFn<PFN_vkCreateBuffer>(d,"vkCreateBuffer")(d,info,a,p);
     if(r==VK_SUCCESS)try{
         {std::lock_guard<std::mutex> lock(mutex);auto& entries=bufferAudits[key(d)];if(entries.size()<100000)entries[*p]={info->size,info->usage,0};}
@@ -1112,6 +1165,7 @@ VKAPI_ATTR VkResult VKAPI_CALL evrCreateBuffer(VkDevice d,const VkBufferCreateIn
     return r;
 }
 VKAPI_ATTR void VKAPI_CALL evrDestroyBuffer(VkDevice d,VkBuffer b,const VkAllocationCallbacks* a){
+    forkLightTrace::forget(b);   // fork 0.1.63 (fork_light_trace.hpp)
     deviceFn<PFN_vkDestroyBuffer>(d,"vkDestroyBuffer")(d,b,a);
     try{std::lock_guard<std::mutex> lock(mutex);const auto found=bufferAudits.find(key(d));if(found!=bufferAudits.end())found->second.erase(b);}catch(...){}
 }
@@ -1248,6 +1302,19 @@ VKAPI_ATTR void VKAPI_CALL evrCmdFillBuffer(VkCommandBuffer c,VkBuffer b,VkDevic
     }catch(...){}
     deviceFn<PFN_vkCmdFillBuffer>(c,"vkCmdFillBuffer")(c,b,offset,size,value);
 }
+// fork (scubasteve2365) 2026-11-16: the game's samplers, logged, and EVR_FORK_LOD_BIAS added (fork/fork_lod_bias.hpp)
+VKAPI_ATTR VkResult VKAPI_CALL evrForkCreateSampler(VkDevice d,const VkSamplerCreateInfo* info,const VkAllocationCallbacks* a,VkSampler* p){
+    namespace lb=::evr::fork::lodbias;
+    VkSamplerCreateInfo copy=*info;const float add=lb::bias();const bool mip=info->maxLod>0.f&&info->mipmapMode==VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    if(add!=0.f&&mip){copy.mipLodBias=info->mipLodBias+add;++lb::changed;}
+    const auto r=deviceFn<PFN_vkCreateSampler>(d,"vkCreateSampler")(d,&copy,a,p);
+    try{const unsigned k=++lb::seen;
+        if(k<=64||(k&(k-1))==0)note("fork_sampler","\"n\":"+std::to_string(k)+",\"bias\":"+std::to_string(info->mipLodBias)+",\"added\":"+std::to_string(copy.mipLodBias-info->mipLodBias)+
+            ",\"aniso\":"+(info->anisotropyEnable?std::to_string(info->maxAnisotropy):std::string("0"))+",\"min\":"+std::to_string(int(info->minFilter))+",\"mip_mode\":"+std::to_string(int(info->mipmapMode))+
+            ",\"max_lod\":"+std::to_string(info->maxLod)+",\"changed_total\":"+std::to_string(lb::changed.load()));
+    }catch(...){}
+    return r;
+}
 static PFN_vkVoidFunction intercept(const char *name)
 {
     // clang-format off
@@ -1288,6 +1355,7 @@ static PFN_vkVoidFunction intercept(const char *name)
     MAP(vkCreateDevice, evrCreateDevice)
     MAP(vkDestroyDevice, evrDestroyDevice)
     MAP(vkCreateSwapchainKHR, evrCreateSwapchainKHR)
+    MAP(vkCreateSampler, evrForkCreateSampler)   // fork: fork/fork_lod_bias.hpp
     MAP(vkGetSwapchainImagesKHR, evrGetSwapchainImagesKHR)
     MAP(vkDestroySwapchainKHR, evrDestroySwapchainKHR)
     MAP(vkQueuePresentKHR, evrQueuePresentKHR)
@@ -1353,10 +1421,10 @@ extern "C" __declspec(dllexport) PFN_vkVoidFunction VKAPI_CALL evrGetDeviceProcA
     if ((!std::strcmp(n,"vkCmdDrawIndirectCount") || !std::strcmp(n,"vkCmdDrawIndexedIndirectCount") ||
          !std::strcmp(n,"vkCmdDrawIndirectCountKHR") || !std::strcmp(n,"vkCmdDrawIndexedIndirectCountKHR") || !std::strcmp(n,"vkBindBufferMemory2") || !std::strcmp(n,"vkBindBufferMemory2KHR") || !std::strcmp(n,"vkBindImageMemory2") || !std::strcmp(n,"vkBindImageMemory2KHR") || !std::strcmp(n, "vkCmdBeginRendering") || !std::strcmp(n, "vkCmdBeginRenderingKHR") ||
          !std::strcmp(n, "vkCmdEndRendering") || !std::strcmp(n, "vkCmdEndRenderingKHR") || !std::strcmp(n,"vkSetDebugUtilsObjectNameEXT") || !std::strcmp(n,"vkCmdPipelineBarrier2") || !std::strcmp(n,"vkCmdPipelineBarrier2KHR") || !std::strcmp(n,"vkQueueSubmit2") || !std::strcmp(n,"vkQueueSubmit2KHR") || !std::strcmp(n,"vkCmdDrawMeshTasksIndirectCountEXT") || !std::strcmp(n,"vkCmdDrawMeshTasksIndirectEXT") || !std::strcmp(n,"vkCmdDrawMeshTasksEXT")) &&
-        !deviceFn<PFN_vkVoidFunction>(d, n)) return nullptr;
+        !deviceFnUncached<PFN_vkVoidFunction>(d, n)) return nullptr;
     if (auto p = intercept(n))
         return p;
-    return deviceFn<PFN_vkVoidFunction>(d, n);
+    return deviceFnUncached<PFN_vkVoidFunction>(d, n);
 }
 extern "C" VKAPI_ATTR VkResult VKAPI_CALL
 vkNegotiateLoaderLayerInterfaceVersion(VkNegotiateLayerInterface *info)
@@ -1387,3 +1455,12 @@ extern "C" __declspec(dllexport) uint32_t evrWorldEpochCall(const epoch::Request
 extern "C" __declspec(dllexport) uint32_t evrArmExitProgress(uint32_t milliseconds) noexcept {return exitProgress::arm(milliseconds);}
 
 extern "C" __declspec(dllexport) uint32_t evrRegisterPresentRetirement(const diagnostic::PresentRetirementRequest* request) noexcept {return presentRetirement::install(request);}
+
+// fork 0.1.45, from momotori 0.9.28 (2026-12-03): the game's VulkanGraphicsDevice::destroyDevice lets the loader go, and the static
+// destruction of a session still held (its teardown faulted, native_xr_teardown_fault) would call Vulkan and OpenXR through
+// tables already destroyed. It is let go without its destructor; the process is ending or the library is not used again.
+BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID)
+{
+    if (reason == DLL_PROCESS_DETACH && liveNativeXr) static_cast<void>(liveNativeXr.release());
+    return TRUE;
+}

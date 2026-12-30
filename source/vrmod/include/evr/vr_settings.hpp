@@ -136,11 +136,11 @@ inline const std::vector<std::string>& fitViewNames(){static const std::vector<s
 enum class Style {Motion,PadFirst,PadThird};
 inline const std::vector<std::string>& styleNames(){static const std::vector<std::string> names{"Motion","PadFirst","PadThird"};return names;}
 constexpr int padTiltLow=0,padTiltHigh=90;
-struct Values {bool vr=false,online=true;double renderScale=.8;std::string dlss;double sharpness=.2;int keepLogs=8;bool alternateEyes=false;std::string giQuality;int eyeWarp=0;
+struct Values {bool vr=false,online=false;double renderScale=1.;std::string dlss;double sharpness=.2;int keepLogs=8;bool alternateEyes=false;std::string giQuality;int eyeWarp=0;
     bool realCrouch=true;int crouchDrop=30;int swingSpeed=100;bool armSwim=true;bool hitStop=true;bool uiAutoHide=true;bool menuRefresh=false;
     bool snapTurn=false;int snapTurnAngle=motion::snapAngleDefault;
     double afwRenderScale=0;std::string afwDlss;int afwPacing=0;
-    Style style=Style::Motion;bool padPitchLock=true;int padTilt=0;FitView fitView=FitView::Auto;};
+    Style style=Style::Motion;bool padPitchLock=false/* fork 0.1.60: Decoupled pitch off by default (headset feedback 2026-12-27) */;int padTilt=0;FitView fitView=FitView::Auto;};
 inline bool padStyle(const Values& v){return v.style!=Style::Motion;}
 constexpr int swingSpeedLow=50,swingSpeedHigh=150,swingSpeedStep=5;
 inline int clampSwingSpeed(int percent){
@@ -153,7 +153,7 @@ inline Values read(const std::string& ini){
     const auto flag=[&](const char* section,const char* key,bool fallback){const auto v=get(ini,section,key);return v=="1"?true:v=="0"?false:fallback;};
     const auto number=[&](const char* section,const char* key,double fallback,double low,double high){const auto v=get(ini,section,key);
         char* end=nullptr;const double x=std::strtod(v.c_str(),&end);return !v.empty()&&end&&!*end&&std::isfinite(x)&&x>=low&&x<=high?x:fallback;};
-    out.vr=flag("Mode","VR",d.vr);out.online=flag("Online","Sync",d.online);out.alternateEyes=flag("Picture","AlternateEyes",d.alternateEyes);out.eyeWarp=int(number("Picture","EyeWarp",d.eyeWarp,0.,2.));
+    out.vr=flag("Mode","VR",d.vr);out.online=flag("Online","Sync",d.online);out.alternateEyes=flag("Picture","AlternateEyes",d.alternateEyes);out.eyeWarp=int(number("Picture","EyeWarp",d.eyeWarp,0.,3.));/* fork (scubasteve2365): 3 = mode 3 */
     out.renderScale=number("Picture","RenderScale",d.renderScale,.25,2.);out.sharpness=number("Picture","Sharpness",d.sharpness,0.,1.);
     out.keepLogs=int(number("Log","Keep",d.keepLogs,0.,100.));
     out.realCrouch=flag("Body","RealCrouch",d.realCrouch);out.crouchDrop=int(number("Body","CrouchDrop",d.crouchDrop,10.,50.));
@@ -165,7 +165,8 @@ inline Values read(const std::string& ini){
     out.afwRenderScale=number("Picture","AfwRenderScale",0.,.25,2.);if(get(ini,"Picture","AfwRenderScale")=="0")out.afwRenderScale=0;
     {const auto m=get(ini,"Picture","AfwDlss");for(const auto& known:dlssModes())if(sameText(known,m))out.afwDlss=known;}
     out.afwPacing=int(number("Picture","AfwPacing",d.afwPacing,0.,2.));
-    {const auto st=get(ini,"Mode","Style");for(size_t i=0;i<styleNames().size();++i)if(sameText(styleNames()[i],st))out.style=Style(i);}
+    {const auto st=get(ini,"Mode","Style");for(size_t i=0;i<styleNames().size();++i)if(sameText(styleNames()[i],st))out.style=Style(i);
+     if(out.style==Style::PadFirst)out.style=Style::PadThird;}   // fork 1.0.0: third person only for now, a saved PadFirst starts in third person
     out.padPitchLock=flag("Pad","PitchLock",d.padPitchLock);out.padTilt=int(std::lround(number("Pad","Tilt",d.padTilt,padTiltLow,padTiltHigh)));
     {const auto fv=get(ini,"Picture","FitView");
      if(sameText(fv,"Fit")||sameText(fv,"ALVR")||sameText(fv,"On"))out.fitView=FitView::Fit;

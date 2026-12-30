@@ -2,6 +2,7 @@
 #include <evr/menu_pointer.hpp>
 #include <evr/screen_keys.hpp>
 #include <evr/tiny_text.hpp>
+#include "../fork/fork_loading_panel.hpp"   // fork (scubasteve2365) 0.1.46: "VR initializing" panel
 // The game's picture on a plate in the headset, from the first frames the game presents (user, 2026-10-14: "from the
 // start, consistently operable in VR is a must"; "the first menu does not have to be 2D - whichever is simpler and
 // leads on smoothly"; before: "nothing in the headset for 30 seconds after entering, and the menu on the monitor, will
@@ -34,7 +35,8 @@ struct State {
     std::array<Slot,3> slots{};uint32_t next=0;
     VkCommandPool pool{};VkCommandBuffer cmd{};VkFence fence{};  // the copy onto the plate
     VkBuffer dot{};VkDeviceMemory dotMemory{};uint8_t* dotBytes=nullptr;int dotLook=-1;
-    VkBuffer text{};VkDeviceMemory textMemory{};uint32_t textWidth=0,textHeight=0;   // "VR Now Loading..." as pixels
+    VkBuffer text{};VkDeviceMemory textMemory{};uint32_t textWidth=0,textHeight=0;   // fork 0.1.46: the "VR initializing" panel as pixels (fork_loading_panel.hpp)
+    VkBuffer bar{};VkDeviceMemory barMemory{};evr::fork::loading::Picture loadingGeometry{};uint64_t loadingNow=0;   // fork 0.1.46: its sweeping bar
     VkBuffer notice{};VkDeviceMemory noticeMemory{};uint32_t noticeWidth=0,noticeHeight=0;   // "MOD Update" (mod_update_check.hpp)
     bool failed=false,formatTold=false,threadTold=false;unsigned failures=0;uint64_t frames=0,saves=0,worldPlates=0;
     bool plateSet=false;Pose origin=identityPose();evr::screen::Recentre recentre;evr::screen::Level level;uint64_t lastFrameTick=0;
@@ -114,13 +116,14 @@ inline void release() noexcept {
         if(state.fence)v.vkDestroyFence(v.device,state.fence,nullptr);if(state.pool)v.vkDestroyCommandPool(v.device,state.pool,nullptr);
         if(state.dotBytes)v.vkUnmapMemory(v.device,state.dotMemory);if(state.dot)v.vkDestroyBuffer(v.device,state.dot,nullptr);if(state.dotMemory)v.vkFreeMemory(v.device,state.dotMemory,nullptr);
         if(state.text)v.vkDestroyBuffer(v.device,state.text,nullptr);if(state.textMemory)v.vkFreeMemory(v.device,state.textMemory,nullptr);
+        if(state.bar)v.vkDestroyBuffer(v.device,state.bar,nullptr);if(state.barMemory)v.vkFreeMemory(v.device,state.barMemory,nullptr);
         if(state.notice)v.vkDestroyBuffer(v.device,state.notice,nullptr);if(state.noticeMemory)v.vkFreeMemory(v.device,state.noticeMemory,nullptr);
         if(state.saved)v.vkDestroyImage(v.device,state.saved,nullptr);if(state.savedMemory)v.vkFreeMemory(v.device,state.savedMemory,nullptr);
         note("screen_xr_released","\"frames\":"+std::to_string(state.frames)+",\"world_frames_with_the_plate\":"+std::to_string(state.worldPlates)+",\"pictures_saved\":"+std::to_string(state.saves));
     }catch(...){}
     state.v=nullptr;state.device={};state.saved={};state.savedMemory={};state.written=false;state.width=state.height=0;state.fence={};state.pool={};state.cmd={};
     state.dot={};state.dotMemory={};state.dotBytes=nullptr;state.dotLook=-1;state.plateSet=false;
-    state.text={};state.textMemory={};state.textWidth=state.textHeight=0;
+    state.text={};state.textMemory={};state.textWidth=state.textHeight=0;state.bar={};state.barMemory={};state.loadingGeometry={};
     state.notice={};state.noticeMemory={};state.noticeWidth=state.noticeHeight=0;
 }
 inline void ensure(LiveNativeXr& live,const SwapData& swap){
@@ -149,16 +152,22 @@ inline void ensure(LiveNativeXr& live,const SwapData& swap){
     vkCheck(v.vkCreateBuffer(v.device,&b,nullptr,&state.dot),"screen pointer buffer");VkMemoryRequirements breq{};v.vkGetBufferMemoryRequirements(v.device,state.dot,&breq);
     state.dotMemory=v.allocate(breq,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);vkCheck(v.vkBindBufferMemory(v.device,state.dot,state.dotMemory,0),"screen pointer memory");
     void* mapped=nullptr;vkCheck(v.vkMapMemory(v.device,state.dotMemory,0,VK_WHOLE_SIZE,0,&mapped),"screen pointer map");state.dotBytes=static_cast<uint8_t*>(mapped);state.dotLook=-1;
-    // "VR Now Loading...": white on a dark band, about 1/22 of the picture high, shown while a world's eyes warm up.
-    {const uint32_t scale=std::max<uint32_t>(2,swap.height/180);
-     const auto picture=evr::text::render("VR Now Loading...",scale,scale*3,{245,245,245,255},{18,18,18,255});
+    // Fork 0.1.46 (headset feedback 2026-12-03): "VR initializing" in the mod menu's style (fork_loading_panel.hpp), an eighth of the
+    // picture high, shown while a world's eyes warm up; was momotori's "VR Now Loading..." (evr::text::render).
+    {auto picture=evr::fork::loading::draw(swap.width,swap.height);
+     auto upload=[&](const std::vector<uint8_t>& pixels,VkBuffer& buffer,VkDeviceMemory& memory,const char* what){
+        VkBufferCreateInfo t{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};t.size=pixels.size();t.usage=VK_BUFFER_USAGE_TRANSFER_SRC_BIT;t.sharingMode=VK_SHARING_MODE_EXCLUSIVE;
+        vkCheck(v.vkCreateBuffer(v.device,&t,nullptr,&buffer),what);VkMemoryRequirements treq{};v.vkGetBufferMemoryRequirements(v.device,buffer,&treq);
+        memory=v.allocate(treq,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);vkCheck(v.vkBindBufferMemory(v.device,buffer,memory,0),what);
+        void* bytes=nullptr;vkCheck(v.vkMapMemory(v.device,memory,0,VK_WHOLE_SIZE,0,&bytes),what);
+        std::memcpy(bytes,pixels.data(),pixels.size());v.vkUnmapMemory(v.device,memory);};
      if(picture.width&&picture.width<=swap.width&&picture.height<=swap.height){
-        VkBufferCreateInfo t{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};t.size=picture.rgba.size();t.usage=VK_BUFFER_USAGE_TRANSFER_SRC_BIT;t.sharingMode=VK_SHARING_MODE_EXCLUSIVE;
-        vkCheck(v.vkCreateBuffer(v.device,&t,nullptr,&state.text),"screen text buffer");VkMemoryRequirements treq{};v.vkGetBufferMemoryRequirements(v.device,state.text,&treq);
-        state.textMemory=v.allocate(treq,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);vkCheck(v.vkBindBufferMemory(v.device,state.text,state.textMemory,0),"screen text memory");
-        void* bytes=nullptr;vkCheck(v.vkMapMemory(v.device,state.textMemory,0,VK_WHOLE_SIZE,0,&bytes),"screen text map");
-        std::memcpy(bytes,picture.rgba.data(),picture.rgba.size());v.vkUnmapMemory(v.device,state.textMemory);
-        state.textWidth=picture.width;state.textHeight=picture.height;}}
+        upload(picture.rgba,state.text,state.textMemory,"screen loading panel");
+        state.textWidth=picture.width;state.textHeight=picture.height;
+        if(!picture.bar.empty()&&picture.trackX+picture.trackW<=picture.width&&picture.trackY+picture.trackH<=picture.height)
+            upload(picture.bar,state.bar,state.barMemory,"screen loading bar");
+        picture.rgba.clear();picture.rgba.shrink_to_fit();picture.bar.clear();picture.bar.shrink_to_fit();
+        state.loadingGeometry=std::move(picture);}}
     // "MOD Update" (user 2026-10-19: "white letters, not standing out too much, a size that keeps the mood, blinking slowly,
     // like 'VR Loading...'"): the same white on a dark band, three quarters of its size.
     {const uint32_t scale=std::max<uint32_t>(2,swap.height/240);
@@ -205,7 +214,8 @@ struct Mark {bool shown=false;int x=0,y=0,look=0;};   // the pointer's place in 
 // picture from before: the game's own view is then the first-person camera inside the player's body (game start
 // 20261014-115547, screen-plate-world). "VR Now Loading..." blinks near the lower edge (half a second on, half off)
 // to show that it goes on - the walking green block until 2026-10-14 (user: "make it a blinking VR Now Loading...").
-inline bool loadingShown(uint64_t now){return state.text&&(now/500)%2==0;}
+// Fork 0.1.46: the panel stays up the whole time; its gold bar sweeps instead of the words blinking.
+inline bool loadingShown(uint64_t now){state.loadingNow=now;return state.text!=VK_NULL_HANDLE;}
 // The saved picture onto the plate's image, the pointer's mark over it; done before the frame is handed over.
 // The main menu's "MOD Update" (screen frames only - not over a world's warm-up - while a newer mod is out, blinking
 // slowly: include/evr/mod_update.hpp), above the menu's "Play" (user 2026-10-19 after the first picture: "blink it above
@@ -235,7 +245,12 @@ inline void copyToPlate(OpenXrClient& xr,uint32_t index,const Mark& mark,bool lo
     if(loading&&state.text&&state.textWidth<=state.width&&state.textHeight<=state.height){
         const int x0=int(state.width-state.textWidth)/2,y0=std::clamp(int(state.height)-int(state.height)/12-int(state.textHeight)/2,0,int(state.height-state.textHeight));
         VkBufferImageCopy region{};region.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};region.imageOffset={x0,y0,0};region.imageExtent={state.textWidth,state.textHeight,1};
-        state.copyBufferToImage(state.cmd,state.text,target,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&region);}
+        state.copyBufferToImage(state.cmd,state.text,target,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&region);
+        const auto& g=state.loadingGeometry;
+        if(state.bar&&g.barW&&g.trackH){
+            VkBufferImageCopy bar{};bar.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};
+            bar.imageOffset={x0+int(g.trackX+evr::fork::loading::barOffset(g,state.loadingNow)),y0+int(g.trackY),0};bar.imageExtent={g.barW,g.trackH,1};
+            state.copyBufferToImage(state.cmd,state.bar,target,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&bar);}}
     if(notice&&state.notice&&state.noticeWidth<=state.width&&state.noticeHeight<=state.height){
         const float unit=float(state.height)/1080.f;
         const int x0=std::clamp(int(510.f*unit)-int(state.noticeWidth)/2,0,int(state.width-state.noticeWidth)),y0=std::clamp(int(415.f*unit)-int(state.noticeHeight)/2,0,int(state.height-state.noticeHeight));
@@ -435,7 +450,7 @@ inline void present(VkQueue queue,const VkPresentInfoKHR* p,VkPresentInfoKHR& re
             if(!preflight){state.failed=true;note("screen_xr_failed","\"where\":\"session\",\"reason\":\"OpenXR was not prepared for this instance\"");return;}
             const auto gpu=preflight->runtimeGpu(dd.instance);
             const int made=createLiveNativeXr(dd.instance,gpu,dd.device,dd.fixtureBinding->queueFamily,eyeScale(),diagnostic::maximumNativeDiagnosticFrames);
-            if(made||!liveNativeXr){state.failed=true;note("screen_xr_failed","\"where\":\"session\",\"result\":"+std::to_string(made));return;}
+            if(made||!liveNativeXr){state.failed=true;note("screen_xr_failed","\"where\":\"session\",\"result\":"+std::to_string(made));::evr::fork::vrfailed::report("the headset session could not be made (result "+std::to_string(made)+")");return;}   // fork: VR DID NOT START
             liveNativeXr->log->event("screen_xr_session","\"eye_scale\":"+std::to_string(eyeScale())+",\"present\":"+std::to_string(presents.load())+",\"thread\":"+std::to_string(GetCurrentThreadId()));
         }
         auto& live=*liveNativeXr;
@@ -455,6 +470,7 @@ inline void present(VkQueue queue,const VkPresentInfoKHR* p,VkPresentInfoKHR& re
     }catch(const std::exception& e){
         if(++state.failures<=5)note("screen_xr_failed","\"where\":\"present\",\"reason\":"+jsonString(e.what()));
         if(state.failures>=5||!liveNativeXr)state.failed=true;   // no session could be made: not tried on every present
+        if(!liveNativeXr)::evr::fork::vrfailed::report(std::string("the headset session could not be made: ")+e.what());   // fork: VR DID NOT START
         try{if(liveNativeXr&&liveNativeXr->xr&&liveNativeXr->xr->hasPendingFrame())liveNativeXr->xr->abortFrame("screen_frame_failure");}catch(...){}
     }
 }

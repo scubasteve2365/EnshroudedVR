@@ -1,3 +1,8 @@
+#include "../fork/fork_await_diag.hpp"   // fork (scubasteve2365): what the render call is handed while waiting
+#include "../fork/fork_alt_env.hpp"   // fork (scubasteve2365): mode 3 switches
+#include "../fork/fork_auto_recenter.hpp"   // fork (scubasteve2365): R5
+#include "../fork/fork_game_speed.hpp"   // fork (scubasteve2365): game speed log
+#include "../fork/fork_lab_hitch.hpp"   // fork (scubasteve2365) 0.1.64 lab: a late frame on request
 #include <functional>
 #include <unordered_set>
 #include <algorithm>
@@ -154,13 +159,13 @@ namespace {
 // 107830 / 107570 (d4170 / d3ef0 / d3bf0), the owner's factory f2cb0 (c11c0) and configure f1b90 (c02a0).
 namespace layout {
 constexpr size_t viewBytes=0x1140;           // 0xbc0
-constexpr size_t ownerBytes=0xf8;            // 0xd0  (the render scene's owner: View+0)
+constexpr size_t ownerBytes=0x100;   // fork 0.1.44, build 27063612: 0xf8 -> 0x100 (fork_owner_dump: 8 more bytes of settings before the scene)            // 0xd0  (the render scene's owner: View+0)
 constexpr size_t parameterBytes=0x600;       // 0x400 (the render camera arguments; 1.0 reads them up to +0x41e)
 constexpr size_t sceneRenderer=0x18;         // 0x8
 constexpr size_t sceneView=0x40;             // 0x28  (the selected View: the render back-pointer)
 constexpr size_t sceneVfx=0x950;             // 0x908 (the VFX scene)
 constexpr size_t vfxSceneView=0x80;          // the VFX View lives inside the VFX scene (the old one pointed at it: +0xe0)
-constexpr size_t viewConfig=0xc4;            // 0x7c  (the factory's config +8..+0x1c, 20 bytes; the old one 17)
+constexpr size_t viewConfig=0xd0;   // fork 0.1.44, build 27063612: 0xc4 -> 0xd0 (the View head 0x30..0xf0 grew by 0xc: factory 0x106d40, constructor 0xfdb10) // 0x7c  (the factory's config +8..+0x1c, 20 bytes; the old one 17)
 constexpr size_t viewSelf=0x240,viewSelfTarget=0x268; // 0x150 -> 0x178
 constexpr size_t viewSerial=0x8c8;           // 0x660
 constexpr size_t viewCamera=0x8d0;           // 0x668 (the camera record: the pose 0x38 bytes, then the projection)
@@ -181,12 +186,12 @@ constexpr size_t viewHistoryValid=0x1110;    // 0xb90
 constexpr size_t viewPost=0x1120;            // 0xba0
 constexpr size_t viewDepthOfField=0x1130;    // 0xbb0
 // The owner (0xf8): the settings that configure (f1b90) takes are +0x10..+0x94 (0x84 bytes; the old ones 0x60).
-constexpr size_t ownerSettings=0x10,ownerSettingsBytes=0x84;
+constexpr size_t ownerSettings=0x10,ownerSettingsBytes=0x90;   // fork 0.1.45: 0x90 (momotori 0.9.28: the configure 0xf4fa0 reads [settings+0..0x90]; 0.1.44 had 0x8c)
 constexpr size_t ownerWidth=0x1c,ownerHeight=0x20,ownerRenderScale=0x24; // 0x18, 0x1c, 0x20
-constexpr size_t ownerScene=0x98,ownerView=0xa0;                          // 0x70, 0x78
-constexpr size_t ownerPools=0xa8;            // 0x80 (four pool ids; the feature and resolution pools are the 3rd and 4th)
-constexpr size_t ownerMarker=0xd8,ownerFeatureGroup=0xe0;                 // 0xb0, 0xb8
-constexpr size_t ownerResolution=0xe8,ownerResolutionGroup=0xf0;          // 0xc0, 0xc8
+constexpr size_t ownerScene=0xa0,ownerView=0xa8;   // fork 0.1.44, build 27063612: +8 (width / height / scale unchanged at 0x1c / 0x20 / 0x24)                          // 0x70, 0x78
+constexpr size_t ownerPools=0xb0;   // fork 0.1.44: +8            // 0x80 (four pool ids; the feature and resolution pools are the 3rd and 4th)
+constexpr size_t ownerMarker=0xe0,ownerFeatureGroup=0xe8;   // fork 0.1.44: +8                 // 0xb0, 0xb8
+constexpr size_t ownerResolution=0xf0,ownerResolutionGroup=0xf8;   // fork 0.1.44: +8          // 0xc0, 0xc8
 // The renderer (scene+0x18).
 constexpr size_t rendererMemory=0x160;       // 0x50
 constexpr size_t rendererGraphics=0x120;     // 0x10
@@ -204,11 +209,11 @@ constexpr size_t graphCapacity=0x198;        // 0x88
 constexpr size_t graphFreeCount=0x238;       // 0xe0
 // The graphics backend (graphics+0x278): the Vulkan handles (the dump of game-20261016-040701: the layer's own
 // instance and device handles sit there; the physical device is the loader's).
-constexpr size_t backendInstance=0x778,backendPhysical=0x780,backendDevice=0x788; // 0x2c8, 0x2d0, 0x2d8
+constexpr size_t backendInstance=0x788,backendPhysical=0x790,backendDevice=0x798;   // fork 0.1.44, build 27063612: +0x10 (the instance was read as the device: layer create_device against game_session_queue_lease) // 0x2c8, 0x2d0, 0x2d8
 // The device context {device, physical, -, platform} (backend+0x1100 before 1.0): the dump of game-20261016-041440 has
 // the device at +0x788, +0x15e8 and +0x1e28, the physical device at +0x780, +0x15f0 and +0x1e20.
-constexpr size_t backendContext=0x15e8;
-constexpr size_t platformQueues=0xdd0,platformQueueCount=0xdd8; // 0xd98, 0xda0 (0xfe51c0 against 0xdfc530)
+constexpr size_t backendContext=0x1600;   // fork 0.1.44, build 27063612: 0x15e8 -> 0x1600 (device, physical device and the queue platform at +0x18 found live: fork_backend_layout / fork_backend_platform)
+constexpr size_t platformQueues=0xdd8,platformQueueCount=0xde0;   // fork 0.1.44, build 27063612: +8 (0xdd0 / 0xdd8 before) // 0xd98, 0xda0 (0xfe51c0 against 0xdfc530)
 // The Scene's model objects (the table at scene+0x1b0, stride 0x1b0 as before). Their head (placement, +0..+0x6f) is
 // unchanged; from +0xe8 the fields are 0x10 later (equipment-models/ of Mock runs game-20261015-202041 and
 // game-20261016-061640 side by side: the chest's two pointers 0x360 apart at +0xe8/+0xf0 -> +0xf8/+0x100, the hands'
@@ -252,7 +257,8 @@ using Create = void *(__fastcall *)(void *,const void *);
 using Destroy = void (__fastcall *)(void *);
 using Wait = bool (__fastcall *)(void *,int64_t);
 Render original=nullptr;
-uintptr_t baseAddress=0;
+evr::GameBase baseAddress;   // fork Stage B: base+rva and address-base go through the code map (include/evr/code_map.hpp)
+inline uint8_t* gameAt(uintptr_t rva){return reinterpret_cast<uint8_t*>(baseAddress+rva);}   // fork Stage B: a known-build RVA in the running exe
 Log *logFile=nullptr;
 std::atomic<bool> started{false},active{false},claimed{false},done{false};
 std::atomic<unsigned> resultCode{4};
@@ -328,8 +334,19 @@ unsigned desktopCompareSequence=0;
 // menu tests after desktop skip has started at 120 pairs).
 uint32_t controllerFixtureArmPair=30;
 constexpr uint32_t desktopSkipWarmupPairs=120;
-constexpr uintptr_t emptyRenderResultRva=0x13d6650;
+constexpr uintptr_t emptyRenderResultRva=0x14066d0;
 uint64_t desktopSkipCandidates=0,desktopSkipped=0,desktopRendered=0;
+// fork 0.1.54 lab (headset feedback 2026-12-24: lamp light differs between the eyes in Rebuilt Stereo, find the cause): the original View's
+// refresh frame comes 1 frame in desktopSkipEvery (30, even) and the eyes alternate, so it shares a frame with the same eye every
+// time until the count slips. forkRefreshEye: -1 as it falls, 0 only on left-eye frames, 1 only on right-eye frames, 2 no refresh
+// frames, 3 the refresh frame draws both eyes, 4 left and right in turn. refreshStats: which eyes the refresh frames met.
+inline std::atomic<int> forkRefreshEye{-1};
+inline std::atomic<int> forkEyeRepeat{0},forkBurstDelay{0};inline int forkBurstPending=0,forkBurstPendingFrames=0;   // fork 0.1.70 lab: eye_repeat (every N single eye frames the same eye is drawn twice, so each eye changes between odd and even game frames), burst_delay (the both eyes burst of teleport_reset starts N frames late)
+inline std::atomic<int> forkFixedEye{0};   // fork 0.1.67 lab: Rebuilt Stereo draws the same eye every frame (1 left, 2 right), the other is always rebuilt; 0: alternate
+namespace refreshStats {inline std::atomic<uint64_t> byMask[4]{};inline std::atomic<uint64_t> lastFrame{0},slips{0};inline std::atomic<uint32_t> lastMask{0};
+// kinds: what can move the refresh frame to the other eye. 0 postponed in the air, 1 held for a game menu, 2 piece-detail
+// refresh frames, 3 loading starts, 4 both-eye frames in Rebuilt (jump burst, warm-up), 5 postponed by the lab switch.
+inline std::atomic<uint64_t> kinds[6]{};}
 // Opt-in desktop discard (world-desktop-discard.txt): the original View renders normally (shared updates, VFX
 // simulation, borrowed lights/particles stay intact) but its result is replaced by the empty result, so c3ab7 does
 // not consume the desktop image. Measures whether the frame graph drops the unconsumed desktop passes.
@@ -419,7 +436,7 @@ namespace fogProjection { void convert(void*,const void*,uintptr_t) noexcept; }
 void* __fastcall convertEyeProjection(void* output,const void* camera,float aspect){
     const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
     auto result=originalProjection(output,camera,aspect);
-    if(eyeProjection&&caller==baseAddress+0x12d353){std::memcpy(output,eyeProjection->bytes.data(),80);++projectionCalls;}
+    if(eyeProjection&&caller==baseAddress+0x12ecf6){std::memcpy(output,eyeProjection->bytes.data(),80);++projectionCalls;}
     fogProjection::convert(output,camera,caller);
     return result;
 }
@@ -507,14 +524,17 @@ bool awaitRenderCallbacks() noexcept {
     }
     return true;
 }
-constexpr uintptr_t renderRva=0x12c3b0;
+constexpr uintptr_t renderRva=0x12dd40;
 // Bit 15 is native FSR3. Its resolution object at View+9b8 is individually
 // constructed by 52960 and destroyed by 537b0, like the per-View DLSS context.
 // 1.0 (2026-10-16): the world View carries bits 6 and 16 as well (the creation log names OcclusionCulling, Shadows, Vfx,
 // Fog, Bloom, Sdf, DetailScattering, Gi, GrassMovement, DynamicHeightmap, ContactShadows2, Fsr3, StochasticScreenSpace-
 // Reflections, ManyLightsShadows, GpuBvh, SnowDisplacement, Water, BrickRenderer, FrostedGlass, WorldSdf); the game's own
 // feature setup (0x103a20) allocates for the mask, so they are accepted - which bit is which is not yet pinned down.
-constexpr uint32_t worldKnownFeatures=0x1cfa7ffu;
+// fork (scubasteve2365) 1.0.0: bit 14 is the game's FXAA. A world loaded with it was never taken (VR did not start). The eyes are
+// made without it (eyeFeatures), as the eyes of a world loaded with no anti-aliasing.
+constexpr uint32_t fxaaFeature=0x4000u;
+constexpr uint32_t worldKnownFeatures=0x1cfa7ffu|fxaaFeature;
 constexpr const char *renderPattern="4C 89 4C 24 20 4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 48 8D AC";
 template<class T> T read(uintptr_t address) {
     T value{}; SIZE_T count=0;
@@ -527,12 +547,12 @@ std::string hex(uintptr_t value) { std::ostringstream out; out<<"\"0x"<<std::hex
 struct DofScope {
     uintptr_t view=0;uint8_t saved=0;
     DofScope(uintptr_t v,bool off){
-        if(!off||!read<uintptr_t>(v+layout::viewDepthOfField))return;saved=read<uint8_t>(v+0x6c);if(!saved)return;
-        view=v;*reinterpret_cast<uint8_t*>(v+0x6c)=0;
+        if(!off||!read<uintptr_t>(v+layout::viewDepthOfField))return;saved=read<uint8_t>(v+0x78);if(!saved)return;
+        view=v;*reinterpret_cast<uint8_t*>(v+0x78)=0;   // fork 0.1.44, build 27063612: View+0x6c -> +0x78 (the head grew by 0xc)
         if(++dofSuppressed<=3||dofSuppressed%1000==0)
             logFile->event("vr_depth_of_field_suppressed","\"frames\":"+std::to_string(dofSuppressed)+",\"flag\":"+std::to_string(saved));
     }
-    ~DofScope(){if(view)*reinterpret_cast<uint8_t*>(view+0x6c)=saved;}
+    ~DofScope(){if(view)*reinterpret_cast<uint8_t*>(view+0x78)=saved;}
     DofScope(const DofScope&)=delete;DofScope& operator=(const DofScope&)=delete;
 };
 struct VfxTakeoverScope {
@@ -609,6 +629,7 @@ const bool cameraTurnWired=[]{controllerUiFixture::cameraTurn=[]{controllerUiFix
 #include "equipment_observer.hpp"
 #include "culling_history_bridge.hpp"
 bool finishEyeCpuTasks(uintptr_t scene,unsigned milliseconds=100);
+namespace forkAfterLoading{inline void tasks(bool complete,unsigned s0,unsigned s1,unsigned polls,long long us) noexcept;}   // fork 0.1.69 (fork/fork_after_loading.hpp)
 #include "weapon_grip_preview.hpp"
 #include "motion_visual_bridge.hpp"
 #include "motion_hand_visual.hpp"
@@ -688,6 +709,7 @@ inline void apply(float r,float g,float b,float a){
 }
 // HUD auto-hide (include/evr/hud_fade.hpp, user 2026-10-12): the kind of screen the game shows goes to the layer once
 // per eye pair (evrSetUiHud); the layer fades the HUD outside the middle of the UI image.
+inline bool forkScaledMotion(){static const bool on=[]{char v[4]{};return !(GetEnvironmentVariableA("EVR_FORK_SCALED_MOTION",v,sizeof v)==1&&v[0]=='0');}();return on;}   // fork 2026-11-16: world motion and stale pose at any World scale (=0: momotori's, == 1 only)
 namespace uiHudBridge {
 using SetFn=int(*)(int);
 inline bool requested=false,resolved=false;inline SetFn set=nullptr;inline int last=-1;
@@ -964,15 +986,15 @@ void configureControllerFixture(const std::filesystem::path& path,unsigned durat
             if(!flag||!flag.eof()||(value!="EVR_CONTROLLER_NEUTRAL_1"&&!controllerUiFixture::menuRequested&&!controllerUiFixture::motionRequested&&!controllerUiFixture::attackRequested&&!controllerUiFixture::motionAttackRequested&&!controllerUiFixture::gestureRequested&&!controllerUiFixture::equipmentRequested&&!controllerUiFixture::guardRequested&&!controllerUiFixture::liveRequested)||duration<((controllerUiFixture::motionRequested||controllerUiFixture::attackRequested)?20u:controllerUiFixture::tabsRequested?30u:controllerUiFixture::menuRequested?15u:10u))throw std::runtime_error("invalid controller fixture");
             for(const auto& check:std::array<std::pair<uintptr_t,const char*>,3>{{
                 // 1.0: the rescan's prologue was compiled differently; the store of the rescan flag ([[rcx+48]+28] = 1) is the same.
-                {0xfb83f0,"40 55 56 57 48 8D 6C 24 B9 48 81 EC 00 01 00 00"},
-                {0xfb8cf5,"48 8B 41 48 C6 40 28 01 B0 01"},
-                {0xfb069b,"80 79 28 00 48 8B E9"}}}){
+                {0xfdc4c0,"40 55 56 57 48 8D 6C 24 B9 48 81 EC 00 01 00 00 0F B6 02 48"},
+                {0xfdcdc5,"48 8B 41 48 C6 40 28 01 B0 01"},
+                {0xfd476b,"80 79 28 00 48 8B E9"}}}){
                 const auto bytes=parsePattern(check.second);
                 if(scan(reinterpret_cast<const uint8_t*>(baseAddress+check.first),bytes.size(),bytes)!=std::vector<size_t>{0})
                     throw std::runtime_error("native hotplug/rescan signature differs");
             }
-            /* 1.0: the table is at 0xfb8d18 (the matcher took 0xfa01b9) */ if(read<uint32_t>(baseAddress+0xfb8d18+15*4)!=0xfb8cf5)throw std::runtime_error("native hotplug event20 dispatch changed");
-            controllerUiFixture::nativeDeviceEvent=reinterpret_cast<controllerUiFixture::RescanFn>(baseAddress+0xfb83f0);
+            /* fork 0.1.45: the table is at 0xfdcde8 in build 27234833 (0xfdcab8 in 27093864, 0xfdc228 in 27063612, momotori 0.9.28; 0.1.44 read one byte before) */ if(read<uint32_t>(baseAddress+0xfdcde8+15*4)!=0xfdcdc5)throw std::runtime_error("native hotplug event20 dispatch changed");
+            controllerUiFixture::nativeDeviceEvent=reinterpret_cast<controllerUiFixture::RescanFn>(baseAddress+0xfdc4c0);
         }
 
     controllerUiFixture::armed=!world;
@@ -1002,13 +1024,14 @@ void configureControllerFixture(const std::filesystem::path& path,unsigned durat
 // (game-20261014-211053: the eye's own update moved it 2 % in one step). So the right eye's update itself is followed
 // by the left eye's state of this frame: both eyes draw with one exposure. 962760 is called at fa1ef only, a large
 // function (its callers load their registers again). EVR_SHARE_EXPOSURE=0 leaves each eye its own.
+inline std::atomic<int> forkPostShare{0};   // fork 0.1.74 lab
 namespace eyeExposure {
 // 1.0: the update takes a fifth (stack) argument (the call at 0x12c82a); a four-argument detour crashed the game inside
 // it (Mock game-20261016-043950, access violation at 0xa4c5cc).
 using Update=uint64_t(__fastcall*)(void*,void*,void*,void*,void*);
 inline Update original=nullptr;inline bool enabled=false;
 inline std::atomic<uintptr_t> source{0},target{0};inline std::atomic<uint64_t> shared{0};inline std::atomic<bool> failed{false};
-constexpr uintptr_t rva=0xa5afc0,caller=0x12ed9f;
+constexpr uintptr_t rva=0xa61e80,caller=0x13073f;
 constexpr const char* pattern="48 8B C4 57 48 81 EC D0 00 00 00 80 B9 60 04 00 00 00";
 // 1.0 (Hotfix 1.0.0.1, 0xa4c450 against June's 0x962760): the result is eight values from +0x3c - the exposure (+0x3c,
 // and +0x40, the same value when the game adapts), its inverse +0x44, +0x48..+0x50 (written before), and the previous
@@ -1020,7 +1043,11 @@ uint64_t __fastcall update(void* post,void* b,void* c,void* d,void* e){
     if(to&&from&&reinterpret_cast<uintptr_t>(post)==to&&reinterpret_cast<uintptr_t>(_ReturnAddress())==baseAddress+caller){
         std::array<float,stateFloats> left{},right{};std::memcpy(left.data(),reinterpret_cast<void*>(from+stateAt),sizeof left);std::memcpy(right.data(),reinterpret_cast<void*>(to+stateAt),sizeof right);
         bool sane=std::isfinite(left[0])&&left[0]>0;for(const float v:left)sane=sane&&std::isfinite(v);
-        if(sane){std::memcpy(reinterpret_cast<void*>(to+stateAt),left.data(),sizeof left);++shared;}
+        if(sane){std::memcpy(reinterpret_cast<void*>(to+stateAt),left.data(),sizeof left);++shared;
+            // fork 0.1.74 lab (request post_share=1): the post passes 0xa63d00 and 0xa62d60 also read the object's measured
+            // luminances +0x24 / +0x28 and the strength +0x510, which each eye makes from its own histogram readback.
+            if(const int ps=forkPostShare.load()){std::memcpy(reinterpret_cast<void*>(to+0x24),reinterpret_cast<void*>(from+0x24),8);std::memcpy(reinterpret_cast<void*>(to+0x510),reinterpret_cast<void*>(from+0x510),4);
+                if(ps&2){std::memcpy(reinterpret_cast<void*>(to+0x2c),reinterpret_cast<void*>(from+0x2c),4);std::memcpy(reinterpret_cast<void*>(to+0x34),reinterpret_cast<void*>(from+0x34),8);}}}   // 0.1.75 lab: 2 = the adapted values too
         const auto n=shared.load();
         if(n<=4||n%600==0||!sane)try{std::ostringstream f;f<<std::setprecision(6)<<"\"shared\":"<<(sane?"true":"false")<<",\"frames\":"<<n
             <<",\"left\":["<<left[0]<<','<<left[2]<<','<<left[6]<<"],\"right_own\":["<<right[0]<<','<<right[2]<<','<<right[6]<<']';
@@ -1125,13 +1152,13 @@ bool finishEyeCpuTasks(uintptr_t scene,unsigned milliseconds){
     // game the same way (0x1faa40, 0x1fdcb1) and is left to it too. The two per-View collectors stay (the selected View's
     // own streaming and fog), with the status read where the game reads it: the byte the returned pointer points at.
     constexpr std::array<Collector,2> collectors{{
-        {0x1e1ba0,layout::viewStreaming,true},{0x1bc810,layout::viewFog,true}}};
+        {0x1e40c0,layout::viewStreaming,true},{0x1bea60,layout::viewFog,true}}};   // fork 0.1.44, build 27063612 (26430625: 0x1e1ba0, 0x1bc810; the carry-over tool skipped this table)
     const auto start=std::chrono::steady_clock::now(),deadline=start+std::chrono::milliseconds(milliseconds);
     const auto selectedView=read<uintptr_t>(scene+layout::sceneView);
     std::array<unsigned,2> statuses{};
     unsigned polls=0;bool complete=false;
     do {++polls;
-        if(!worldNativeDiagnostic)complete=reinterpret_cast<Wait>(baseAddress+0x10b2e0)(reinterpret_cast<void*>(scene),0);
+        if(!worldNativeDiagnostic)complete=reinterpret_cast<Wait>(baseAddress+0x10c9a0)(reinterpret_cast<void*>(scene),0);
         else {
             if(read<uintptr_t>(scene+layout::sceneView)!=selectedView)throw std::runtime_error("selected View changed during CPU completion");
             complete=true;
@@ -1149,6 +1176,7 @@ bool finishEyeCpuTasks(uintptr_t scene,unsigned milliseconds){
     }while(std::chrono::steady_clock::now()<deadline);
     static std::atomic<uint64_t> calls{0},incomplete{0};
     const auto number=++calls;if(!complete)++incomplete;
+    forkAfterLoading::tasks(complete,statuses[0],statuses[1],polls,std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-start).count());   // fork 0.1.69
     // every call until 300, then the first of each 600 and every incomplete one up to 2000 of them
     if(number<=300||number%600==0||(!complete&&incomplete<=2000))
         logFile->event("eye_cpu_tasks_completion","\"complete\":"+std::string(complete?"true":"false")+",\"call\":"+std::to_string(number)+
@@ -1170,14 +1198,14 @@ void dispose(uintptr_t scene,uintptr_t &view,std::array<PrivateSsr,2>& ssr) {
         if(read<uintptr_t>(slot)!=ssr[i].object)throw std::runtime_error("private SSR slot ownership changed during disposal");
         if(!ssr[i].resolutionInitialized)*reinterpret_cast<uintptr_t*>(slot)=0;
     }
-    reinterpret_cast<Destroy>(baseAddress+0x109c80)(reinterpret_cast<void *>(view));
+    reinterpret_cast<Destroy>(baseAddress+0x10b320)(reinterpret_cast<void *>(view));
     for(const auto& ssrObject:ssr)if(ssrObject.resolutionInitialized)
         throw std::runtime_error("private SSR resolution cleanup did not complete");
-    reinterpret_cast<Destroy>(baseAddress+0x109990)(reinterpret_cast<void *>(view));
+    reinterpret_cast<Destroy>(baseAddress+0x10b030)(reinterpret_cast<void *>(view));
     for(auto& ssrObject:ssr)if(ssrObject.object){
-        reinterpret_cast<Destroy>(baseAddress+0x17dfc0)(reinterpret_cast<void*>(ssrObject.object));ssrObject={};
+        reinterpret_cast<Destroy>(baseAddress+0x180290)(reinterpret_cast<void*>(ssrObject.object));ssrObject={};
     }
-    reinterpret_cast<Destroy>(baseAddress+0x1096d0)(reinterpret_cast<void *>(view));
+    reinterpret_cast<Destroy>(baseAddress+0x10ad70)(reinterpret_cast<void *>(view));
     view=0;
 }
 // The eyes' render features: the original View's (keen::RenderOldFeatureFlag bits - with the user's settings Dlss 19 is on and
@@ -1187,7 +1215,7 @@ void dispose(uintptr_t scene,uintptr_t &view,std::array<PrivateSsr,2>& ssr) {
 // out, the terrain was not drawn in the eyes - Mock game-20261022-041547.)
 inline uint32_t eyeFeatures(uint32_t original){
     static const bool ssrOff=[]{char v[8]{};const auto n=GetEnvironmentVariableA("EVR_EYE_SSR",v,sizeof v);return n==1&&v[0]=='0';}();
-    return (original&~4u)&~(ssrOff?(1u<<17):0u);
+    return (original&~4u&~fxaaFeature)&~(ssrOff?(1u<<17):0u);   // fork: no FXAA in the eyes
 }
 void setupFeatures(uintptr_t scene,uintptr_t wrapper,uintptr_t view,uint32_t features,uint32_t pool,uint32_t &group,
                    std::array<PrivateSsr,2>& ssr,const std::array<std::array<PrivateSsr,2>,2>& allSsr) {
@@ -1202,12 +1230,12 @@ void setupFeatures(uintptr_t scene,uintptr_t wrapper,uintptr_t view,uint32_t fea
     alignas(16) std::array<uint8_t,32> allocator{};
     bool initialized=false;
     try {
-        reinterpret_cast<BuilderInit>(baseAddress+0x11e8720)(builder.bytes.data(),reinterpret_cast<void *>(read<uintptr_t>(renderer+layout::rendererBuilder)),read<uint8_t>(wrapper+8));
+        reinterpret_cast<BuilderInit>(baseAddress+0x1217ab0)(builder.bytes.data(),reinterpret_cast<void *>(read<uintptr_t>(renderer+layout::rendererBuilder)),read<uint8_t>(wrapper+8));
         initialized=true;
         if(!pool)throw std::runtime_error("private feature memory pool missing");
-        reinterpret_cast<PoolInit>(baseAddress+0x11e9240)(allocator.data(),builder.bytes.data(),pool,0,0);
+        reinterpret_cast<PoolInit>(baseAddress+0x12185d0)(allocator.data(),builder.bytes.data(),pool,0,0);
         std::array<void *,2> context{allocator.data(),nullptr};
-        reinterpret_cast<Setup>(baseAddress+0x105ae0)(reinterpret_cast<void *>(view),&features,reinterpret_cast<const void*>(wrapper+layout::ownerSettings),context.data());
+        reinterpret_cast<Setup>(baseAddress+0x107240)(reinterpret_cast<void *>(view),&features,reinterpret_cast<const void*>(wrapper+layout::ownerSettings),context.data());
         // d43e0 borrows these two SSR objects from the global Renderer. Replace
         // them only in our new View, using the original factory and this group's
         // allocator. Per-eye resolution/history then has a private owner.
@@ -1219,7 +1247,7 @@ void setupFeatures(uintptr_t scene,uintptr_t wrapper,uintptr_t view,uint32_t fea
             using Factory=void* (__fastcall*)(void*,const void*);
             const std::array<uintptr_t,5> settings{read<uintptr_t>(renderer+layout::rendererGraphics),read<uintptr_t>(renderer+layout::rendererBuilder),
                 read<uintptr_t>(renderer+layout::rendererSsrSetting2),read<uintptr_t>(renderer+layout::rendererSsrSetting3),reinterpret_cast<uintptr_t>(allocator.data())};
-            const auto candidate=reinterpret_cast<uintptr_t>(reinterpret_cast<Factory>(baseAddress+0x17d040)(
+            const auto candidate=reinterpret_cast<uintptr_t>(reinterpret_cast<Factory>(baseAddress+0x17f310)(
                 reinterpret_cast<void*>(read<uintptr_t>(renderer)),settings.data()));
             // Do not publish an unvalidated pointer into our destruction list.
             // An alias rejection must never free another eye or a borrowed SSR.
@@ -1233,19 +1261,19 @@ void setupFeatures(uintptr_t scene,uintptr_t wrapper,uintptr_t view,uint32_t fea
                 ",\"object\":"+hex(candidate)+",\"original\":"+hex(borrowed));
         }
         std::array<uint8_t,32> status{}; status[0]=0xff;
-        reinterpret_cast<Commit>(baseAddress+0x11f01e0)(builder.bytes.data(),status.data(),&group,reinterpret_cast<void *>(read<uintptr_t>(renderer+layout::rendererMemory)));
+        reinterpret_cast<Commit>(baseAddress+0x121f570)(builder.bytes.data(),status.data(),&group,reinterpret_cast<void *>(read<uintptr_t>(renderer+layout::rendererMemory)));
         if(status[0])throw std::runtime_error("native feature allocation error "+std::to_string(status[0]));
         if(!std::all_of(builder.guard.begin(),builder.guard.end(),[](uint8_t v){return v==0xa5;}) || read<uint32_t>(view+0x10)!=features)
             throw std::runtime_error("feature allocator guard/mask mismatch");
-        reinterpret_cast<Destroy>(baseAddress+0x11e9520)(builder.bytes.data());initialized=false;
+        reinterpret_cast<Destroy>(baseAddress+0x12188b0)(builder.bytes.data());initialized=false;
         logFile->event("native_view_features_initialized","\"view\":"+hex(view)+",\"features\":"+std::to_string(features)+",\"memory_group\":"+std::to_string(group));
-    } catch(...) { if(initialized)reinterpret_cast<Destroy>(baseAddress+0x11e9520)(builder.bytes.data());throw; }
+    } catch(...) { if(initialized)reinterpret_cast<Destroy>(baseAddress+0x12188b0)(builder.bytes.data());throw; }
 }
 void releaseGroup(uintptr_t scene,uint32_t &group) {
     if(!group)return;
     using ReleaseGroup=void (__fastcall *)(void *,uint32_t *);
     const auto renderer=read<uintptr_t>(scene+layout::sceneRenderer);
-    reinterpret_cast<ReleaseGroup>(baseAddress+0x11eed80)(reinterpret_cast<void *>(read<uintptr_t>(renderer+layout::rendererMemory)),&group);
+    reinterpret_cast<ReleaseGroup>(baseAddress+0x121e110)(reinterpret_cast<void *>(read<uintptr_t>(renderer+layout::rendererMemory)),&group);
 }
 template<class T,size_t N> void put(std::array<uint8_t,N> &bytes,size_t offset,T value) {
     if(offset+sizeof(T)>N)throw std::runtime_error("private owner field range");
@@ -1266,7 +1294,7 @@ void releasePrivateOwner(uintptr_t scene,std::array<uint8_t,layout::ownerBytes> 
     const auto resolution=read<uintptr_t>(address+layout::ownerResolution);
     if(resolution) {
         using FreeResolution=void (__fastcall *)(void *,void *);
-        reinterpret_cast<FreeResolution>(baseAddress+0xf5700)(reinterpret_cast<void *>(resolution),reinterpret_cast<void *>(renderer));
+        reinterpret_cast<FreeResolution>(baseAddress+0xf6c70)(reinterpret_cast<void *>(resolution),reinterpret_cast<void *>(renderer));
         put<uintptr_t>(owner,layout::ownerResolution,0);
     }
     auto group=read<uint32_t>(address+layout::ownerResolutionGroup); releaseGroup(scene,group);put<uint32_t>(owner,layout::ownerResolutionGroup,group);
@@ -1285,7 +1313,7 @@ void setupResolution(std::array<uint8_t,layout::ownerBytes> &owner,std::array<Pr
     const uint32_t control=0; // Force native resolution setup, without device-wide idle request.
     std::array<uint8_t,layout::ownerSettingsBytes> settings{};
     std::memcpy(settings.data(),owner.data()+layout::ownerSettings,settings.size());
-    reinterpret_cast<Configure>(baseAddress+0xf3a40)(owner.data(),settings.data(),control);
+    reinterpret_cast<Configure>(baseAddress+0xf4ee0)(owner.data(),settings.data(),control);
     const auto address=reinterpret_cast<uintptr_t>(owner.data());
     if(!read<uintptr_t>(address+layout::ownerResolution))throw std::runtime_error("native resolution setup did not commit");
     logFile->event("native_view_resolution_initialized","\"view\":"+hex(read<uintptr_t>(address+layout::ownerView))+
@@ -1299,11 +1327,23 @@ template<class Function> auto withNativeQueues(uintptr_t view,Function function)
     const auto instance=read<VkInstance>(backend+layout::backendInstance);
     const auto physical=read<VkPhysicalDevice>(backend+layout::backendPhysical);
     const auto device=read<VkDevice>(backend+layout::backendDevice);
-    if(device!=read<VkDevice>(backend+layout::backendContext)||physical!=read<VkPhysicalDevice>(backend+layout::backendContext+8))throw std::runtime_error("native Vulkan binding copies differ");
+    if(device!=read<VkDevice>(backend+layout::backendContext)||physical!=read<VkPhysicalDevice>(backend+layout::backendContext+8)){
+        // fork 0.1.44 port diagnostic: where the backend keeps the device / physical device / instance now
+        try{std::string d,p,i;const auto dv=reinterpret_cast<uintptr_t>(device),pv=reinterpret_cast<uintptr_t>(physical),iv=reinterpret_cast<uintptr_t>(instance);
+            for(uintptr_t o=0;o<0x2000;o+=8){const auto v=read<uintptr_t>(backend+o);
+                if(v&&v==dv)d+=(d.empty()?"":",")+hex(o);if(v&&v==pv)p+=(p.empty()?"":",")+hex(o);if(v&&v==iv)i+=(i.empty()?"":",")+hex(o);}
+            logFile->event("fork_backend_layout","\"device_at\":["+d+"],\"physical_at\":["+p+"],\"instance_at\":["+i+"],\"device\":"+hex(dv)+",\"context_device\":"+hex(read<uintptr_t>(backend+layout::backendContext))+",\"r15c0\":["+[&]{std::string s;for(uintptr_t o=0x15c0;o<0x1640;o+=8)s+=(o==0x15c0?"":",")+hex(read<uintptr_t>(backend+o));return s;}()+"],\"r1e70\":["+[&]{std::string s;for(uintptr_t o=0x1e70;o<0x1ef0;o+=8)s+=(o==0x1e70?"":",")+hex(read<uintptr_t>(backend+o));return s;}()+"]");}catch(...){}
+        try{std::string found;   // fork 0.1.44 port diagnostic: which backend field points at the queue platform (a table of 1..16 queues)
+            for(uintptr_t o=0x1500;o<0x1f00;o+=8){const auto P=read<uintptr_t>(backend+o);if(P<0x10000||P>0x7fffffffffff||P%8)continue;
+                for(uintptr_t q=0xc00;q<0x1000;q+=8){uint64_t c=0;uintptr_t tb=0;try{tb=read<uintptr_t>(P+q);c=read<uint64_t>(P+q+8);}catch(...){break;}
+                    if(c<1||c>16||tb<0x10000||tb%8)continue;bool ok=true;try{for(uint64_t k=0;k<c;++k)if(!read<uintptr_t>(tb+k*16)||read<uint32_t>(tb+k*16+8)>16)ok=false;}catch(...){ok=false;}
+                    if(ok)found+=(found.empty()?"":",")+std::string("\"ctx+")+hex(o)+" queues+"+hex(q)+" n"+std::to_string(c)+"\"";}}
+            logFile->event("fork_backend_platform","\"candidates\":["+found+"]");}catch(...){}
+        throw std::runtime_error("native Vulkan binding copies differ");}
     const auto count=read<uint64_t>(platform+layout::platformQueueCount),table=read<uintptr_t>(platform+layout::platformQueues);
     if(count<1||count>16||table%8)throw std::runtime_error("native queue table invalid");
     using TryLock=bool (__fastcall *)(void*);
-    const auto tryLock=reinterpret_cast<TryLock>(baseAddress+0x8b8ad0);
+    const auto tryLock=reinterpret_cast<TryLock>(baseAddress+0x8bf3c0);
     struct Lease{std::vector<volatile LONG*> held;
         void release(){for(auto i=held.rbegin();i!=held.rend();++i)InterlockedExchange(*i,0);held.clear();}
         ~Lease(){release();}} lease;
@@ -1383,8 +1423,40 @@ void testGameSession(uintptr_t view){
     });
 }
 // The eyes to ask the runtime frame for: one in turn after the warm-up when alternate-eye rendering is on.
+// fork 0.1.52 (headset feedback 2026-12-21: in Rebuilt Stereo a lamp's light can stay wrong in one eye, most often after a fast travel;
+// switching to Native and back clears it for good): after the game camera jumps (a teleport, a load) both eyes are drawn
+// for forkJumpRefreshFrames frames, as Native does, before one eye a frame resumes. 0 = off. Menu row "After a jump".
+inline std::atomic<int> forkJumpRefreshFrames{0};
+// fork 0.1.80 lab (headset feedback 2026-12-30: both eyes for about 2 s after a teleport is fine): in Rebuilt Stereo both eyes are drawn from
+// forkArrivalDelayMs to forkArrivalDelayMs + forkArrivalWindowMs after a loading ended. 0 = off (default). Start value from the environment
+// variable EVR_FORK_ARRIVAL_WINDOW (milliseconds); lamp_bits bit 4096 turns 2500 ms on while the game runs. forkArrivalState: fork_after_loading.hpp.
+inline const int forkArrivalWindowStart=[]{char v[16]{};const DWORD n=GetEnvironmentVariableA("EVR_FORK_ARRIVAL_WINDOW",v,sizeof v);return n>0&&n<sizeof v?std::clamp(std::atoi(v),0,10000):0;}();
+inline std::atomic<int> forkArrivalWindowMs{forkArrivalWindowStart},forkArrivalDelayMs{500};inline std::atomic<uint64_t> forkArrivalFrames{0};
+uint64_t forkArrivalState() noexcept;
+namespace jumpRefresh {inline WorldPositionQ32 last{};inline bool have=false;inline int left=0;inline uint64_t bursts=0;inline std::atomic<uint64_t> jumps{0},lastJumpFrame{0};}
 uint32_t alternateEyesWanted(const PairResources& pair){
+    if(alternateEyes::requested&&pair.pairedFrames>=alternateEyes::warmupPairs)try{   // 0.1.54: jumps are counted with After a jump off too (the black box)
+        const auto& a=alternateEyes::drawn[0];const auto& b=alternateEyes::drawn[1];
+        const auto& d=(a.valid&&(!b.valid||a.frame>=b.frame))?a:b;
+        if(d.valid){
+            const double k=1.0/4294967296.0;
+            if(jumpRefresh::have){
+                const double dx=double(d.position.x-jumpRefresh::last.x)*k,dy=double(d.position.y-jumpRefresh::last.y)*k,dz=double(d.position.z-jumpRefresh::last.z)*k;
+                const double dist=std::sqrt(dx*dx+dy*dy+dz*dz);
+                if(dist>12.0){++jumpRefresh::jumps;jumpRefresh::lastJumpFrame=liveFrame.frame;}
+                if(dist>12.0&&forkJumpRefreshFrames.load()>0){jumpRefresh::left=forkJumpRefreshFrames.load();const auto n=++jumpRefresh::bursts;
+                    if(n<=50)logFile->event("fork_jump_refresh","\"frame\":"+std::to_string(liveFrame.frame)+",\"jump\":"+std::to_string(dist)+",\"both_eye_frames\":"+std::to_string(jumpRefresh::left)+",\"bursts\":"+std::to_string(n));}
+            }
+            jumpRefresh::last=d.position;jumpRefresh::have=true;}
+    }catch(...){}
+    if(forkBurstPending>0&&--forkBurstPending==0)jumpRefresh::left=forkBurstPendingFrames;   // fork 0.1.70 lab (burst_delay)
+    if(jumpRefresh::left>0){--jumpRefresh::left;if(alternateEyes::requested)++refreshStats::kinds[4];return 3;}
     if(!alternateEyes::requested||pair.pairedFrames<alternateEyes::warmupPairs)return 3;
+    if(const int forkWindow=forkArrivalWindowMs.load();forkWindow>0){const uint64_t s=forkArrivalState(),d=uint64_t(forkArrivalDelayMs.load());   // fork 0.1.80 lab (arrival window)
+        if(s>=2+d&&s<2+d+uint64_t(forkWindow)){++forkArrivalFrames;++refreshStats::kinds[4];return 3;}}
+    if(forkRefreshEye.load()==3&&desktopSkipEvery&&!((desktopSkipCandidates+1)%desktopSkipEvery))return 3;   // fork lab: the refresh frame draws both eyes
+    if(const int fixedEye=forkFixedEye.load();fixedEye==1||fixedEye==2){alternateEyes::parity=uint32_t(fixedEye-1);++alternateEyes::asked;return uint32_t(fixedEye);}   // fork 0.1.67 lab
+    if(const int rep=forkEyeRepeat.load();rep>0&&alternateEyes::asked%uint64_t(rep)==0){++alternateEyes::asked;return 1u<<alternateEyes::parity;}   // fork 0.1.70 lab (eye_repeat)
     alternateEyes::parity^=1u;++alternateEyes::asked;return 1u<<alternateEyes::parity;
 }
 void alternateEyesLog(uint64_t serial){
@@ -1393,6 +1465,7 @@ void alternateEyesLog(uint64_t serial){
             ",\"single_eye_frames\":"+std::to_string(alternateEyes::single)+",\"asked\":"+std::to_string(alternateEyes::asked)+",\"stale_pose_turned\":"+std::to_string(alternateEyes::turned));
 }
 bool beginLiveFrame(uintptr_t view,uint32_t eyes=3){
+    forkLabHitch::frame(liveFrame.frame);   // fork 0.1.64 lab (nothing unless a lab request set it)
     const cpuTiming::Span timed(cpuTiming::Begin);
     liveFrame.eyeMask=eyes;
     inputPose::channel.invalidate(); // before any blocking Runtime call
@@ -1420,6 +1493,8 @@ bool beginLiveFrame(uintptr_t view,uint32_t eyes=3){
              else if(count!=liveLocalChangesSeen){liveLocalChangesSeen=count;liveRuntimeRecenterPending=true;liveRuntimeRecenterTime=at;
                  logFile->event("view_reset_runtime_announced","\"frame\":"+std::to_string(liveFrame.frame)+",\"time\":"+std::to_string(liveFrame.time)+",\"change_time\":"+std::to_string(at)+",\"changes\":"+std::to_string(count));}}
          if(liveRuntimeRecenterPending&&liveFrame.time>=liveRuntimeRecenterTime){liveRuntimeRecenterPending=false;recenter="runtime";}
+         {using ForkFocused=int(*)();static const auto forkFocused=reinterpret_cast<ForkFocused>(GetProcAddress(module,"evrForkSessionFocused"));static auto forkAuto=evr::fork::autoRecenterFromEnvironment();if(liveOriginInitialized&&forkAuto.update(forkFocused&&forkFocused()!=0,evr::fork::secondsNow())){recenter="auto";logFile->event("auto_recenter","\"frame\":"+std::to_string(liveFrame.frame)+",\"focused_seconds\":"+std::to_string(forkAuto.focusedSeconds()));}}   // fork (scubasteve2365): R5
+         {using ForkPeriod=int64_t(*)();static const auto forkPeriod=reinterpret_cast<ForkPeriod>(GetProcAddress(module,"evrForkHeadsetPeriod"));static evr::fork::GameSpeedLog forkSpeed;forkSpeed.update(uint64_t(liveFrame.frame),int64_t(liveFrame.time),forkPeriod?forkPeriod():0,[&](const std::string& n,const std::string& j){logFile->event(n.c_str(),j);});}   // fork (scubasteve2365): game speed log
          const auto asked=controllerUiFixture::recenterRequests.load();
          if(!liveOriginInitialized)liveRecenterRequestsSeen=asked;
          else if(asked!=liveRecenterRequestsSeen){liveRecenterRequestsSeen=asked;if(!recenter)recenter="pose";}}
@@ -1505,7 +1580,8 @@ void submitLiveFrame(PairResources& pair){
         if(alternateEyes::worldMotion.valid&&alternateEyes::worldMotion.frame==liveFrame.frame){
             using WorldMotion=int(*)(uint64_t,const XrPosef*,int64_t);
             static const auto set=reinterpret_cast<WorldMotion>(GetProcAddress(module,"evrSetNativeXrWorldMotion"));
-            if(set)set(liveFrame.frame,&alternateEyes::worldMotion.motion,alternateEyes::worldMotion.dt);
+            const int r=set?set(liveFrame.frame,&alternateEyes::worldMotion.motion,alternateEyes::worldMotion.dt):-1;
+            {static unsigned told=0;if(told<6||(r&&told<30)){++told;logFile->event("fork_world_motion_set","\"frame\":"+std::to_string(liveFrame.frame)+",\"result\":"+std::to_string(r)+",\"eyes\":"+std::to_string(liveFrame.eyeMask)+",\"turn_y\":"+std::to_string(alternateEyes::worldMotion.motion.orientation.y));}}   // fork 2026-11-16 probe
         }
         if(!finish||finish(liveFrame.frame,images.data()))throw std::runtime_error("live native XR submission failed");
         for(size_t eye=0;eye<2;++eye)if(liveFrame.eyeMask>>eye&1){alternateEyes::drawn[eye]=alternateEyes::pendingDrawn[eye];alternateEyes::pendingDrawn[eye]={};}
@@ -1529,7 +1605,7 @@ void submitLiveFrame(PairResources& pair){
             }
         }
         // The right eye's DLSS feature handle (dlssEval::resetRightEvery, diagnostic).
-        if(dlssEval::resetRightEvery>0)try{const auto ctx=read<uintptr_t>(pair.created[1]+layout::viewUpscaler+0x10);dlssEval::rightFeature=ctx?read<uintptr_t>(ctx+0xe8):0;}catch(...){dlssEval::rightFeature=0;}
+        if(dlssEval::resetRightEvery>0||::evr::fork::alt::nativeObjectMotion())try{const auto ctx=read<uintptr_t>(pair.created[1]+layout::viewUpscaler+0x10);dlssEval::rightFeature=ctx?read<uintptr_t>(ctx+0xe8):0;}catch(...){dlssEval::rightFeature=0;}
         if(pair.pairedFrames==10||pair.pairedFrames==300){
             // Read-only upscaler ownership snapshot (2026-10-05 DLSS investigation): View+9b0 kind
             // (1 FSR3, 2 DLSS, 3 XeSS), +9b8 FSR object, +9c0 DLSS context, +9c8 XeSS context.
@@ -1584,6 +1660,43 @@ inline const bool shareStreaming=[]{char v[8]{};return GetEnvironmentVariableA("
 // eye's frame the left eye's objects are idle (the left View is not drawn), and each object is still updated once a
 // frame. EVR_AFW_SHARE_LEFT=0: as before.
 inline const bool afwShareLeft=[]{char v[8]{};return GetEnvironmentVariableA("EVR_AFW_SHARE_LEFT",v,sizeof v)!=1||v[0]!='0';}();
+// fork (scubasteve2365) 0.1.43, the menu's "Light test" (headset feedback 2026-11-30: a lantern-lit cave, the rock by the lamp lit in one eye
+// and dark in the other, Rebuilt Stereo only). Live, only on frames that draw the right eye alone: bit 1 = the right eye keeps its
+// own point-light shadow atlas (View+0xf28, not the left eye's), bit 2 = it takes none of the left eye's objects (as
+// EVR_AFW_SHARE_LEFT=0: streaming, point-light shadows, fog, exposure). Native frames are not touched. Log fork_light_test.
+inline std::atomic<int> forkLightTest{0};
+// fork 0.1.54 lab (request lamp_fix=N, evrForkSetLampFix). The lamp shadow object keeps two tile tables (+0x48, +0x58) and
+// takes turns by the frame number it is handed (parameters+0xd0, stored at +0x118): this frame writes table [frame&1] from
+// table [(frame-1)&1] (0xca980, 0xcb350). An object that is updated every other frame always writes the same table and
+// reads one that is never written again. bit 1: the update gets the object's last frame number + 1 instead of the game's.
+// bit 2: on right-eye-alone frames the right View also borrows the left View's object at +0xf30 (the passes 0xc9040 and
+// 0xc8510 before the update take it with the light list). lampFrame: updates that did not follow the object's last frame
+// number (gaps) and those of them with the same parity (the stale table case), by eyes drawn.
+// bit 4: an eye's object that missed its turn (its last update is more than 2 game frames back: it was lent or not drawn,
+// as the right eye's own object is through Native) starts clean: the object's own reset byte +0x11c is set, which the
+// game sets when it makes the atlas and the tables (0xcb0bb, 0xcb12a) and the update answers by clearing them (0xcce02).
+// bit 8: in Rebuilt Stereo the right View always keeps its own lamp shadow object (never the left's), also on both-eye
+// frames, so each eye has one unbroken chain. The menu's "Lamp shadows" row: 13 = per eye (1 + 4 + 8), 9, 2, 0.
+// bit 16 (0.1.55, the player's 12-24 series: the wrong eye was the one whose frames the game's own View refresh fell on): in
+// Rebuilt Stereo an eye's lamp shadow update rests on the frame that also draws the game's own View (1 in 30); the eye
+// shades with the tiles it has. lampFrame::rested counts them.
+inline std::atomic<int> forkLampFix{578};
+// fork 0.1.77: Rebuilt Stereo draws one eye a frame, so each eye's own bounce light object (View+0xed0: the world's light
+// probes and their screen textures) was updated on half the frames and the two settled apart after a fast travel (one eye
+// with sky light the other had already shut out, or without a lamp's bounce). The right eye now draws with the left
+// eye's object on its frames: one object, updated every frame, as the game does it for its one camera. Lab request
+// one_bounce=0 gives each eye its own again. The lamp shadow chain goes with it (lamp fix 66: one tile object, one
+// culling object and one light cache, updated every frame), because with the bounce light alone a fresh start still showed
+// a room with no lamp light in the right eye for 8 s; while it is on the Lamp shadows row is not used.
+// fork 0.1.82: the View's ray tracing scene (View+0xed8, what the lamp shadow rays and the bounce light rays are traced
+// against) goes with it (lamp fix 578 = 66 + 512). Each eye's own copy was updated on half the frames and one of them
+// could stay behind after the surroundings streamed in; a lamp whose shadow tile is redrawn every frame (a fire) was
+// then traced against the good and the stale scene in turn, and one eye lost that lamp's light until the next loading.
+inline std::atomic<int> forkOneBounce{1};
+namespace lampFrame {inline std::atomic<uint64_t> gaps[4]{},sameParity[4]{},renumbered{0},resets{0},rested{0};inline std::atomic<uint32_t> lastSeen{0},lastGiven{0};
+struct Seen{uintptr_t object=0;uint64_t frame=0;};inline std::array<Seen,8> seen{};   // the game frame of each object's last update (render thread, under shadowUpdateOnce::mutex)
+inline uint64_t lastFrameOf(uintptr_t object,uint64_t now){for(auto& s:seen)if(s.object==object){const auto f=s.frame;s.frame=now;return f;}
+    auto* oldest=&seen[0];for(auto& s:seen)if(s.frame<oldest->frame)oldest=&s;*oldest={object,now};return 0;}}
 struct StreamingLend {uintptr_t view=0,own=0;bool lent=false;
     StreamingLend(uintptr_t to,uintptr_t left,bool want){if(!want||!to||!left)return;
         try{own=read<uintptr_t>(to+layout::viewStreaming);const auto l=read<uintptr_t>(left+layout::viewStreaming);
@@ -1616,20 +1729,82 @@ struct FieldLend {uintptr_t view=0,own=0,offset=0;bool lent=false;
 // the leaves above it differed at the same points of the world. A second update of the same object within one headset
 // frame is skipped now (its return value is not used at the call), so both eyes light with one atlas.
 // EVR_SHADOW_UPDATE_ONCE=0: as before.
+#include "../fork/fork_blackbox.hpp"   // fork (scubasteve2365) 0.1.54: the Snapshot's black box
+#include "../fork/fork_after_loading.hpp"   // fork 0.1.69: the hand-over after a loading, recorded
+uint64_t forkArrivalState() noexcept {return forkAfterLoading::state();}   // fork 0.1.80 lab (arrival window)
+#include "../fork/fork_scene_changes.hpp"   // fork 0.1.83 lab: which View is handed the scene's changes, only with EVR_FORK_SCENE_CHANGES=1
+#include "../fork/fork_teleport_reset.hpp"   // fork 0.1.70: the game's teleport reset for both eyes in Rebuilt Stereo
+#include "../fork/fork_readback_probe.hpp"   // fork 0.1.69: which GPU readbacks the game throws away
+inline std::atomic<int> forkLampGrid{0};
+// fork 0.1.71 lab (requests lamp_static=0/1, lamp_rays=N; HOOK_MAP 1.2): the lamp shadow object carries the game's quality values from +0x08;
+// +0x28 maxLightsShootingRays (lamps traced per update), +0x30 updateStaticLightsContinuously (read by 0xcba00 at 0xcbb58 / 0xcbb5e).
+// lamp_static 1: every lamp is a candidate in every update. lamp_rays N > 0: N lamps traced per update. 0: the game's own values back.
+inline std::atomic<int> forkLampStatic{0},forkLampRays{0};
+namespace lampQuality {struct Own{uintptr_t object=0;uint32_t rays=0;uint8_t still=0;};inline std::array<Own,8> own{};
+inline void apply(uintptr_t object){   // render thread, before the game's update
+    Own* o=nullptr;for(auto& e:own)if(e.object==object){o=&e;break;}
+    auto& rays=*reinterpret_cast<uint32_t*>(object+0x28);auto& still=*reinterpret_cast<uint8_t*>(object+0x30);
+    if(!o){for(auto& e:own)if(!e.object){o=&e;break;}if(!o)o=&own[0];*o={object,rays,still};
+        const ObserverLastError preserve;try{logFile->event("fork_lamp_quality","\"object\":"+hex(object)+",\"rays\":"+std::to_string(rays)+",\"static\":"+std::to_string(int(still)));}catch(...){}}
+    const int r=forkLampRays.load(),s=forkLampStatic.load();
+    rays=r>0?uint32_t(r):o->rays;still=s>0?uint8_t(1):o->still;}}
+inline std::atomic<int> forkLampTiles{0};   // fork 0.1.60: shadow tiles for small lights in the left eye's View (the menu's warning); the desktop View changes at once, the eyes when the world is entered again
 namespace shadowUpdateOnce {
 using Update=void(__fastcall*)(void*,void*,void*,void*);
 inline Update original=nullptr;inline bool enabled=false;
-constexpr uintptr_t rva=0xcba40,callerRva=0x138d3e;
-constexpr const char* pattern="48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 B8 FC FF FF 48 81 EC 08 04 00 00";
+constexpr uintptr_t rva=0xccbc0,callerRva=0x13a65e;
+constexpr const char* pattern="40 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 88 F9 FF FF 48 81 EC 78 07 00 00 41";
 inline std::mutex mutex;inline void* lastObject=nullptr;inline uint64_t lastFrame=0;inline std::atomic<uint64_t> updates{0},skipped{0};
 __declspec(noinline) void __fastcall update(void* object,void* graph,void* parameters,void* fourth){
     bool skip=false;
+    // fork 0.1.51 (headset feedback 2026-12-18: lamp light differs between the eyes in Rebuilt Stereo only, often by broken walls). Probe:
+    // which frames update the lamp shadow atlas (eyes drawn: 1 left, 2 right, 3 both) and on which object. Light test bit 4:
+    // in Rebuilt Stereo the atlas is updated on left-eye frames only, as in Native (where the right eye's update is skipped
+    // and it reads the left eye's atlas), so the right eye's light list never redraws tiles in the left eye's atlas.
     if(reinterpret_cast<uintptr_t>(_ReturnAddress())==baseAddress+callerRva+5){
+        static std::atomic<uint64_t> byMask[4]{};static std::atomic<uint64_t> heldBack{0};
+        if(object&&cullingHistory::currentEye==0&&!forkLampGrid.load())try{const auto gx=read<uint32_t>(reinterpret_cast<uintptr_t>(object)+0x08),gy=read<uint32_t>(reinterpret_cast<uintptr_t>(object)+0x0c);
+            const int tiles=gx&&gy&&gx<=256&&gy<=256?int(gx*gy):0;
+            if(tiles!=forkLampTiles.exchange(tiles)){const ObserverLastError preserve;logFile->event("fork_lamp_tiles","\"grid\":["+std::to_string(gx)+","+std::to_string(gy)+"],\"frame\":"+std::to_string(liveFrame.frame));}}catch(...){}
+        const unsigned mask=unsigned(liveFrame.eyeMask)&3u;const auto total=++byMask[mask];
+        // 0.1.53: bit 8 = the mirror, held back on left-eye frames (the player's 12-22 snapshots: left-frame updates are the wrong ones)
+        const bool leftOnly=alternateEyes::requested&&(((forkLightTest.load()&4)!=0&&mask==2)||((forkLightTest.load()&8)!=0&&mask==1)||
+            ((forkLampFix.load()&32)!=0&&mask==2));   // 0.1.56 bit 32: one shared object, updated on left-eye frames only, as Native does it
+        if(leftOnly)++heldBack;
+        const auto all=byMask[0].load()+byMask[1].load()+byMask[2].load()+byMask[3].load();
+        if(all<=12||all%600==0){const ObserverLastError preserve;try{logFile->event("fork_lamp_shadow_update","\"frame\":"+std::to_string(liveFrame.frame)+",\"eyes\":"+std::to_string(mask)+
+            ",\"object\":"+hex(reinterpret_cast<uintptr_t>(object))+",\"left_frames\":"+std::to_string(byMask[1].load())+",\"right_frames\":"+std::to_string(byMask[2].load())+
+            ",\"both_frames\":"+std::to_string(byMask[3].load())+",\"held_back\":"+std::to_string(heldBack.load())+",\"light_test\":"+std::to_string(forkLightTest.load())+",\"lamp_fix\":"+std::to_string(forkLampFix.load())+
+            ",\"frame_gaps\":["+std::to_string(lampFrame::gaps[1].load())+","+std::to_string(lampFrame::gaps[2].load())+","+std::to_string(lampFrame::gaps[3].load())+"],\"same_parity\":["+std::to_string(lampFrame::sameParity[1].load())+","+std::to_string(lampFrame::sameParity[2].load())+","+std::to_string(lampFrame::sameParity[3].load())+"],\"renumbered\":"+std::to_string(lampFrame::renumbered.load())+",\"resets\":"+std::to_string(lampFrame::resets.load())+",\"rested\":"+std::to_string(lampFrame::rested.load()));}catch(...){}}
+        (void)total;
+        const bool rest=!leftOnly&&alternateEyes::requested&&(forkLampFix.load()&16)&&(mask==1||mask==2)&&cullingHistory::currentEye>=0&&refreshStats::lastFrame.load()==liveFrame.frame;
+        if(rest)++lampFrame::rested;
+        forkBlackBox::noteUpdate(object,parameters,mask,leftOnly||rest,false);
+        if(leftOnly||rest)return;
         std::lock_guard<std::mutex> lock(mutex);const uint64_t frame=liveFrame.frame;
         if(frame&&object&&object==lastObject&&frame==lastFrame)skip=true;else{lastObject=object;lastFrame=frame;}}
     if(skip){const auto n=++skipped;
         if(n<=3||n%1800==0){const ObserverLastError preserve;try{logFile->event("shadow_update_skipped","\"frame\":"+std::to_string(liveFrame.frame)+",\"skipped\":"+std::to_string(n)+",\"updates\":"+std::to_string(updates.load())+",\"object\":"+hex(reinterpret_cast<uintptr_t>(object)));}catch(...){}}
         return;}
+    if(object&&parameters&&reinterpret_cast<uintptr_t>(_ReturnAddress())==baseAddress+callerRva+5)try{
+        const unsigned mask=unsigned(liveFrame.eyeMask)&3u;
+        const auto last=read<uint32_t>(reinterpret_cast<uintptr_t>(object)+0x118);auto& now=*reinterpret_cast<uint32_t*>(reinterpret_cast<uintptr_t>(parameters)+0xd0);
+        lampFrame::lastSeen=last;lampFrame::lastGiven=now;
+        {std::lock_guard<std::mutex> lock(mutex);const uint64_t frame=liveFrame.frame;const auto before=lampFrame::lastFrameOf(reinterpret_cast<uintptr_t>(object),frame);
+            if((forkLampFix.load()&4)&&cullingHistory::currentEye>=0&&before&&frame>before+2){*reinterpret_cast<uint8_t*>(reinterpret_cast<uintptr_t>(object)+0x11c)=1;const auto n=++lampFrame::resets;
+                if(n<=20||n%200==0){const ObserverLastError preserve;try{logFile->event("fork_lamp_shadow_reset","\"frame\":"+std::to_string(frame)+",\"last\":"+std::to_string(before)+",\"eye\":"+std::to_string(cullingHistory::currentEye)+
+                    ",\"object\":"+hex(reinterpret_cast<uintptr_t>(object))+",\"resets\":"+std::to_string(n));}catch(...){}}}}
+        if(last&&now!=last+1){++lampFrame::gaps[mask];if(!((now-last)&1u))++lampFrame::sameParity[mask];
+            if(forkLampFix.load()&1){now=last+1;++lampFrame::renumbered;}}
+    }catch(...){}
+    // 0.1.56 lab (request lamp_grid=XXYY, 0 = the game's own): a smaller tile grid, to make more lights than tiles on purpose.
+    if(const int g=forkLampGrid.load();g>0&&object&&reinterpret_cast<uintptr_t>(_ReturnAddress())==baseAddress+callerRva+5)try{
+        auto* grid=reinterpret_cast<uint32_t*>(reinterpret_cast<uintptr_t>(object)+0x08);const uint32_t gx=uint32_t(g/100),gy=uint32_t(g%100);
+        if(gx&&gy&&gx<=grid[0]&&gy<=grid[1]&&(grid[0]!=gx||grid[1]!=gy)){const auto wasX=grid[0],wasY=grid[1];grid[0]=gx;grid[1]=gy;
+            *reinterpret_cast<uint8_t*>(reinterpret_cast<uintptr_t>(object)+0x11c)=1;
+            const ObserverLastError preserve;try{logFile->event("fork_lamp_grid","\"object\":"+hex(reinterpret_cast<uintptr_t>(object))+",\"was\":["+std::to_string(wasX)+","+std::to_string(wasY)+"],\"now\":["+std::to_string(gx)+","+std::to_string(gy)+"],\"frame\":"+std::to_string(liveFrame.frame));}catch(...){}}
+    }catch(...){}
+    if(object&&reinterpret_cast<uintptr_t>(_ReturnAddress())==baseAddress+callerRva+5)try{lampQuality::apply(reinterpret_cast<uintptr_t>(object));}catch(...){}
     ++updates;original(object,graph,parameters,fourth);
 }
 inline void install(){
@@ -1836,6 +2011,13 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
             rootCamera::logSample(sample,frame.frame);
             if(rootCamera::mode==2){anchor=rootCamera::renderAnchor(sample,anchor.root,anchor.orientation);anchorHeightCalibrated=rootCamera::calibratedEntity!=0;}}
         anchor=sceneryAnchor(anchor);
+        // fork 2026-11-17 (the player): World scale is for third person only; momotori's first person (pad style 1) is always life size (100 %).
+        // The menu's value is kept and comes back on the switch to third person; nothing is written to the ini.
+        anchor.worldUnitsPerMeter=game::padStyle.load()==1?1.0:evr::fork::worldScale.load();
+        {static int toldStyle=-1;const int st=game::padStyle.load();if(st!=toldStyle){toldStyle=st;   /* fork 2026-11-18: the reticle's First person only */
+            using SetFp=void(*)(int);static const SetFp set=[]{const auto l=GetModuleHandleW(L"evr_diagnostic.dll");return l?reinterpret_cast<SetFp>(GetProcAddress(l,"evrForkSetFirstPerson")):nullptr;}();if(set)set(st==1?1:0);}}
+        {static double told=-1;if(anchor.worldUnitsPerMeter!=told){told=anchor.worldUnitsPerMeter;
+            {using Set=void(*)(float);static const Set set=[]{const auto l=GetModuleHandleW(L"evr_diagnostic.dll");return l?reinterpret_cast<Set>(GetProcAddress(l,"evrForkSetWarpWorldScale")):nullptr;}();if(set)set(float(told));}   /* fork 2026-11-18: the rebuild's separation follows */logFile->event("fork_world_scale_used","\"scale\":"+std::to_string(told)+",\"pad_style\":"+std::to_string(game::padStyle.load())+",\"menu\":"+std::to_string(evr::fork::worldScale.load()));}}   // fork (scubasteve2365): menu World scale (0.1.7: 300% = you 3x bigger, the world a miniature), after the pad camera's anchor replaces this one
         runtimeCameras=game::stereoCameras(anchor,liveXr?liveTrackingToAnchor:recordedXr.trackingToAnchor,frame.views,3,frame.time,frame.frame,
                                          anchor.root,read<float>(input+0x70),read<float>(input+0x74));
         if(liveXr){alternateEyes::current=runtimeCameras;alternateEyes::nearZ=read<float>(input+0x70);alternateEyes::farZ=read<float>(input+0x74);alternateEyes::currentFrame=liveFrame.frame;}
@@ -1853,9 +2035,19 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
         alternateEyes::worldMotion={};
         if(liveXr){
             static game::StableAnchor lastAnchor{};static bool lastValid=false;static uint64_t lastFrame=0,lastSession=0;static int64_t lastTime=0;
-            if(lastValid&&lastSession==liveFrame.sessionGeneration&&liveFrame.frame==lastFrame+1&&anchor.worldUnitsPerMeter==1&&lastAnchor.worldUnitsPerMeter==1&&liveFrame.time>lastTime){
+            {static unsigned told=0;const bool ok=lastValid&&lastSession==liveFrame.sessionGeneration&&liveFrame.frame==lastFrame+1&&anchor.worldUnitsPerMeter>0&&anchor.worldUnitsPerMeter==lastAnchor.worldUnitsPerMeter&&(forkScaledMotion()||anchor.worldUnitsPerMeter==1)&&liveFrame.time>lastTime;
+             if(!ok&&told<12){++told;logFile->event("fork_world_motion_skip","\"frame\":"+std::to_string(liveFrame.frame)+",\"last_frame\":"+std::to_string(lastFrame)+",\"valid\":"+(lastValid?"true":"false")+",\"units\":"+std::to_string(anchor.worldUnitsPerMeter)+",\"time_ok\":"+(liveFrame.time>lastTime?"true":"false"));}}   // fork 2026-11-16 probe
+            if(lastValid&&lastSession==liveFrame.sessionGeneration&&liveFrame.frame==lastFrame+1&&anchor.worldUnitsPerMeter>0&&anchor.worldUnitsPerMeter==lastAnchor.worldUnitsPerMeter&&(forkScaledMotion()||anchor.worldUnitsPerMeter==1)&&liveFrame.time>lastTime){
                 const auto& eye=runtimeCameras.eyes[0];
-                const auto motion=compose(trackingOf(anchor,eye.position,eye.orientation),inverse(trackingOf(lastAnchor,eye.position,eye.orientation)));
+                // fork (scubasteve2365) 2026-11-16: with the fork's World scale the anchor's units per metre are not 1 (2.5 for the player); momotori's
+                // motion needed 1 and was never made (no world motion in Alternate eye at any other scale). The
+                // offset in metres of the tracking space, as stereoCameras / trackingPointFromWorld divide it.
+                auto trackingScaled=[&](const game::StableAnchor& a,const WorldPositionQ32& position,const Quat& orientation){
+                    const auto o=normalized(a.orientation);const auto root=cameraPosition(a.root,rotate(o,a.cameraOffsetGameUnits),1);const auto back=inverse(o);const double u=a.worldUnitsPerMeter;
+                    const Vec3 offset{float(relativeQ32(position.x,root.x)/u),float(relativeQ32(position.y,root.y)/u),float(relativeQ32(position.z,root.z)/u)};
+                    return compose(inverse(liveTrackingToAnchor),game::trackingPose(Pose{normalized(multiply(back,orientation)),rotate(back,offset)}));
+                };
+                const auto motion=compose(trackingScaled(anchor,eye.position,eye.orientation),inverse(trackingScaled(lastAnchor,eye.position,eye.orientation)));
                 if(finite(motion.position)&&length(motion.position)<5.f)alternateEyes::worldMotion={liveFrame.frame,true,motion,int64_t(liveFrame.time-lastTime)};
             }
             lastAnchor=anchor;lastValid=true;lastFrame=liveFrame.frame;lastSession=liveFrame.sessionGeneration;lastTime=liveFrame.time;
@@ -1866,11 +2058,13 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
             // world camera `drawn`; the tracking pose that this frame's anchor turns into that camera is the one its
             // picture is shown at.
             const uint32_t eye=liveFrame.eyeMask==1?1u:0u;const auto& d=alternateEyes::drawn[eye];
-            if(d.valid&&d.session==liveFrame.sessionGeneration&&anchor.worldUnitsPerMeter==1){
+            const bool forkScaled=forkScaledMotion();
+            if(d.valid&&d.session==liveFrame.sessionGeneration&&anchor.worldUnitsPerMeter>0&&(forkScaled||anchor.worldUnitsPerMeter==1)){   // fork 2026-11-16: any World scale (was == 1 only), the offset in metres below
                 const auto orientation=normalized(anchor.orientation);
                 const auto rootCamera=cameraPosition(anchor.root,rotate(orientation,anchor.cameraOffsetGameUnits),1);
                 const auto back=inverse(orientation);
-                const Vec3 offset{float(relativeQ32(d.position.x,rootCamera.x)),float(relativeQ32(d.position.y,rootCamera.y)),float(relativeQ32(d.position.z,rootCamera.z))};
+                const double u=anchor.worldUnitsPerMeter;
+                const Vec3 offset{float(relativeQ32(d.position.x,rootCamera.x)/u),float(relativeQ32(d.position.y,rootCamera.y)/u),float(relativeQ32(d.position.z,rootCamera.z)/u)};
                 const Pose local{normalized(multiply(back,d.orientation)),rotate(back,offset)};
                 const auto pose=compose(inverse(liveTrackingToAnchor),game::trackingPose(local));
                 if(finite(pose.position)&&length(offset)<50.f){alternateEyes::stale={liveFrame.frame,eye,true,pose};++alternateEyes::turned;}
@@ -1927,6 +2121,8 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
     for(size_t eye=0;eye<2;eye++){
         if(liveXr&&!(liveFrame.eyeMask>>eye&1))continue;   // one eye a frame: the other keeps its picture
         pair.parameters[eye]=read<std::array<uint8_t,layout::parameterBytes>>(input);
+        if(liveXr&&pair.parameters[eye][0]&&forkTeleportReset::mode.load()>=2){if(const int d=forkBurstDelay.load();d>0){forkBurstPending=d;forkBurstPendingFrames=forkTeleportReset::mode.load();}else jumpRefresh::left=forkTeleportReset::mode.load();}   // fork 0.1.70 lab: both eyes from the teleport on
+        if(liveXr)forkTeleportReset::eye(pair.parameters[eye].data(),eye,unsigned(liveFrame.eyeMask)&3u,liveFrame.frame,pair.created[eye]?reinterpret_cast<uint8_t*>(pair.created[eye]+0x970):nullptr,[](const char* s){forkAfterLoading::add(s);try{logFile->event("fork_teleport_reset","\"note\":"+jsonString(s));}catch(...){}});   // fork 0.1.70 (fork_teleport_reset.hpp)
         if(vrSharpness>=0)put<float>(pair.parameters[eye],layout::parameterSharpness,vrSharpness);
         // VR tint mode: the game's in-eye low health vignette (+274 = w of the post colour) and additive flash (+284) off.
         if(statusVignette::vrTint){put<float>(pair.parameters[eye],layout::parameterPost+0x1c,0.0f);put<float>(pair.parameters[eye],layout::parameterPost+0x2c,0.0f);}
@@ -1950,7 +2146,7 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
         if(!read<uintptr_t>(reinterpret_cast<uintptr_t>(pair.targets[eye].data()))){
         auto eyeDescriptor=descriptor;
         if(runtimeEyes()){put<uint32_t>(eyeDescriptor,4,eyeWidth(eye));put<uint32_t>(eyeDescriptor,8,eyeHeight(eye));}
-        reinterpret_cast<TextureCreate>(baseAddress+0x102cc50)(pair.targets[eye].data(),reinterpret_cast<void*>(pair.graph),eyeDescriptor.data());
+        reinterpret_cast<TextureCreate>(baseAddress+0x1054a10)(pair.targets[eye].data(),reinterpret_cast<void*>(pair.graph),eyeDescriptor.data());
         const auto handle=reinterpret_cast<uintptr_t>(pair.targets[eye].data());
         if(read<uintptr_t>(handle)!=pair.graph)throw std::runtime_error("calibration target allocation failed");
         const auto ownedIndex=read<uint16_t>(handle+8);
@@ -1973,7 +2169,7 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
         VkDebugUtilsObjectNameInfoEXT naming{VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT};
         naming.objectType=VK_OBJECT_TYPE_IMAGE;naming.objectHandle=read<uint64_t>(texture+0x30);naming.pObjectName=name.c_str();
         if(nameImage&&nameImage(device,&naming)!=VK_SUCCESS)throw std::runtime_error("calibration target naming failed");
-        reinterpret_cast<TextureImport>(baseAddress+0x102ceb0)(pair.aliases[eye].data(),reinterpret_cast<void*>(pair.graph),reinterpret_cast<void*>(texture),0,&sync);
+        reinterpret_cast<TextureImport>(baseAddress+0x1054c70)(pair.aliases[eye].data(),reinterpret_cast<void*>(pair.graph),reinterpret_cast<void*>(texture),0,&sync);
         const auto alias=reinterpret_cast<uintptr_t>(pair.aliases[eye].data());
         if(read<uintptr_t>(alias)!=pair.graph||(read<uint32_t>(alias+8)&0x06000000)!=0x04000000)throw std::runtime_error("calibration import flags mismatch");
         std::memcpy(pair.targetArguments[eye].data(),pair.aliases[eye].data(),16);
@@ -2051,6 +2247,10 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
         // Kept until the eye's CPU tasks finished (finishEyeCpuTasks below), not just until f7c50 returns.
         std::optional<giShare::Scope> giScope;
         std::optional<StreamingLend> streamingLend;   // until the eye's CPU work is done (finishEyeCpuTasks)
+        std::optional<FieldLend> lampStateLend;       // fork 0.1.54 lab: View+0xf30 with it (forkLampFix bit 2)
+        std::optional<FieldLend> giLend,giCompanionLend,lightListLend,lightListLend2;   // fork 0.1.79 lab: View+0x570, the View's light list handle (forkLampFix bit 1024);   // fork 0.1.76 lab: View+0xed0, the bounce light object, and +0xed8 (forkLampFix bits 256, 512)
+        std::optional<FieldLend> postLend;            // fork 0.1.75 lab: View+0x1120, the post object (forkLampFix bit 128)
+        std::optional<FieldLend> lightCacheLend;      // fork 0.1.72 lab: View+0xee0, the point light cache, with it (forkLampFix bit 64)
         std::optional<FieldLend> shadowLend;          // the same: the many-lights shadow object (EVR_SHARE_MANY_LIGHT_SHADOWS=0: off)
         std::optional<viewLend::Scope> fieldLends;    // the same: the fields of EVR_LEND_VIEW_FIELDS (viewLend above)
         std::optional<giShare::BorrowScope> giBorrow;   // the right eye lit by the left eye's screen GI (borrow-screen form)
@@ -2111,7 +2311,9 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
             struct ExposurePair{explicit ExposurePair(uintptr_t from,uintptr_t to){eyeExposure::source=from;eyeExposure::target=to;}
                 ~ExposurePair(){eyeExposure::source=0;eyeExposure::target=0;}};
             std::optional<ExposurePair> exposurePair;
-            const bool leftShared=(liveFrame.eyeMask&1)||(afwShareLeft&&alternateEyes::requested&&liveFrame.eyeMask==2);
+            const bool rightAlone=alternateEyes::requested&&liveFrame.eyeMask==2;
+            const int lightTest=forkLightTest.load();
+            const bool leftShared=(liveFrame.eyeMask&1)||(afwShareLeft&&rightAlone&&!(lightTest&2));
             if(eye==1&&eyeExposure::enabled&&leftShared)try{
                 const auto from=read<uintptr_t>(pair.created[0]+layout::viewPost),to=read<uintptr_t>(pair.created[1]+layout::viewPost);
                 if(from&&to&&from!=to)exposurePair.emplace(from,to);
@@ -2120,7 +2322,16 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
             // The right eye draws with the left eye's View streaming object (StreamingLend above).
             {const cpuTiming::Span eyeTimed(eye?cpuTiming::Eye1:cpuTiming::Eye0);
              streamingLend.emplace(eye==1?pair.created[1]:0,pair.created[0],shareStreaming&&eye==1&&leftShared);
-             shadowLend.emplace(eye==1?pair.created[1]:0,pair.created[0],viewManyLightShadows,shareManyLightShadows&&eye==1&&leftShared);
+             shadowLend.emplace(eye==1?pair.created[1]:0,pair.created[0],viewManyLightShadows,shareManyLightShadows&&eye==1&&leftShared&&!(rightAlone&&(lightTest&1))&&!(alternateEyes::requested&&(forkLampFix.load()&8)));
+             lampStateLend.emplace(eye==1?pair.created[1]:0,pair.created[0],uintptr_t(0xf30),(forkLampFix.load()&2)!=0&&eye==1&&rightAlone&&shadowLend->lent);
+             lightCacheLend.emplace(eye==1?pair.created[1]:0,pair.created[0],uintptr_t(0xee0),(forkLampFix.load()&64)!=0&&eye==1&&rightAlone&&shadowLend->lent);
+             giLend.emplace(eye==1?pair.created[1]:0,pair.created[0],uintptr_t(0xed0),(forkOneBounce.load()!=0||(forkLampFix.load()&256)!=0)&&eye==1&&rightAlone);
+             giCompanionLend.emplace(eye==1?pair.created[1]:0,pair.created[0],uintptr_t(0xed8),(forkLampFix.load()&512)!=0&&eye==1&&(rightAlone||(alternateEyes::requested&&(forkLampFix.load()&8192)!=0)));   // fork 0.1.83 lab: bit 8192, also on both-eye frames of Rebuilt Stereo
+             lightListLend.emplace(eye==1?pair.created[1]:0,pair.created[0],uintptr_t(0x570),(forkLampFix.load()&1024)!=0&&eye==1&&rightAlone);
+             lightListLend2.emplace(eye==1?pair.created[1]:0,pair.created[0],uintptr_t(0x578),(forkLampFix.load()&1024)!=0&&eye==1&&rightAlone);
+             postLend.emplace(eye==1?pair.created[1]:0,pair.created[0],uintptr_t(layout::viewPost),(forkLampFix.load()&128)!=0&&eye==1&&rightAlone);
+             {static int toldTest=-1;static unsigned toldLines=0;if(eye==1&&rightAlone&&lightTest!=toldTest&&toldLines<64){toldTest=lightTest;++toldLines;
+                 logFile->event("fork_light_test","\"setting\":"+std::to_string(lightTest)+",\"left_objects_lent\":"+(leftShared?"true":"false")+",\"shadow_atlas_lent\":"+(shadowLend->lent?"true":"false")+",\"frame\":"+std::to_string(liveFrame.frame));}}
              {static std::atomic<uint64_t> shadowLends{0};if(shadowLend->lent){const auto n=++shadowLends;if(n<=3||n%1800==0)logFile->event("eye_many_light_shadows_lent","\"serial\":"+std::to_string(pair.serial)+
                  ",\"lends\":"+std::to_string(n)+",\"own\":"+hex(shadowLend->own)+",\"left\":"+hex(read<uintptr_t>(pair.created[1]+viewManyLightShadows)));}
               else if(shareManyLightShadows&&eye==1){static std::atomic<unsigned> notLent{0};if(notLent.fetch_add(1)<3)logFile->event("eye_many_light_shadows_not_lent","\"serial\":"+std::to_string(pair.serial)+
@@ -2128,7 +2339,9 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
              {static std::atomic<uint64_t> lends{0};if(streamingLend->lent){const auto n=++lends;if(n<=3||n%1800==0)logFile->event("eye_streaming_lent","\"serial\":"+std::to_string(pair.serial)+
                  ",\"lends\":"+std::to_string(n)+",\"own\":"+hex(streamingLend->own)+",\"left\":"+hex(read<uintptr_t>(pair.created[1]+layout::viewStreaming)));}}
              fieldLends.emplace(eye==1?pair.created[1]:0,pair.created[0],eye==1&&leftShared);
-             original(pair.results[eye].data(),context,reinterpret_cast<void*>(pair.created[eye]),pair.parameters[eye].data(),pair.targetArguments[eye].data());}}
+             original(pair.results[eye].data(),context,reinterpret_cast<void*>(pair.created[eye]),pair.parameters[eye].data(),pair.targetArguments[eye].data());
+             forkBlackBox::noteFrame(pair,eye,vfxTakeover.view!=0,lightStage);forkBlackBox::afterEye(pair,eye);forkSceneChanges::after(pair.created[eye],eye,liveFrame.eyeMask,liveFrame.frame,giCompanionLend&&giCompanionLend->lent);
+             forkAfterLoading::lends(streamingLend&&streamingLend->lent,shadowLend&&shadowLend->lent);forkAfterLoading::bounceLent(giLend&&giLend->lent);}}   // fork 0.1.54 (nothing unless a Snapshot armed it)
         if(stableFrustumBridge::observeEyes&&(eyeFrustum.failed||(projectionCalls==1&&(eyeFrustum.calls!=2||eyeFrustum.mask!=3))))
             throw std::runtime_error("eye frustum diagnostic boundary differs");
         if(lightStage.failed)throw std::runtime_error("shared point lights rejected native input");
@@ -2197,7 +2410,8 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
         // ending the series there left the headset without the world.
         {const cpuTiming::Span tasksTimed(eye?cpuTiming::Tasks1:cpuTiming::Tasks0);
          finishEyeCpuTasks(pair.scene);}
-        fieldLends.reset();streamingLend.reset();shadowLend.reset();giScope.reset();giBorrow.reset();dofScope.reset();
+        forkAfterLoading::eyeDone(pair,eye);   // fork 0.1.69
+        fieldLends.reset();streamingLend.reset();lightListLend2.reset();lightListLend.reset();giCompanionLend.reset();giLend.reset();postLend.reset();lightCacheLend.reset();lampStateLend.reset();shadowLend.reset();giScope.reset();giBorrow.reset();dofScope.reset();
         worldSharedStages::detailRadius::finishEye(int(eye),pair.serial);   // the right eye's terrain detail radius (2026-10-18)
         // Diagnostic (2026-10-19, EVR_DUMP_STREAMING_AT=<frame>[,<frame>...]): at those live frames, after the right eye, the
         // View streaming objects ([View+0x978], 128 KB each - the terrain detail radius sits at +0xc444) of both eyes and of the
@@ -2252,6 +2466,7 @@ void recordPair(PairResources &pair,void* context,void* parameters,void* target)
         if(!heightWait&&++pair.warmupFrames>worldWarmupLimit)throw std::runtime_error("world View resource preparation exceeded 600 frames");
         logFile->event("world_pair_preparing","\"serial\":"+std::to_string(pair.serial)+",\"submitted\":false");return;
     }
+    pair.warmupFrames=0;   // fork 0.1.70: the limit is for one wait, not for all waits of a session added up (fork_teleport_reset.hpp)
     if(!pair.pairedFrames&&rootCamera::mode==2&&game::padStyle.load()!=2){
         // The first live pair must not freeze or follow a transitional native height (none in the third-person pad style).
         if(!rootCamera::calibratedEntity)throw std::runtime_error("first-person height did not settle before the first live pair");
@@ -2410,8 +2625,8 @@ void __fastcall destroyOwner(void* ownerAddress){
             logFile->event("calibration_scene_disposal_begin","\"scene\":"+hex(scene)+",\"frame_idle_forced\":false,\"world_left_while_drawing\":"+(leftWhileDrawing?"true":"false"));
             if(worldNativeDiagnostic)worldSharedDiagnostic::snapshot("before_private_disposal",scene);
             using Release=void (__fastcall *)(void*,void*);
-            for(auto& alias:pair->aliases)reinterpret_cast<Release>(baseAddress+0x102ed30)(reinterpret_cast<void*>(pair->graph),alias.data());
-            for(auto& handle:pair->targets)reinterpret_cast<Release>(baseAddress+0x102ed30)(reinterpret_cast<void*>(pair->graph),handle.data());
+            for(auto& alias:pair->aliases)reinterpret_cast<Release>(baseAddress+0x1056af0)(reinterpret_cast<void*>(pair->graph),alias.data());
+            for(auto& handle:pair->targets)reinterpret_cast<Release>(baseAddress+0x1056af0)(reinterpret_cast<void*>(pair->graph),handle.data());
             cullingHistory::release(pair->history);
             dispose(scene,pair->created[1],pair->privateSsr[1]);dispose(scene,pair->created[0],pair->privateSsr[0]);
             releasePrivateOwner(scene,pair->owners[1]);releasePrivateOwner(scene,pair->owners[0]);
@@ -2516,7 +2731,7 @@ void probe(void *viewPointer,void* context,void* parameters,void* target) noexce
             ",\"unknown_features\":"+std::to_string(read<uint32_t>(view+0x10)&~worldKnownFeatures)+
             ",\"wrapper_flags\":"+std::to_string(read<uint32_t>(wrapper+0x10)));
         if(worldNativeDiagnostic&&(!liveXr||!renderCalibration||(!worldSession&&calibrationFrames>(worldEndurance?diagnostic::maximumNativeDiagnosticFrames:300))||(calibrationFrames!=1&&!worldSharedStages::once)||scene!=provenWorldScene||view!=provenWorldView||
-            !(read<uint32_t>(wrapper+0x10)&0x40u)))
+            (!(::evr::fork::awaitdiag::wrapperFlags(read<uint32_t>(wrapper+0x10))&0x40u)&&!::evr::fork::awaitdiag::worldWithoutDetail())))   // fork: a world without detail scattering has no detail owner
             throw std::runtime_error("world native diagnostic requires bounded frames, shared-update policy and the proven world View");
         if(worldResourceStage&&(renderCalibration||liveXr||!(read<uint32_t>(wrapper+0x10)&0x40u)))
             throw std::runtime_error("unused world resource diagnostic requires a world detail owner and no rendering");
@@ -2529,14 +2744,16 @@ void probe(void *viewPointer,void* context,void* parameters,void* target) noexce
             ",\"original_features\":"+std::to_string(read<uint32_t>(view+0x10))+",\"drawn\":false");
         if(worldNativeDiagnostic)logFile->event(calibrationFrames==1?"world_native_single_pair_diagnostic":"world_native_series_diagnostic","\"proven_scene\":"+hex(scene)+
             ",\"proven_original_view\":"+hex(view)+",\"frames\":"+std::to_string(calibrationFrames)+",\"max_warmup_frames\":"+std::to_string(worldWarmupLimit)+",\"shared_updates_once\":"+(worldSharedStages::once?"true":"false")+",\"vfx_excluded\":true,\"playable_vr\":false");
-        if(previous!=view || read<uintptr_t>(wrapper+layout::ownerScene)!=scene || read<uintptr_t>(wrapper+layout::ownerView)!=view)
-            throw std::runtime_error("native scene/view/wrapper ownership mismatch");
+        if(previous!=view || read<uintptr_t>(wrapper+layout::ownerScene)!=scene || read<uintptr_t>(wrapper+layout::ownerView)!=view){
+            try{std::string w;for(uintptr_t o=0;o<0x110;o+=4)w+=(o?",":"")+std::to_string(read<uint32_t>(wrapper+o));   // fork 0.1.44 port diagnostic
+                logFile->event("fork_owner_dump","\"previous_is_view\":"+std::string(previous==view?"true":"false")+",\"scene\":"+hex(scene)+",\"view\":"+hex(view)+",\"u32\":["+w+"]");}catch(...){}
+            throw std::runtime_error("native scene/view/wrapper ownership mismatch");}
         if(worldNativeDiagnostic)worldSharedDiagnostic::snapshot("before_private_creation",scene,true);
         // Do not replace the back-pointer while known old-view work is pending.
         // 1.0: the scene's world tasks are busy at this moment far more often than before (Mock runs game-20261016-075827
         // and -080708 ended here). They run on other threads: ask again for up to 0.2 s before refusing (once a session).
         {bool idle=false;
-         for(unsigned attempt=0;attempt<100&&!(idle=reinterpret_cast<Wait>(baseAddress+0x10b2e0)(reinterpret_cast<void *>(scene),0));++attempt)
+         for(unsigned attempt=0;attempt<100&&!(idle=reinterpret_cast<Wait>(baseAddress+0x10c9a0)(reinterpret_cast<void *>(scene),0));++attempt)
              std::this_thread::sleep_for(std::chrono::milliseconds(2));
          if(!idle)throw std::runtime_error("existing scene tasks busy; no allocation attempted");}
         const auto before=read<std::array<uint8_t,layout::viewBytes>>(view);
@@ -2582,7 +2799,7 @@ void probe(void *viewPointer,void* context,void* parameters,void* target) noexce
                 put<uintptr_t>(config,0,selectedOwner);
                 put<uintptr_t>(owners[eye],layout::ownerMarker,allocateFeatureMarker(scene));
             }
-            const auto pointer=reinterpret_cast<Create>(baseAddress+0x105520)(reinterpret_cast<void *>(scene),config.data());
+            const auto pointer=reinterpret_cast<Create>(baseAddress+0x106c80)(reinterpret_cast<void *>(scene),config.data());
             created[eye]=reinterpret_cast<uintptr_t>(pointer);
             if(!created[eye] || created[eye]==view || (eye && created[0]==created[1]) ||
                read<uintptr_t>(scene+layout::sceneView)!=created[eye] || read<uintptr_t>(created[eye]+8)!=scene ||
@@ -2680,8 +2897,8 @@ void probe(void *viewPointer,void* context,void* parameters,void* target) noexce
         if(state->recorded){selectView(scene,previous);state->failed=true;retainedPair.store(state.release(),std::memory_order_release);restore=false;}
         else if(state->graph){
             using Release=void (__fastcall *)(void*,void*);
-            for(auto& alias:state->aliases)if(read<uintptr_t>(reinterpret_cast<uintptr_t>(alias.data()))==state->graph)reinterpret_cast<Release>(baseAddress+0x102ed30)(reinterpret_cast<void*>(state->graph),alias.data());
-            for(auto& handle:state->targets)if(read<uintptr_t>(reinterpret_cast<uintptr_t>(handle.data()))==state->graph)reinterpret_cast<Release>(baseAddress+0x102ed30)(reinterpret_cast<void*>(state->graph),handle.data());
+            for(auto& alias:state->aliases)if(read<uintptr_t>(reinterpret_cast<uintptr_t>(alias.data()))==state->graph)reinterpret_cast<Release>(baseAddress+0x1056af0)(reinterpret_cast<void*>(state->graph),alias.data());
+            for(auto& handle:state->targets)if(read<uintptr_t>(reinterpret_cast<uintptr_t>(handle.data()))==state->graph)reinterpret_cast<Release>(baseAddress+0x1056af0)(reinterpret_cast<void*>(state->graph),handle.data());
         }
         if(restore) { cullingHistory::release(state->history);dispose(scene,created[1],state->privateSsr[1]);dispose(scene,created[0],state->privateSsr[0]);
             if(initializeResolution) {releasePrivateOwner(scene,owners[1]);releasePrivateOwner(scene,owners[0]);}
@@ -2845,11 +3062,12 @@ void * __fastcall render(void *out,void *context,void *view,void *parameters,voi
         if(!loadingWorld){std::lock_guard<std::mutex> lock(inputHeadIdle::mutex);const auto& s=inputHeadIdle::latest;const auto now=GetTickCount64();
             notReady=s.milliseconds&&now>=s.milliseconds&&now-s.milliseconds<=1000&&((s.flags&4u)!=0||(s.actorKnown&&!(s.actorState&(1ull<<50))));
             loadingWorld=notReady;}
+        loadingWorld=forkLabHitch::held(loadingWorld,liveFrame.frame);   // fork 0.1.70 lab (nothing unless a lab request set it)
         // EVR_DESKTOP_SKIP_LOADING=1 in the game's environment keeps the skip while the game loads, as it was before
         // 2026-10-12 16:45 (for a comparison in Mock; no launch flag sets it).
         static const bool skipWhileLoading=[]{char value[8]{};const auto n=GetEnvironmentVariableA("EVR_DESKTOP_SKIP_LOADING",value,sizeof value);return n&&n<sizeof value&&value[0]=='1';}();
         static bool loadingBefore=false;static unsigned loadingEvents=0;
-        if(loadingWorld!=loadingBefore){loadingBefore=loadingWorld;
+        if(loadingWorld!=loadingBefore){loadingBefore=loadingWorld;forkBlackBox::loading=loadingWorld;forkAfterLoading::loading(loadingWorld,liveFrame.frame);if(!loadingWorld)forkReadbackProbe::summary();if(!loadingWorld)forkLabHitch::loadingEnded();if(loadingWorld)++refreshStats::kinds[3];
             if(loadingEvents++<64)logFile->event("desktop_skip_loading","\"loading\":"+std::string(loadingWorld?"true":"false")+",\"frame\":"+std::to_string(liveFrame.frame)+",\"paired_frames\":"+std::to_string(pair->pairedFrames)+",\"player_not_ready_for_gameplay\":"+(notReady?"true":"false")+",\"original_view_rendered_every_frame\":"+(loadingWorld&&!skipWhileLoading?"true":"false")+",\"skip_kept_for_comparison\":"+(skipWhileLoading?"true":"false"));}
         if(skipWhileLoading)loadingWorld=false;
     }
@@ -2890,13 +3108,19 @@ void * __fastcall render(void *out,void *context,void *view,void *parameters,voi
                 static bool loggedMenu=false;static unsigned menuLogs=0;
                 if(menuNow!=loggedMenu&&menuLogs++<400){loggedMenu=menuNow;logFile->event("menu_refresh","\"frame\":"+std::to_string(liveFrame.frame)+",\"original_view_held\":"+(menuNow?"true":"false"));}}
             bool refreshNow=desktopSkipEvery&&(!(desktopSkipCandidates%desktopSkipEvery)||refreshOwed||pieceDetail);
-            if(refreshNow&&menuNow&&!pieceDetail){refreshOwed=true;refreshNow=false;}   // after the menu (the airborne hold's count is not touched)
+            if(refreshNow&&menuNow&&!pieceDetail){refreshOwed=true;refreshNow=false;++refreshStats::kinds[1];}
+            if(pieceDetail)++refreshStats::kinds[2];   // after the menu (the airborne hold's count is not touched)
+            {const int want=forkRefreshEye.load();const unsigned m=unsigned(liveFrame.eyeMask)&3u;   // fork 0.1.54 lab (forkRefreshEye above)
+             if(want>=0&&alternateEyes::requested&&begunEarly&&(m==1||m==2)&&!pieceDetail){static unsigned lastTurn=0;
+                if(want==2){refreshNow=false;refreshOwed=false;}
+                else if(refreshNow&&(want==0||want==1)&&m!=(1u<<want)){refreshOwed=true;refreshNow=false;++refreshStats::kinds[5];}
+                else if(refreshNow&&want==4){if(m==lastTurn){refreshOwed=true;refreshNow=false;++refreshStats::kinds[5];}else lastTurn=m;}}}
             if(refreshNow&&fallRefreshHold){
                 bool airborne=false;{std::lock_guard<std::mutex> lock(inputHeadIdle::mutex);const auto& s=inputHeadIdle::latest;const auto now=GetTickCount64();
                     airborne=s.actorKnown&&s.milliseconds&&now>=s.milliseconds&&now-s.milliseconds<=500&&!(s.actorState&1ull);}
                 if(airborne&&refreshPostponed<300){
                     if(!refreshOwed&&postponeLogs++<100)logFile->event("desktop_refresh_postponed","\"frame\":"+std::to_string(liveFrame.frame)+",\"serial\":"+std::to_string(serial)+",\"airborne\":true");
-                    refreshOwed=true;++refreshPostponed;refreshNow=false;}
+                    refreshOwed=true;++refreshPostponed;refreshNow=false;++refreshStats::kinds[0];}
             }
             if(refreshNow){if(refreshOwed&&postponeLogs++<100)logFile->event("desktop_refresh_done_late","\"frame\":"+std::to_string(liveFrame.frame)+",\"frames_late\":"+std::to_string(refreshPostponed));refreshOwed=false;refreshPostponed=0;}
             if(!refreshNow){
@@ -2906,7 +3130,11 @@ void * __fastcall render(void *out,void *context,void *view,void *parameters,voi
                     if(!earlyPrepared)logFile->event("world_tracking_frame_deferred","\"frame\":"+std::to_string(liveFrame.frame)+",\"serial\":"+std::to_string(serial)+",\"desktop_rendered\":true");
                 }catch(const std::exception& e){pair->failed=true;
                     logFile->event("calibration_series_failure","\"reason\":"+jsonString(e.what()));}
-            }else refreshDesktop=true;
+            }else{refreshDesktop=true;
+                const unsigned m=begunEarly?unsigned(liveFrame.eyeMask)&3u:0u;const auto n=++refreshStats::byMask[m];const auto before=refreshStats::lastMask.exchange(m);refreshStats::lastFrame=liveFrame.frame;
+                if(before!=m)++refreshStats::slips;
+                {static unsigned told=0;if((before!=m||n<=3)&&told<600){++told;logFile->event("fork_refresh_eye","\"frame\":"+std::to_string(liveFrame.frame)+",\"eyes\":"+std::to_string(m)+",\"before\":"+std::to_string(before)+
+                    ",\"left\":"+std::to_string(refreshStats::byMask[1].load())+",\"right\":"+std::to_string(refreshStats::byMask[2].load())+",\"both\":"+std::to_string(refreshStats::byMask[3].load())+",\"wanted\":"+std::to_string(forkRefreshEye.load()));}}}
         }
     }
     // The eye that is drawn first owns the shared updates: eye 0, or with one eye a frame the one that is drawn.
@@ -3754,8 +3982,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ProbeViewResources(void *direc
         const auto dos=reinterpret_cast<IMAGE_DOS_HEADER *>(base);
         if(dos->e_magic!=IMAGE_DOS_SIGNATURE)throw std::runtime_error("PE DOS signature");
         const auto nt=reinterpret_cast<IMAGE_NT_HEADERS64 *>(base+dos->e_lfanew);
-        if(nt->Signature!=IMAGE_NT_SIGNATURE || nt->FileHeader.TimeDateStamp!=evr::gameBuild::timeDateStamp || nt->OptionalHeader.SizeOfImage!=evr::gameBuild::sizeOfImage)
+        if(nt->Signature!=IMAGE_NT_SIGNATURE || !evr::gameBuild::supported(GetModuleHandleW(nullptr)))
             throw std::runtime_error("unsupported loaded executable build");
+        {   // fork Stage B: which code map this start uses (include/evr/code_map.hpp)
+            const auto& m=evr::codeMap::ensure();
+            logFile->event("fork_code_map","\"known_build\":"+std::string(m.identity?"true":"false")+",\"usable\":"+std::string(m.usable?"true":"false")+
+                ",\"anchors\":"+std::to_string(m.total)+",\"found\":"+std::to_string(m.found)+",\"kept\":"+std::to_string(m.kept)+
+                ",\"ms\":"+std::to_string(m.milliseconds)+",\"exe_time_date_stamp\":"+std::to_string(m.runningTimeDateStamp));
+        }
         const auto pattern=parsePattern(renderPattern);std::vector<uintptr_t> hits;
         const auto section=IMAGE_FIRST_SECTION(nt);
         for(uint32_t i=0;i<nt->FileHeader.NumberOfSections;++i) {
@@ -3764,50 +3998,50 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ProbeViewResources(void *direc
             if(rva+size>nt->OptionalHeader.SizeOfImage)throw std::runtime_error("invalid section range");
             for(auto offset:scan(base+rva,size,pattern))hits.push_back(rva+offset);
         }
-        if(hits!=std::vector<uintptr_t>{renderRva})throw std::runtime_error("render signature missing/ambiguous");
+        if(hits!=std::vector<uintptr_t>{evr::codeMap::forward(renderRva)})throw std::runtime_error("render signature missing/ambiguous");
         if(preparedSessionProbe||liveXr){const auto bytes=parsePattern("33 D2 41 B8 00 00 00 80 8B 01 90 85 C0 75");
-            if(scan(base+0x8b8ad0,bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("native queue lock signature changed");}
+            if(scan(gameAt(0x8bf3c0),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("native queue lock signature changed");}
         if(useRecordedXr){
             std::ifstream input(calibrationDirectory/"recorded-xr.txt");recordedXr=diagnostic::RecordedXr::read(input);
             calibrationFrames=uint32_t(recordedXr.frames.size());
             logFile->event("recorded_xr_loaded","\"frames\":"+std::to_string(calibrationFrames)+",\"render_scale\":"+std::to_string(recordedXr.renderScale)+",\"live_openxr_session\":false");
         }
         const std::pair<uintptr_t,const char *> lifecycle[]={
-            {0x105520,"48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 60 48"},
-            {0x109c80,"48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B 79 08 48 8B D9 48"},
-            {0x109990,"48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 48 8B 91 28 11"},
-            {0x1096d0,"48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 48 8B 69 08"},
-            {0x10b2e0,"48 89 5C 24 10 55 56 57 48 83 EC 50 48 8B 79"}};
+            {0x106c80,"48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 60 48"},
+            {0x10b320,"48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B 79 08 48 8B D9 48"},
+            {0x10b030,"48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 48 8B 91 28 11"},
+            {0x10ad70,"48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 48 8B 69 08"},
+            {0x10c9a0,"48 89 5C 24 10 55 56 57 48 83 EC 50 48 8B 79"}};
         for(const auto &entry:lifecycle) { const auto bytes=parsePattern(entry.second);
-            if(scan(base+entry.first,bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("view lifecycle signature changed at "+hex(entry.first)); }
+            if(scan(gameAt(entry.first),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("view lifecycle signature changed at "+hex(entry.first)); }
         if(initializeFeatures) {
             const std::pair<uintptr_t,const char *> featureSites[]={
-                {0x105ae0,"48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 54 41 56 41 57 48 83 EC 50 48 8B 41 08 4C 8D 25 ? ? ? ? 4D 8B F1 4D 8B F8"},
-                {0x17d040,"48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 48 8B EC 48 83 EC 60 48 8B 01 48 8B FA 41 B1 08 C6 44 24 20 00 BA B8 04 00 00 41 B8 08 00"},
-                {0x17dfc0,"48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B 59 10 48 8D 91 70"},
-                {0x11e8720,"48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 41 54 41 55 41 56 41 57 48 83 EC 20 48 8B DA 48 8B F9 E8 ? ? ? ? 45 33 E4 48 8D 05 0F"},
-                {0x11e9240,"48 89 5C 24 10 57 48 83 EC 40 48 89 11 48"},
-                {0x11ed800,"48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 30 48 8B DA 48 8B F9 48 83"},
-                {0x11ee8d0,"40 53 57 48 83 EC 28 8B 1A 48 8B F9 44 8B C3"},
-                {0x11f01e0,"4C 89 4C 24 20 4C 89 44 24 18 48 89 54 24 10 55 53 57 41 56 48"},
-                {0x11e9520,"48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20"},
-                {0x11eed80,"48 8B C4 55 53 57 41 57 48 8D 68 A1"}};
+                {0x107240,"48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 54 41 56 41 57 48 83 EC 50 48 8B 41 08 4C 8D 25 ? ? ? ? 4D 8B F1 4D 8B F8"},
+                {0x17f310,"48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 48 8B EC 48 83 EC 60 48 8B 01 48 8B FA 41 B1 08 C6 44 24 20 00 BA B8 04 00 00 41 B8 08 00"},
+                {0x180290,"48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B 59 10 48 8D 91 70"},
+                {0x1217ab0,"48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 41 54 41 55 41 56 41 57 48 83 EC 20 48 8B DA 48 8B F9 E8 ? ? ? ? 45 33 E4 48 8D 05 0F"},
+                {0x12185d0,"48 89 5C 24 10 57 48 83 EC 40 48 89 11 48"},
+                {0x121cb90,"48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 30 48 8B DA 48 8B F9 48 83"},
+                {0x121dc60,"40 53 57 48 83 EC 28 8B 1A 48 8B F9 44 8B C3"},
+                {0x121f570,"4C 89 4C 24 20 4C 89 44 24 18 48 89 54 24 10 55 53 57 41 56 48"},
+                {0x12188b0,"48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F9 45 33 C0 48 81 C1 50 01 00 00 33 D2 E8"},
+                {0x121e110,"48 8B C4 55 53 57 41 57 48 8D 68 A1"}};
             for(const auto &entry:featureSites) {const auto bytes=parsePattern(entry.second);
-                if(scan(base+entry.first,bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("feature signature changed at "+hex(entry.first));}
+                if(scan(gameAt(entry.first),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("feature signature changed at "+hex(entry.first));}
         }
         if(initializeResolution) {
-            for(const auto& entry:{std::pair<uintptr_t,const char*>{0x805d0,"48 89 5C 24 20 55 56 57 41 56 41 57 48 8D 6C 24 C9 48 81 EC 00 01 00 00 48 8B 01 49"},
-                    {0x814d0,"48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F1 48 8D 99 D8 03"}}){
-                const auto bytes=parsePattern(entry.second);if(scan(base+entry.first,bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("FSR3 lifecycle signature changed");
+            for(const auto& entry:{std::pair<uintptr_t,const char*>{0x823e0,"48 89 5C 24 20 55 56 57 41 56 41 57 48 8D 6C 24 C9 48 81 EC 00 01 00 00 48 8B 01 49"},
+                    {0x832e0,"48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F1 48 8D 99 D8 03"}}){
+                const auto bytes=parsePattern(entry.second);if(scan(gameAt(entry.first),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("FSR3 lifecycle signature changed");
             }
-            const auto signature=parsePattern("48 8B C4 55 53 56 41 54 41 56 48 8D A8 98 FC");
+            const auto signature=parsePattern("48 8B C4 55 53 56 41 54 41 56 48 8D A8 68 FC");
             const auto cleanup=parsePattern("48 89 5C 24 08 57 48 83 EC 20 48 8B FA 48 8B D9 48 8D 51 08 48 8B 8F 28 01 00");
-            if(scan(base+0xf3a40,signature.size(),signature)!=std::vector<size_t>{0} ||
-               scan(base+0xf5700,cleanup.size(),cleanup)!=std::vector<size_t>{0})throw std::runtime_error("resolution lifecycle signature changed");
+            if(scan(gameAt(0xf4ee0),signature.size(),signature)!=std::vector<size_t>{0} ||
+               scan(gameAt(0xf6c70),cleanup.size(),cleanup)!=std::vector<size_t>{0})throw std::runtime_error("resolution lifecycle signature changed");
         }
         if(renderCalibration){
-            const std::pair<uintptr_t,const char*> sites[]={{0x102cc50,"48 89 5C 24 20 55 56 41 56 48 83 EC 40 4D"},{0x102ceb0,"40 55 56 57 41 56 41 57 48 8D 6C 24 D1 48 81 EC"},{0x102ed30,"48 8B C4 55 57 48 81 EC 88 00"}};
-            for(const auto& entry:sites){auto bytes=parsePattern(entry.second);if(scan(base+entry.first,bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("calibration signature changed");}
+            const std::pair<uintptr_t,const char*> sites[]={{0x1054a10,"48 89 5C 24 20 55 56 41 56 48 83 EC 40 4D"},{0x1054c70,"40 55 56 57 41 56 41 57 48 8D 6C 24 D1 48 81 EC"},{0x1056af0,"48 8B C4 55 57 48 81 EC 88 00"}};
+            for(const auto& entry:sites){auto bytes=parsePattern(entry.second);if(scan(gameAt(entry.first),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("calibration signature changed");}
             const auto captureRequest=calibrationDirectory/"world-final-capture.txt";
             if(std::filesystem::exists(captureRequest)){
                 std::ifstream input(captureRequest);std::string magic;input>>magic;
@@ -3838,7 +4072,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ProbeViewResources(void *direc
             if(!get||!get(eRENDERDOC_API_Version_1_6_0,reinterpret_cast<void**>(&captureApi))||captureApi->IsFrameCapturing())throw std::runtime_error("calibration requires idle RenderDoc API");
             captureApi->SetCaptureFilePathTemplate((std::filesystem::path(static_cast<wchar_t*>(directory))/(captureGlide?"world_glide":captureInitialFogSdf?"world_initial_fog_sdf":captureLiveFinal?"world_final":"native_pair")).string().c_str());}
         }
-        target=base+renderRva;
+        target=gameAt(renderRva);
         require(MH_Initialize(),"MH_Initialize");require(MH_CreateHook(target,reinterpret_cast<void *>(&render),reinterpret_cast<void **>(&original)),"MH_CreateHook");
         try{worldSharedStages::terrain::arena::install();}catch(...){}   // before the world (and its bricks) is made
         if(detailFactoryProbe)installDetailFactoryReserveHook();
@@ -4175,7 +4409,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ProbeViewResources(void *direc
                     if(!(s.actorKnown&&s.milliseconds&&now>=s.milliseconds&&now-s.milliseconds<=500))return false;
                     constexpr uint64_t blocked=(1ull<<7)|(1ull<<9)|(1ull<<11)|(1ull<<34)|(1ull<<35)|(1ull<<36)|(1ull<<37)|(1ull<<38)|(1ull<<43)|(1ull<<44);
                     sneaking=(s.actorState>>21)&1;allowed=(s.actorState&blocked)==0;
-                    toggle=!inputHeadIdle::toggleConfigKnown.load()||((inputHeadIdle::toggleConfig.load()>>55)&1);
+                    toggle=!inputHeadIdle::toggleConfigKnown.load()||((inputHeadIdle::toggleConfig.load()>>56)&1);   // fork 0.1.45: Sneak is 56 since build 27063612 (momotori 0.9.28)
                     return true;};
                 if(controllerUiFixture::sneakView::dropM>0)rootCamera::viewDrop=[]{return controllerUiFixture::sneakView::current();};
                 motion::RoomCrouchSettings c;c.enter=evr::vrpanel::enterRatio(controllerUiFixture::crouchDrop.load());const motion::RecenterPoseSettings r;
@@ -4346,24 +4580,25 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ProbeViewResources(void *direc
             worldSharedStages::install();
             optional("terrain_ready_diagnostic",[&]{terrainReadyDiagnostic::install();},[&]{});
             optional("download_feedback_diagnostic",[&]{downloadFeedbackDiagnostic::install();},[&]{});}
+        optional("fork_readback_probe",[&]{forkReadbackProbe::install();},[&]{});   // fork 0.1.69, records only
         if(runtimeEyes()){
             const auto bytes=parsePattern("48 89 5C 24 10 57 48 83 EC 30 0F 29 74 24 20 48 8B FA 0F 28 F2 48 8B D9");
-            const uint8_t call[]{0xe8,0x6d,0xd1,0xfe,0xff};projectionTarget=base+0x11a4c0;   // build 26430625: call 0x11a4c0 at 0x12d34e, the same bytes (26320373: call 0x11a3f0 at 0x12d27e) (26082781: e8 23 d3 fe ff, call 0x118270 at 0x12af48) (1.0: e8 43 d3 fe ff, call 0x1180f0 at 0x12ada8)
+            projectionTarget=gameAt(0x11bbb0);   // fork Stage B: the call at 0x12ecf1 checked by its target (was e8 ba ce fe ff)   // build 26430625: call 0x11a4c0 at 0x12d34e, the same bytes (26320373: call 0x11a3f0 at 0x12d27e) (26082781: e8 23 d3 fe ff, call 0x118270 at 0x12af48) (1.0: e8 43 d3 fe ff, call 0x1180f0 at 0x12ada8)
             fogProjection::verify();
-            if(scan(base+0x11a4c0,bytes.size(),bytes)!=std::vector<size_t>{0}||std::memcmp(base+0x12d353-5,call,5))throw std::runtime_error("eye projection signature changed");
+            if(scan(gameAt(0x11bbb0),bytes.size(),bytes)!=std::vector<size_t>{0}||!evr::callsTarget(reinterpret_cast<uintptr_t>(gameAt(0x12ecf6)-5),reinterpret_cast<uintptr_t>(projectionTarget)))throw std::runtime_error("eye projection signature changed");
             require(MH_CreateHook(projectionTarget,reinterpret_cast<void*>(&convertEyeProjection),reinterpret_cast<void**>(&originalProjection)),"MH_CreateHook eye projection");
             require(MH_EnableHook(projectionTarget),"MH_EnableHook eye projection");projectionEnabled=true;
         }
         if(sceneCleanup){
-            const auto bytes=parsePattern("40 53 48 83 EC 20 48 8B 19 48 85 DB 0F 84 4D 01");destroyOwnerTarget=base+0xf5760;
-            if(scan(base+0xf5760,bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("Scene owner destruction signature changed");
+            const auto bytes=parsePattern("40 53 48 83 EC 20 48 8B 19 48 85 DB 0F 84 4D 01");destroyOwnerTarget=gameAt(0xf6cd0);
+            if(scan(gameAt(0xf6cd0),bytes.size(),bytes)!=std::vector<size_t>{0})throw std::runtime_error("Scene owner destruction signature changed");
             require(MH_CreateHook(destroyOwnerTarget,reinterpret_cast<void*>(&destroyOwner),reinterpret_cast<void**>(&originalDestroyOwner)),"MH_CreateHook scene lifecycle");
             require(MH_EnableHook(destroyOwnerTarget),"MH_EnableHook scene lifecycle");destroyOwnerEnabled=true;
-            logFile->event("calibration_scene_hook_enabled","\"rva\":\"0xf5760\",\"pattern\":\"40 53 48 83 EC 20 48 8B 19 48 85 DB\"");
+            logFile->event("calibration_scene_hook_enabled","\"rva\":\"0xf6cd0\",\"pattern\":\"40 53 48 83 EC 20 48 8B 19 48 85 DB\"");
         }
         if(dlssEval::requested||((dlssEval::depthNotes||dlssEval::resetRightEvery>0)&&liveXr))dlssEval::install();
         active=true; require(MH_EnableHook(target),"MH_EnableHook");enabled=true;renderWasEnabled=true;
-        logFile->event("view_resource_hook_enabled","\"mode\":"+jsonString(detailFactoryProbe?"unused_detail_factory":renderCalibration?"native_retained_calibration":"unused_view_lifecycle_only")+",\"rva\":\"0x12c3b0\"");
+        logFile->event("view_resource_hook_enabled","\"mode\":"+jsonString(detailFactoryProbe?"unused_detail_factory":renderCalibration?"native_retained_calibration":"unused_view_lifecycle_only")+",\"rva\":\"0x12dd40\"");
         const unsigned budgetSeconds=worldSession?(sessionMinutes?sessionMinutes*60:400u*86400u):worldEndurance?420:renderCalibration?60:preparedSessionProbe?40:10;
         logFile->event("view_resource_diagnostic_budget","\"seconds\":"+std::to_string(budgetSeconds)+",\"frames\":"+std::to_string(calibrationFrames)+",\"endurance\":"+(worldEndurance?"true":"false"));
         const auto sessionStart=std::chrono::steady_clock::now();
@@ -4525,7 +4760,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ObserveWorldLifetimes(void* di
   baseAddress=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));const auto dos=read<IMAGE_DOS_HEADER>(baseAddress);
   if(dos.e_magic!=IMAGE_DOS_SIGNATURE||dos.e_lfanew<0||dos.e_lfanew>4096)throw std::runtime_error("World observer PE header");
   const auto nt=read<IMAGE_NT_HEADERS64>(baseAddress+dos.e_lfanew);
-  if(nt.Signature!=IMAGE_NT_SIGNATURE||nt.FileHeader.TimeDateStamp!=evr::gameBuild::timeDateStamp||nt.OptionalHeader.SizeOfImage!=evr::gameBuild::sizeOfImage)throw std::runtime_error("unsupported loaded executable build");
+  if(nt.Signature!=IMAGE_NT_SIGNATURE||!evr::gameBuild::supported(GetModuleHandleW(nullptr)))throw std::runtime_error("unsupported loaded executable build");
   if(std::filesystem::exists(path/"world-epoch-shadow.txt")){
    std::ifstream f(path/"world-epoch-shadow.txt");std::string value;f>>value>>std::ws;
    if(!f||!f.eof()||value!="EVR_WORLD_EPOCH_SHADOW_1")throw std::runtime_error("invalid World epoch shadow policy");
@@ -4593,7 +4828,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ObserveControllerOwnerExit(voi
   baseAddress=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));const auto dos=read<IMAGE_DOS_HEADER>(baseAddress);
   if(dos.e_magic!=IMAGE_DOS_SIGNATURE||dos.e_lfanew<0||dos.e_lfanew>4096)throw std::runtime_error("input owner PE header");
   const auto nt=read<IMAGE_NT_HEADERS64>(baseAddress+dos.e_lfanew);
-  if(nt.Signature!=IMAGE_NT_SIGNATURE||nt.FileHeader.TimeDateStamp!=evr::gameBuild::timeDateStamp||nt.OptionalHeader.SizeOfImage!=evr::gameBuild::sizeOfImage)throw std::runtime_error("unsupported input owner executable");
+  if(nt.Signature!=IMAGE_NT_SIGNATURE||!evr::gameBuild::supported(GetModuleHandleW(nullptr)))throw std::runtime_error("unsupported input owner executable");
   configureControllerFixture(path,10,false);
   if(!controllerUiFixture::requested||controllerUiFixture::neutralLabel()!="true")throw std::runtime_error("owner exit trial requires only neutral controller input");
   require(MH_Initialize(),"controller owner MH_Initialize");controllerUiFixture::backendExitRequested=true;
@@ -4633,7 +4868,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_ObserveGameplayInput(void* dir
         const auto dos=read<IMAGE_DOS_HEADER>(baseAddress);
         if(dos.e_magic!=IMAGE_DOS_SIGNATURE||dos.e_lfanew<0||dos.e_lfanew>4096)throw std::runtime_error("input observer PE header");
         const auto nt=read<IMAGE_NT_HEADERS64>(baseAddress+dos.e_lfanew);
-        if(nt.Signature!=IMAGE_NT_SIGNATURE||nt.FileHeader.TimeDateStamp!=evr::gameBuild::timeDateStamp||nt.OptionalHeader.SizeOfImage!=evr::gameBuild::sizeOfImage)
+        if(nt.Signature!=IMAGE_NT_SIGNATURE||!evr::gameBuild::supported(GetModuleHandleW(nullptr)))
             throw std::runtime_error("unsupported loaded executable build");
         require(MH_Initialize(),"input MH_Initialize");rootCamera::mode=1;rootCamera::install();
         inputShadow::requested=std::filesystem::exists(path/"input-shadow-identity.txt");
@@ -4751,7 +4986,11 @@ Render nativeRender=nullptr;std::atomic<bool> stopRequested{false},retired{false
 uint64_t serial=0;bool fakeBody=false,findWorld=false;unsigned logs=0,worlds=0;std::atomic<uint64_t> provenSeen{0};std::atomic<bool> cameraReady{false};
 bool worldLike(uintptr_t view) noexcept {
     try{const auto wrapper=read<uintptr_t>(view),scene=read<uintptr_t>(view+8);
-        return wrapper&&scene&&(read<uint32_t>(wrapper+0x10)&0x40u)&&!(read<uint32_t>(view+0x10)&~worldKnownFeatures)&&read<uintptr_t>(scene+layout::sceneView)==view;}
+        // fork (scubasteve2365) 2026-11-14: the wrapper's 0x40 is the world's detail-scattering owner; with the game's detail
+        // scattering off (one player's PC, lowered for performance) the world has none and VR never started. The other tests
+        // (no unknown feature, the Scene's selected View) tell the world from the title (its 0x200000 is unknown).
+        // EVR_FORK_WORLD_WITHOUT_DETAIL=0: momotori's test.
+        return wrapper&&scene&&((::evr::fork::awaitdiag::wrapperFlags(read<uint32_t>(wrapper+0x10))&0x40u)||::evr::fork::awaitdiag::worldWithoutDetail())&&!(read<uint32_t>(view+0x10)&~worldKnownFeatures)&&read<uintptr_t>(scene+layout::sceneView)==view;}
     catch(...){return false;}
 }
 // The camera observer wants a camera within three seconds of its installation; in a world that is still loading
@@ -4894,7 +5133,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_OnlineFlat(void* directory){
         const auto dos=read<IMAGE_DOS_HEADER>(baseAddress);
         if(dos.e_magic!=IMAGE_DOS_SIGNATURE||dos.e_lfanew<0||dos.e_lfanew>4096)throw std::runtime_error("online flat PE header");
         const auto nt=read<IMAGE_NT_HEADERS64>(baseAddress+dos.e_lfanew);
-        if(nt.Signature!=IMAGE_NT_SIGNATURE||nt.FileHeader.TimeDateStamp!=evr::gameBuild::timeDateStamp||nt.OptionalHeader.SizeOfImage!=evr::gameBuild::sizeOfImage)throw std::runtime_error("unsupported loaded executable build");
+        if(nt.Signature!=IMAGE_NT_SIGNATURE||!evr::gameBuild::supported(GetModuleHandleW(nullptr)))throw std::runtime_error("unsupported loaded executable build");
         const auto pattern=parsePattern(renderPattern);
         if(scan(reinterpret_cast<const uint8_t*>(baseAddress+renderRva),pattern.size(),pattern)!=std::vector<size_t>{0})throw std::runtime_error("render signature differs");
         if(std::filesystem::exists(path/"world-hand-curl.txt")){
@@ -4968,7 +5207,11 @@ Render nativeRender=nullptr;std::atomic<uintptr_t> view{0},scene{0};std::atomic<
 void* __fastcall render(void* out,void* context,void* v,void* parameters,void* target){
     struct Flight{Flight(){inFlight.fetch_add(1);}~Flight(){inFlight.fetch_sub(1);}} flight;
     const auto candidate=reinterpret_cast<uintptr_t>(v);
-    if(onlineFlat::worldLike(candidate)){
+    {bool ok=false;uint32_t f=0,wf=0;int links=-1;   // fork: await diagnostics (reads only)
+     try{const auto w=read<uintptr_t>(candidate),s=read<uintptr_t>(candidate+8);f=read<uint32_t>(candidate+0x10);wf=w?::evr::fork::awaitdiag::wrapperFlags(read<uint32_t>(w+0x10)):0u;
+         links=s?int(read<uintptr_t>(s+layout::sceneView)==candidate):-1;ok=true;}catch(...){}
+     ::evr::fork::awaitdiag::seen(candidate,ok,f,f&~worldKnownFeatures,wf,links);}
+    if(onlineFlat::worldLike(candidate)){::evr::fork::awaitdiag::accepted();
         const auto now=GetTickCount64();
         if(view.load()!=candidate||now-seen.load()>1000){uintptr_t s=0;try{s=read<uintptr_t>(candidate+8);}catch(...){}
             scene=s;view=candidate;since=now;}
@@ -4991,7 +5234,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_AwaitWorld(void* directory){
         const auto dos=read<IMAGE_DOS_HEADER>(baseAddress);
         if(dos.e_magic!=IMAGE_DOS_SIGNATURE||dos.e_lfanew<0||dos.e_lfanew>4096)throw std::runtime_error("await world PE header");
         const auto nt=read<IMAGE_NT_HEADERS64>(baseAddress+dos.e_lfanew);
-        if(nt.Signature!=IMAGE_NT_SIGNATURE||nt.FileHeader.TimeDateStamp!=evr::gameBuild::timeDateStamp||nt.OptionalHeader.SizeOfImage!=evr::gameBuild::sizeOfImage)throw std::runtime_error("unsupported loaded executable build");
+        if(nt.Signature!=IMAGE_NT_SIGNATURE||!evr::gameBuild::supported(GetModuleHandleW(nullptr)))throw std::runtime_error("unsupported loaded executable build");
         const auto pattern=parsePattern(renderPattern);
         if(scan(reinterpret_cast<const uint8_t*>(baseAddress+renderRva),pattern.size(),pattern)!=std::vector<size_t>{0})throw std::runtime_error("render signature differs");
         require(MH_Initialize(),"await world MH_Initialize");
@@ -4999,11 +5242,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_AwaitWorld(void* directory){
         require(MH_CreateHook(target,reinterpret_cast<void*>(&awaitWorld::render),reinterpret_cast<void**>(&awaitWorld::nativeRender)),"await world render hook");
         require(MH_EnableHook(target),"await world render hook enable");hooked=true;
         logFile->event("await_world_enabled","\"steady_seconds\":"+std::to_string(steady)+",\"creates_or_changes_anything\":false");
+        try{::evr::fork::awaitdiag::begin(path);}catch(...){}   // fork: await_world.log
+        uint64_t forkReportAt=GetTickCount64()+5000;
         std::error_code ec;uint64_t cameraTried=0;unsigned attempts=0;DWORD result=6;uintptr_t foundView=0,foundScene=0;const auto begun=GetTickCount64();
         rootCamera::mode=1;onlineFlat::LazyCamera lazyCamera;uint64_t cameraSince=0;
         while(!std::filesystem::exists(path/"stop.request",ec)){
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
             const auto now=GetTickCount64();const auto v=awaitWorld::view.load();
+            if(now>=forkReportAt){forkReportAt=now+5000;try{::evr::fork::awaitdiag::report();}catch(...){}}   // fork
             if(!v||now-awaitWorld::seen.load()>500||now-awaitWorld::since.load()<uint64_t(steady)*1000){cameraSince=0;continue;}
             if(now-cameraTried<500)continue;
             cameraTried=now;++attempts;
@@ -5020,6 +5266,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_AwaitWorld(void* directory){
         for(unsigned n=0;n<200&&awaitWorld::inFlight.load();n++)std::this_thread::sleep_for(std::chrono::milliseconds(5));
         if(status!=MH_OK||awaitWorld::inFlight.load())result=1;
         if(result==0){std::ofstream found(path/"world-found.txt",std::ios::binary);found<<"EVR_WORLD_FOUND_1 0x"<<std::hex<<foundScene<<" 0x"<<foundView<<'\n';found.flush();if(!found)result=1;}
+        try{::evr::fork::awaitdiag::report();::evr::fork::awaitdiag::line("wait ended, result "+std::to_string(result));}catch(...){}   // fork
         logFile->event("await_world_complete","\"result\":"+std::to_string(result)+",\"scene\":"+hex(foundScene)+",\"view\":"+hex(foundView)+",\"waited_ms\":"+std::to_string(GetTickCount64()-begun)+
             ",\"camera_attempts\":"+std::to_string(attempts)+",\"render_hook_removed\":"+(status==MH_OK?"true":"false"));
         return result;
@@ -5033,3 +5280,71 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_AwaitWorld(void* directory){
 
 #include "model_instance_probe.hpp"
 #include "hand_pose_probe.hpp"
+// fork (scubasteve2365): the mod menu (layer) asks for a recenter and sets the pitch lock here
+extern "C" __declspec(dllexport) void evrForkRequestRecenter() noexcept {++controllerUiFixture::recenterRequests;}
+extern "C" __declspec(dllexport) void evrForkSetPitchLock(int on) noexcept {game::padPitchLock=on!=0;}
+// fork (scubasteve2365) 0.1.10: momotori's pause-menu pad settings from the mod menu (hooks/pad_settings.hpp press): the view's
+// tilt in degrees, and third (1) or first (0) person.
+extern "C" __declspec(dllexport) void evrForkSetMotionFix(int on) noexcept {dlssEval::forkMotionFixLive=on!=0;}   // fork: lab switch
+// fork (scubasteve2365) 2026-11-16: momotori's VR bug report from the mod menu (his pause-menu panel, L3, is off): 1 armed, 0 busy or absent
+extern "C" __declspec(dllexport) int evrForkBugReport() noexcept {
+    try{if(!bugReport::installed)return 0;std::lock_guard<std::mutex> lock(bugReport::mutex);const int before=bugReport::phase.load();
+        bugReport::pressHit(bugReport::Hit::BugReport,"mod menu");const bool armed=bugReport::phase.load()!=before;if(armed)bugReport::forkFromMenu=true;return armed?1:0;}catch(...){return 0;}
+}
+extern "C" __declspec(dllexport) void evrForkSetTilt(int degrees) noexcept {game::padTiltDegrees=std::clamp(degrees,evr::settings::padTiltLow,evr::settings::padTiltHigh);}
+extern "C" __declspec(dllexport) void evrForkSetThirdPerson(int third) noexcept {if((game::padStyle.load()==2)!=(third!=0)&&game::padStyle.load()!=0)padSettings::switchStyle();}
+extern "C" __declspec(dllexport) void evrForkSetWorldScale(double s) noexcept {if(s>=0.25&&s<=4.0)evr::fork::worldScale=s;}
+// fork (scubasteve2365) 0.1.7: Stereo switched during play. Only where the world started with the eye-skip policy that the
+// alternate eye needs (desktopSkip); -1 otherwise (then it applies at the next start).
+// fork 0.1.43: the menu's "Light test" row (forkLightTest above), live.
+extern "C" __declspec(dllexport) void evrForkSetLightTest(int v) noexcept {forkLightTest=std::clamp(v,0,15);}
+// fork 0.1.72 lab: the request lamp_bits=N sets the bits directly (values the menu row does not hold); -1 gives the row back.
+namespace {std::atomic<int> forkLampFixRow{0},forkLampFixLab{-1};void forkLampFixApply() noexcept {const int lab=forkLampFixLab.load();forkLampFix=lab>=0?lab:forkOneBounce.load()?578:forkLampFixRow.load();}}
+extern "C" __declspec(dllexport) void evrForkSetLampFix(int v) noexcept {forkLampFixRow=std::clamp(v,0,127);forkLampFixApply();}
+extern "C" __declspec(dllexport) void evrForkSetLampBits(int v) noexcept {forkLampFixLab=std::clamp(v,-1,16383);shadowProjection::forkEyeFramesLab=v>=0&&(v&2048)?1:0;forkArrivalWindowMs=v>=0&&(v&4096)?2500:forkArrivalWindowStart;forkLampFixApply();}   // bit 2048 (0.1.79 lab): per-eye sun cascade frame count
+extern "C" __declspec(dllexport) int evrForkLampTiles() noexcept {return forkLampTiles.load();}   // fork 0.1.60: the menu's Point light shadows warning
+extern "C" __declspec(dllexport) void evrForkSetLampGrid(int v) noexcept {forkLampGrid=std::clamp(v,0,9999);}
+extern "C" __declspec(dllexport) void evrForkSetLampStatic(int v) noexcept {forkLampStatic=std::clamp(v,0,1);}
+extern "C" __declspec(dllexport) void evrForkSetLampRays(int v) noexcept {forkLampRays=std::clamp(v,0,4096);}
+extern "C" __declspec(dllexport) void evrForkSetJumpRefresh(int frames) noexcept {forkJumpRefreshFrames=std::clamp(frames,0,120);}
+extern "C" __declspec(dllexport) void evrForkSetFixedEye(int v) noexcept {forkFixedEye=std::clamp(v,0,2);}   // fork 0.1.67 lab
+extern "C" __declspec(dllexport) void evrForkSetRefreshEye(int v) noexcept {forkRefreshEye=std::clamp(v,-1,4);}   // fork 0.1.54 lab
+extern "C" __declspec(dllexport) void evrForkLabHitch(int ms) noexcept {forkLabHitch::once=std::clamp(ms,0,5000);}   // fork 0.1.64 lab (fork_lab_hitch.hpp)
+extern "C" __declspec(dllexport) void evrForkLabHitchLoading(int ms) noexcept {forkLabHitch::afterLoading=std::clamp(ms,0,500);}
+extern "C" __declspec(dllexport) void evrForkLabLoadHold(int ms) noexcept {forkLabHitch::holdMs=std::clamp(ms,0,10000);}   // fork 0.1.70 lab
+extern "C" __declspec(dllexport) void evrForkSetTeleportReset(int v) noexcept {forkTeleportReset::mode=std::clamp(v,0,3000);}   // fork 0.1.70
+extern "C" __declspec(dllexport) void evrForkSetGiShare(int v) noexcept {if(const auto m=GetModuleHandleW(L"evr_diagnostic.dll"))if(const auto f=reinterpret_cast<void(*)(int)>(GetProcAddress(m,"evrForkGiMode")))f(v);}   // fork 0.1.70 (fork/fork_gi_roles.hpp)
+extern "C" __declspec(dllexport) void evrForkSetOneBounce(int v) noexcept {forkOneBounce=v!=0?1:0;forkLampFixApply();}   // fork 0.1.77
+extern "C" __declspec(dllexport) void evrForkSetPostShare(int v) noexcept {forkPostShare=std::clamp(v,0,3);}   // fork 0.1.74 lab
+extern "C" __declspec(dllexport) void evrForkSetLightParts(int v) noexcept {if(const auto m=GetModuleHandleW(L"evr_diagnostic.dll"))if(const auto f=reinterpret_cast<void(*)(int)>(GetProcAddress(m,"evrForkLightParts")))f(v);}   // fork 0.1.73 lab
+extern "C" __declspec(dllexport) void evrForkSetGiTrace(int v) noexcept {if(const auto m=GetModuleHandleW(L"evr_diagnostic.dll"))if(const auto f=reinterpret_cast<void(*)(int)>(GetProcAddress(m,"evrForkGiTrace")))f(v);}   // fork 0.1.70 lab
+extern "C" __declspec(dllexport) void evrForkSetEyeRepeat(int v) noexcept {forkEyeRepeat=std::clamp(v,0,100000);}   // fork 0.1.70 lab
+extern "C" __declspec(dllexport) void evrForkSetBurstDelay(int v) noexcept {forkBurstDelay=std::clamp(v,0,3000);}   // fork 0.1.70 lab
+extern "C" __declspec(dllexport) void evrForkLabLoadEnd(int parity) noexcept {forkLabHitch::endParity=std::clamp(parity,0,2);}
+// fork 0.1.54: the Snapshot's black box (fork/fork_blackbox.hpp). base: the snapshot's path without extension.
+extern "C" __declspec(dllexport) int evrForkBlackBox(const wchar_t* base) noexcept {
+    try{if(!base)return 0;std::lock_guard<std::mutex> lock(forkBlackBox::mutex);if(forkBlackBox::armed.load())return 0;
+        forkBlackBox::base=base;forkBlackBox::text.clear();forkBlackBox::blob.clear();forkBlackBox::have=0;forkBlackBox::armedFrame=0;forkBlackBox::armedFrameSet=false;forkBlackBox::armed=1;return 1;}catch(...){return 0;}}
+extern "C" __declspec(dllexport) uint64_t evrForkBlackBoxDone() noexcept {return forkBlackBox::done.load();}
+// fork 0.1.67 lab: the next n lamp shadow updates written to a file (fork/fork_blackbox.hpp lampLog)
+extern "C" __declspec(dllexport) void evrForkLampLog(const wchar_t* path,int n) noexcept {
+    try{if(!path)return;std::lock_guard<std::mutex> lock(forkBlackBox::mutex);forkBlackBox::lampLogPath=path;forkBlackBox::lampLogBlob.clear();forkBlackBox::lampLog=std::clamp(n,0,4000);}catch(...){}}
+// fork 0.1.69: the after-loading record (fork/fork_after_loading.hpp): its file, a line from the layer, and the window's state
+extern "C" __declspec(dllexport) void evrForkAfterLoadingFile(const wchar_t* path) noexcept {try{if(!path)return;std::lock_guard<std::mutex> lock(forkAfterLoading::mutex);forkAfterLoading::path=path;forkAfterLoading::on=true;}catch(...){}}
+extern "C" __declspec(dllexport) void evrForkAfterLoadingNote(const char* text) noexcept {if(text)forkAfterLoading::add(text);}
+extern "C" __declspec(dllexport) uint64_t evrForkAfterLoadingState() noexcept {return forkAfterLoading::state();}
+// lab: both eyes for n frames now (as a Native and back switch)
+// fork 0.1.80 lab: with the environment variable EVR_FORK_HEAL_FRAMES=N the 30-frame burst the eye watch asks for is N frames long (30 healed 3 of 21 live faults, 120 and more 7 of 7).
+extern "C" __declspec(dllexport) void evrForkBothEyesBurst(int frames) noexcept {static const int forkHealFrames=[]{char v[16]{};const DWORD n=GetEnvironmentVariableA("EVR_FORK_HEAL_FRAMES",v,sizeof v);return n>0&&n<sizeof v?std::clamp(std::atoi(v),0,600):0;}();
+    jumpRefresh::left=std::clamp(frames==30&&forkHealFrames>0?forkHealFrames:frames,0,600);}
+extern "C" __declspec(dllexport) int evrForkSetAlternateEyes(int on) noexcept {
+    if(!desktopSkip)return -1;
+    alternateEyes::requested=on!=0;
+    try{if(logFile)logFile->event("fork_alternate_eyes_live","\"on\":"+std::string(on?"true":"false")+",\"frame\":"+std::to_string(liveFrame.frame));}catch(...){}
+    return 0;}
+// fork 0.1.7: momotori's body settings from the mod menu (his start menu's VR settings, hooks/bug_report.hpp changeBody).
+extern "C" __declspec(dllexport) void evrForkSetBody(int realCrouch,int crouchDrop,int swing,int armSwim,int hitStop,int snapTurn,int snapAngle) noexcept {
+    controllerUiFixture::roomSneakOn=realCrouch!=0;controllerUiFixture::crouchDrop=evr::vrpanel::clampDrop(crouchDrop);
+    controllerUiFixture::swingPercent=evr::settings::clampSwingSpeed(swing);controllerUiFixture::armSwimOn=armSwim!=0;controllerUiFixture::hitStopOn=hitStop!=0;
+    controllerUiFixture::snapTurnOn=snapTurn!=0;controllerUiFixture::snapTurnDegrees=evr::motion::clampSnapAngle(snapAngle);}
+extern "C" __declspec(dllexport) void evrForkSetAutoRecenter(int on) noexcept {evr::fork::autoRecenterAllowed=on!=0;}

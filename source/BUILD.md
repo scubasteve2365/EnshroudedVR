@@ -43,14 +43,13 @@ ctest --test-dir vrmod\build -C Release
 ## Package and release
 
 ```
-pwsh vrmod\tools\pack_release.ps1 -Version x.y.z -ReleaseZip
+powershell -ExecutionPolicy Bypass -File vrmod\fork\stage_package.ps1 -Release <unzipped momotori 0.9.22 release>
+powershell -ExecutionPolicy Bypass -File vrmod\fork\package_release.ps1 -Zip
 ```
 
-makes `vrmod\dist\package-<time>` (everything that goes next to `enshrouded.exe`) and `vrmod\release\EnshroudedVR-x.y.z.zip`.
-`-Install` also copies the package into the game folder. The update button of "Enshrouded VR setting.exe"
-(`vrmod\package\Update-EnshroudedVR.ps1`) installs the latest GitHub release of the repository named in the package's
-manifest (`-Repository`, default `momotori01/ENSHROUDED-VR-MOD`): the release's tag must be `EnshroudedVR-x.y.z` and its
-asset `EnshroudedVR-x.y.z.zip`.
+The first script puts everything that goes next to `enshrouded.exe` into `stage`. The files in `data\profile` come from
+momotori's 0.9.22 release zip and are checked against the hashes in its manifest. The second script lays out the player
+download (installer, README, licences) in `release` and zips it. The version number is in `vrmod\fork\fork_version.hpp`.
 
 ## Game updates
 

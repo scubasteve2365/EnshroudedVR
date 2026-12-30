@@ -9,7 +9,7 @@
 // and one query reset at the start of each sampled buffer, the game's commands are unchanged.
 namespace gpuTiming {
 inline unsigned every(){static const unsigned n=[]{const auto f=std::getenv("EVR_GPU_TIMING_EVERY");return f?unsigned(std::strtoul(f,nullptr,10)):0u;}();return n;}
-constexpr uint32_t perBuffer=4096;
+constexpr uint32_t perBuffer=16384;   // fork (scubasteve2365) 2026-11-13: was 4096, the pool held 4 buffers and the game's frame buffer came 5th or later
 struct Mark {char kind=0;uint32_t width=0,height=0,colors=0,draws=0,dispatches=0;uint64_t pipeline=0;uint32_t gx=0,gy=0,gz=0;uint64_t sets=0;
     uint32_t site=0,site2=0;}; // dispatch marks: RVAs of the first two enshrouded.exe frames on the recording stack
 // The first two return addresses inside the game executable (which game function recorded this command).
@@ -38,7 +38,7 @@ inline bool ensurePool(VkDevice d){
     auto props=reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(dd.gipa(dd.instance,"vkGetPhysicalDeviceProperties"));
     if(!props)return false;VkPhysicalDeviceProperties p{};props(dd.physical,&p);
     if(!p.limits.timestampComputeAndGraphics||p.limits.timestampPeriod<=0)return false;
-    VkQueryPoolCreateInfo q{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};q.queryType=VK_QUERY_TYPE_TIMESTAMP;q.queryCount=perBuffer*4;
+    VkQueryPoolCreateInfo q{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};q.queryType=VK_QUERY_TYPE_TIMESTAMP;q.queryCount=perBuffer*24;
     if(deviceFn<PFN_vkCreateQueryPool>(d,"vkCreateQueryPool")(d,&q,nullptr,&pool)!=VK_SUCCESS){pool={};return false;}
     device=d;capacity=q.queryCount;period=p.limits.timestampPeriod;
     note("gpu_timing_pool","\"queries\":"+std::to_string(capacity)+",\"period_ns\":"+std::to_string(period)+",\"every\":"+std::to_string(every()));
@@ -149,7 +149,7 @@ inline void gpuTimingPair(VkDevice device,uint64_t pair,Log& log) noexcept {
     const auto n=gpuTiming::every();if(!n)return;
     try{
         using namespace gpuTiming;
-        if(window.load()&&pair>=windowPair){window=false;harvestPair=pair+4;}
+        if(window.load()&&pair>=windowPair){window=false;harvestPair=pair+8;}
         if(harvestPair&&pair>=harvestPair){
             std::vector<Cmd> cmds;{std::lock_guard<std::mutex> lock(timingMutex);cmds.swap(finished);active.clear();}
             std::sort(cmds.begin(),cmds.end(),[](const Cmd& a,const Cmd& b){return a.order<b.order;});

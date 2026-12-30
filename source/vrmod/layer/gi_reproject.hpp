@@ -1,6 +1,8 @@
 #pragma once
 #include <gi_reproject_capture.h>
 #include <gi_reproject_apply.h>
+#include "../fork/fork_light_parts.hpp"   // fork 0.1.73 lab: one part of the lighting off for a test
+#include "../fork/fork_gi_roles.hpp"   // fork 0.1.70: fixed roles when one eye is drawn a frame
 #include <fog_reproject.h>
 #include <fsr_exposure_copy.h>
 #include <ssr_reproject.h>
@@ -24,8 +26,11 @@
 // a test - the taken pixels are painted red in the second eye's indirect light. EVR_GI_REPROJECT_HIDDEN=stretch: a point
 // hidden from the first eye takes the surface past the near thing's edge (before 2026-10-18; the default keeps its own).
 namespace giReproject {
-constexpr uint32_t lightingBytes=74292;
-constexpr const char* lightingSha="50177f15315cb95c82320a0c8fce5a66daec9652786f12601cac48e1355ff537";
+// Patch 1.0.2.0 (build 27063612, 2026-12-02): shader_56315342e07171e, 74592 bytes - set 2 bindings 24 / 32 / 33 as before, binding 24's
+// pixel scale +40, world-to-clip +112, clip-to-camera-relative +176, camera +240 (its OpMemberDecorate offsets). 1.0 to build 26430625:
+// 50177f15315cb95c82320a0c8fce5a66daec9652786f12601cac48e1355ff537, 74292 bytes.
+constexpr uint32_t lightingBytes=74592;
+constexpr const char* lightingSha="3546b745569bc60cfecf493e4b1babdc41cd51279c07b025ea5dcc06f7e29e34";
 constexpr uint32_t gameSet=2,uboBinding=24,irradianceBinding=32,depthBinding=33,ring=16;
 inline bool enabled(){static const bool yes=[]{const char* v=std::getenv("EVR_GI_REPROJECT");return !(v&&!std::strcmp(v,"0"));}();return yes;}
 inline float tolerance(){static const float t=[]{const char* v=std::getenv("EVR_GI_REPROJECT_TOLERANCE");const float f=v?float(std::atof(v)):0.f;return f>0.f&&f<1.f?f:0.03f;}();return t;}
@@ -40,7 +45,7 @@ struct Cmd {VkPipeline compute{};std::vector<BindCall> binds;};
  X(vkCreateImageView) X(vkDestroyImageView) X(vkCreateBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkCreateShaderModule) \
  X(vkDestroyShaderModule) X(vkCreateDescriptorSetLayout) X(vkCreatePipelineLayout) X(vkCreateComputePipelines) X(vkCreateDescriptorPool) \
  X(vkAllocateDescriptorSets) X(vkUpdateDescriptorSets) X(vkCmdPipelineBarrier) X(vkCmdBindPipeline) X(vkCmdBindDescriptorSets) X(vkCmdDispatch) \
- X(vkCmdFillBuffer) X(vkCreateSampler) X(vkDestroySampler) \
+ X(vkCmdFillBuffer) X(vkCmdUpdateBuffer) X(vkCreateSampler) X(vkDestroySampler) \
  X(vkDestroyPipeline) X(vkDestroyPipelineLayout) X(vkDestroyDescriptorSetLayout) X(vkDestroyDescriptorPool) X(vkDestroyBuffer) X(vkFreeMemory)
 struct Device {
     VkDevice handle{};VkPhysicalDeviceMemoryProperties memory{};bool failed=false,ready=false;
@@ -679,6 +684,13 @@ void giReprojectDispatch(VkCommandBuffer c,uint32_t gx,uint32_t gy,uint32_t gz) 
         if(gx!=(w+7)/8||gy!=(h+7)/8||gz!=1){++skips;say("gi_reproject_skipped","\"dispatch\":"+std::to_string(n)+",\"reason\":\"groups do not cover the picture\",\"groups\":["+std::to_string(gx)+","+std::to_string(gy)+","+std::to_string(gz)+"],\"extent\":["+std::to_string(w)+","+std::to_string(h)+"]");return;}
         dev=deviceFor(c);auto& d=*dev;if(d.failed)return;
         prepare(d);
+        if(forkLightInputs::armed()&&forkLightInputs::want.load(std::memory_order_relaxed)>0&&w>=1000){   // fork 0.1.80 lab (fork/fork_light_inputs.hpp)
+            std::vector<forkLightInputs::Bound> forkBound;for(const auto& b:cmd.binds)forkBound.push_back({b.first,b.sets,b.offsets});
+            forkLightInputs::record(c,d.handle,d.memory,forkBound,w,h,n,key(c));}
+        if(const int forkParts=::evr::fork::lightParts::armed()?::evr::fork::lightParts::off.load():0;forkParts&&w>=1000){   // fork 0.1.73 lab (fork/fork_light_parts.hpp)
+            static const float zero=0.f;for(int k=0;k<4;++k)if(forkParts&(1<<k))d.vkCmdUpdateBuffer(c,r.ubo,r.uboOffset+VkDeviceSize(4*k),4,&zero);
+            VkMemoryBarrier forkBarrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};forkBarrier.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;forkBarrier.dstAccessMask=VK_ACCESS_UNIFORM_READ_BIT;
+            d.vkCmdPipelineBarrier(c,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,0,1,&forkBarrier,0,nullptr,0,nullptr);}
         // The images are not the eye's own: the frame graph hands the same VkImage to one View after another (Mock gw,
         // game-20261017-114623: one irradiance image and two depth images for the desktop View and both eyes). So the
         // pairs are taken by order: of the dispatches of one extent between two presents, the first takes the copy and
@@ -686,9 +698,23 @@ void giReprojectDispatch(VkCommandBuffer c,uint32_t gx,uint32_t gy,uint32_t gz) 
         // A present between the two eyes (not seen in the Mock; a guard for the headset): the very previous lighting
         // dispatch with another irradiance image still pairs. One View a frame (the desktop, loading) keeps one image.
         const uint64_t present=presents.load(),index=++tracked;
-        const bool apply=pending.valid&&pending.width==w&&pending.height==h&&
+        bool apply=pending.valid&&pending.width==w&&pending.height==h&&
             (pending.present==present||(pending.present+1==present&&pending.tracked+1==index&&pending.irradiance!=irr.image));
+        const auto forkRole=::evr::fork::giRoles::decide(w,h);   // fork 0.1.70 (fork/fork_gi_roles.hpp): left gives, right takes, also across frames
+        if(::evr::fork::giRoles::trace.load()>0){--::evr::fork::giRoles::trace;note("session_gi_fx","\"n\":"+std::to_string(n)+",\"frame\":"+std::to_string(forkRole.frame)+",\"mask\":"+std::to_string(forkRole.mask)+",\"nth\":"+std::to_string(forkRole.nth)+
+            ",\"role\":"+std::to_string(int(forkRole.role))+",\"why\":\""+forkRole.why+"\",\"legacy_apply\":"+(apply?"true":"false")+",\"img\":"+handleText(irr.image)+",\"w\":"+std::to_string(w)+",\"presents\":"+std::to_string(present)+
+            ",\"gives\":"+std::to_string(::evr::fork::giRoles::state.gives)+",\"takes\":"+std::to_string(::evr::fork::giRoles::state.takes)+",\"no_giver\":"+std::to_string(::evr::fork::giRoles::state.noGiver)+",\"other\":"+std::to_string(::evr::fork::giRoles::state.other)+",\"miscount\":"+std::to_string(::evr::fork::giRoles::state.miscount));}
+        if(forkRole.role==::evr::fork::giRoles::Role::Skip)return;
+        if(forkRole.role==::evr::fork::giRoles::Role::Give)apply=false;else if(forkRole.role==::evr::fork::giRoles::Role::Take)apply=true;
         // the decisions of 24 dispatches in a row every 2000 (which frames take the first eye's light)
+        // fork 0.1.70 lab (read-only): the pairs that did not form and the changes of which image gives its light. With one eye
+        // drawn a frame (Rebuilt Stereo) the pairs form across two frames, by order, so either eye can be the giver.
+        {static VkImage lastGiver{};static uint64_t notes=0;
+            if(!apply&&w>=1000&&(pending.valid||irr.image!=lastGiver)&&notes++<200000)
+                note("session_gi_rp","\"n\":"+std::to_string(n)+",\"img\":"+handleText(irr.image)+",\"giver_before\":"+handleText(lastGiver)+",\"pending\":"+(pending.valid?"true":"false")+
+                    ",\"pending_img\":"+handleText(pending.irradiance)+",\"pending_w\":"+std::to_string(pending.width)+",\"presents\":"+std::to_string(present)+",\"pending_present\":"+std::to_string(pending.present)+
+                    ",\"tracked\":"+std::to_string(index)+",\"pending_tracked\":"+std::to_string(pending.tracked));
+            if(!apply&&w>=1000)lastGiver=irr.image;}
         if(n%3000<12)note("gi_reproject_trace","\"dispatch\":"+std::to_string(n)+",\"apply\":"+(apply?"true":"false")+",\"cmd\":"+handleText(c)+",\"thread\":"+std::to_string(GetCurrentThreadId())+
             ",\"irradiance\":"+handleText(irr.image)+",\"depth\":"+handleText(depth.image)+",\"extent\":["+std::to_string(w)+","+std::to_string(h)+"],\"pending\":"+(pending.valid?"true":"false")+
             ",\"pending_irradiance\":"+handleText(pending.irradiance)+",\"pending_extent\":["+std::to_string(pending.width)+","+std::to_string(pending.height)+"],\"pending_dispatch\":"+std::to_string(pending.dispatch)+",\"presents\":"+std::to_string(presents.load()));
@@ -724,6 +750,7 @@ void giReprojectDispatch(VkCommandBuffer c,uint32_t gx,uint32_t gy,uint32_t gz) 
         barrier(d,c);
         restore(d,c,cmd);
         if(apply){pending={};++applies;lastApply={true,present,r.ubo,r.uboOffset,r.uboRange};}else{pending={true,irr.image,w,h,n,present,index};++captures;}
+        if(forkRole.role==::evr::fork::giRoles::Role::Give)::evr::fork::giRoles::gave(w,h,forkRole.frame);else if(forkRole.role==::evr::fork::giRoles::Role::Take)::evr::fork::giRoles::took();   // fork 0.1.70
         say(apply?"gi_reproject_apply":"gi_reproject_capture","\"dispatch\":"+std::to_string(n)+",\"thread\":"+std::to_string(GetCurrentThreadId())+",\"cmd\":"+handleText(c)+
             ",\"irradiance\":"+handleText(irr.image)+",\"depth\":"+handleText(depth.image)+",\"extent\":["+std::to_string(w)+","+std::to_string(h)+"],\"irradiance_layout\":"+std::to_string(r.irradianceLayout)+
             ",\"depth_layout\":"+std::to_string(r.depthLayout)+",\"ubo_offset\":"+std::to_string(r.uboOffset)+",\"captures\":"+std::to_string(captures)+",\"applies\":"+std::to_string(applies)+",\"tolerance\":"+std::to_string(tolerance())+",\"hidden\":"+std::to_string(hiddenMode())+",\"mark\":"+std::to_string(markMode()));
@@ -767,3 +794,7 @@ void giReprojectDestroy(VkDevice device) noexcept {
             ",\"ssr_keeps\":"+std::to_string(giReproject::ssrKeeps)+",\"ssr_applies\":"+std::to_string(giReproject::ssrApplies)+",\"ssr_skips\":"+std::to_string(giReproject::ssrSkips)+",\"exposure_keeps\":"+std::to_string(giReproject::exposureKeeps)+",\"exposure_shared\":"+std::to_string(giReproject::exposureApplies)+",\"exposure_skips\":"+std::to_string(giReproject::exposureSkips)+",\"fog_firsts\":"+std::to_string(giReproject::fogFirsts)+",\"fog_applies\":"+std::to_string(giReproject::fogApplies)+",\"fog_skips\":"+std::to_string(giReproject::fogSkips));
     }catch(...){}
 }
+// fork 0.1.70 (fork/fork_gi_roles.hpp): the lab requests gi_share and gi_trace (the frame and its eyes come from native_xr.hpp).
+extern "C" __declspec(dllexport) void evrForkGiMode(int mode) noexcept {::evr::fork::giRoles::mode=mode<0?0:mode>2?2:mode;}
+extern "C" __declspec(dllexport) void evrForkLightParts(int v) noexcept {::evr::fork::lightParts::off=v<0?0:v>15?15:v;}   // fork 0.1.73 lab
+extern "C" __declspec(dllexport) void evrForkGiTrace(int n) noexcept {::evr::fork::giRoles::trace=n<0?0:n>100000?100000:n;}

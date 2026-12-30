@@ -40,6 +40,10 @@ layout(location = 3) flat out vec4 cellMotion;    // the things' own motion (tim
 layout(constant_id = 3) const float ownNear = 2.0;
 layout(constant_id = 4) const float ownMotion = 1.5;
 layout(constant_id = 5) const int ownCells = 1;   // 1: the player's own things' pass draws only the cells that hold them (EVR_AFW_OWN_CELLS=0: all)
+// fork (scubasteve2365) 2026-11-15, the guide (include/evr/eye_warp.hpp forkGuide, docs/ALT_EYE_REVIEW.md): 1 the grid as it is,
+// drawn into the small guide image; 2 one triangle over the whole picture at depth 0.25 (below the hole fill's 0.5), whose
+// fragments read the guide (eye_warp.frag).
+layout(constant_id = 8) const int forkGuide = 0;
 float modeOf() { return mod(warp.params.w, 4.0); }
 int separationOf() { int s = int(warp.params.w / 4.0 + 0.01); return s >= 3 ? s - 2 : s; }
 bool ownByDistance() { return int(warp.params.w / 4.0 + 0.01) >= 3; }
@@ -56,6 +60,15 @@ bool ownThing(vec2 at) {
 // the things' own motion at a place; with the world alone none for the player's own things (left out there)
 vec2 motionAt(vec2 at) { return separationOf() == 1 && ownThing(at) ? vec2(0.0) : textureLod(motionTex, at, 0.0).xy; }
 void main() {
+    if (forkGuide == 2) {
+        vec2 corner = vec2(gl_VertexIndex == 1 ? 3.0 : -1.0, gl_VertexIndex == 2 ? 3.0 : -1.0);
+        gl_Position = vec4(corner, 0.25, 1.0);
+        uv = corner * 0.5 + 0.5;
+        dist = 0.0;
+        cellRange = vec2(0.0);
+        cellMotion = vec4(0.0);
+        return;
+    }
     if (modeOf() > 1.5) {
         vec2 corner = vec2(gl_VertexIndex == 1 ? 3.0 : -1.0, gl_VertexIndex == 2 ? 3.0 : -1.0);
         gl_Position = vec4(corner, 0.5, 1.0);

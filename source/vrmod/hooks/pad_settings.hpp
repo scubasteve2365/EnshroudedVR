@@ -44,6 +44,7 @@ inline std::vector<TestPress> parseTests(const std::string& text){
 inline void prepare(){
     tried=true;
     for(const wchar_t* name:{L"xinput1_4.dll",L"xinput9_1_0.dll",L"xinput1_3.dll"})if(const auto m=LoadLibraryW(name)){getState=reinterpret_cast<GetStateFn>(GetProcAddress(m,"XInputGetState"));if(getState)break;}
+    if(const auto layer=GetModuleHandleW(L"evr_diagnostic.dll"))if(const auto merged=GetProcAddress(layer,"evrForkPadState"))getState=reinterpret_cast<GetStateFn>(merged);   // fork (scubasteve2365): PlayStation pads too
     if(const auto layer=GetModuleHandleW(L"evr_diagnostic.dll")){setOverlay=reinterpret_cast<bugReport::OverlayFn>(GetProcAddress(layer,"evrSetUiOverlay"));setPlate=reinterpret_cast<PlateFn>(GetProcAddress(layer,"evrSetUiPlate"));}
     {wchar_t path[MAX_PATH*2]{};const DWORD n=GetEnvironmentVariableW(L"EVR_SETTINGS_INI",path,DWORD(std::size(path)));if(n&&n<std::size(path))ini=path;}
     {char v[512]{};const auto n=GetEnvironmentVariableA("EVR_PAD_TEST_PRESSES",v,sizeof v);if(n&&n<sizeof v)tests=parseTests(v);}
@@ -127,6 +128,11 @@ inline void frame(uint8_t screen) noexcept {
         // the settings file: once a change has rested a second (the slider's steps), or when the menu closes
         if(settingsLook()!=savedLook){if(!changedAt)changedAt=now;if(screen!=2||now-changedAt>=1000)save();}else changedAt=0;
         if(screen!=2){if(drawn){setOverlay(nullptr,0,0,0,0,0,0,0);drawn=false;}for(bool& h:held)h=true;return;}   // a press held into the menu does not count
+        // fork (scubasteve2365) 2026-11-16, headset feedback: "remove momotori's controls from the pause menu, they live in the mod menu":
+        // no panel over the pause menu and no pad buttons read there (View, View tilt, Recenter, Decoupled pitch and VR bug report
+        // are in the mod menu). EVR_FORK_PAUSE_PANEL=1: the panel as momotori made it.
+        {static const bool panel=[]{char v[4]{};return GetEnvironmentVariableA("EVR_FORK_PAUSE_PANEL",v,sizeof v)==1&&v[0]=='1';}();
+         if(!panel){if(drawn){setOverlay(nullptr,0,0,0,0,0,0,0);drawn=false;}for(bool& h:held)h=true;return;}}
         while(nextTest<tests.size()&&liveFrame.frame>=tests[nextTest].frame){for(int i=0;i<tests[nextTest].count;++i)press(tests[nextTest].button,"test");++nextTest;}
         XINPUT_STATE state{};bool connected=false;for(DWORD port=0;port<4&&!connected;++port)connected=getState(port,&state)==ERROR_SUCCESS;
         const auto button=[&](WORD b){return connected&&(state.Gamepad.wButtons&b)!=0;};

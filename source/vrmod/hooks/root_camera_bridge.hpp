@@ -129,9 +129,17 @@ inline void observe(uintptr_t callerRsp,void* output,void* controller){
     const auto state=read<uintptr_t>(slots[0]);
     const auto query=read<uint32_t>(slots[0]+8);
     if(!state||!query)throw std::runtime_error("missing local camera task state/index");
-    const auto ticks=read<uintptr_t>(state+0x820),entities=read<uintptr_t>(state+0x830);
+    // fork 0.1.44, build 27063612: the task state gained 8 bytes before its tables (dump 2026-12-01: pointers at +0x828 / +0x838 /
+    // +0x848, each with a count of 1 after it; 26430625 had them at +0x820 / +0x830). Both layouts are tried; the one whose entity
+    // table names the local owner is used.
     const uintptr_t index=query-1;
-    if(!ticks||!entities||ticks>UINTPTR_MAX-index*4||entities>UINTPTR_MAX-index*16)
+    uintptr_t ticks=0,entities=0;
+    for(const uintptr_t shift:{uintptr_t(0x8),uintptr_t(0)}){
+        const auto t0=read<uintptr_t>(state+0x820+shift),e0=read<uintptr_t>(state+0x830+shift);
+        if(!t0||!e0||t0>UINTPTR_MAX-index*4||e0>UINTPTR_MAX-index*16)continue;
+        if(read<uint32_t>(e0+index*16)!=read<uint32_t>(slots[3]+4))continue;
+        ticks=t0;entities=e0;break;}
+    if(!ticks||!entities)
         throw std::runtime_error("invalid local camera entity/tick table");
     Sample s;s.milliseconds=GetTickCount64();s.thread=GetCurrentThreadId();
     s.entity=read<uint32_t>(entities+index*16);
@@ -158,10 +166,13 @@ __declspec(noinline) void __fastcall build(void* output,void* controller){
     callbacks.fetch_add(1,std::memory_order_acq_rel);
     original(output,controller);
     {const ObserverLastError lastError;
-     if(accepting.load(std::memory_order_acquire)&&caller==baseAddress+0x2b7a37){
+     if(accepting.load(std::memory_order_acquire)&&caller==baseAddress+0x2baa17){
         try{observe(callerRsp,output,controller);}
         catch(const std::exception& error){
-            failures.fetch_add(1);std::lock_guard<std::mutex> lock(mutex);lastFailure=error.what();
+            const auto n=failures.fetch_add(1)+1;std::lock_guard<std::mutex> lock(mutex);
+            // fork 0.1.44: say why (the port to build 27063612 had the camera sampling fail without a line)
+            if(lastFailure!=error.what()||n<=3||n%3600==0)try{logFile->event("root_camera_sample_failed","\"reason\":"+jsonString(error.what())+",\"failures\":"+std::to_string(n));}catch(...){}
+            lastFailure=error.what();
         }
      }}
     callbacks.fetch_sub(1,std::memory_order_acq_rel);
@@ -300,7 +311,14 @@ inline game::StableAnchor anchor(const Sample& s){
      before=lastYaw;}
     // Lowered while sneaking (controllerUiFixture::sneakView, 2026-10-22).
     if(viewDrop)height-=viewDrop();
-    game::StableAnchor a;a.root=s.stable.position;a.orientation=euler(lastYaw,0,0);a.cameraOffsetGameUnits={0,height,0};
+    // fork (scubasteve2365) 2026-11-18 (headset feedback: "first person with a gamepad: vertical head lock off"): in the pad's first person
+    // (pad style 1) the view also takes the game camera's up and down, so the right stick looks up and down as in third person
+    // with Decoupled pitch off. Third person and motion controllers keep the level view. EVR_FORK_FIRST_PERSON_PITCH=0: level.
+    float pitch=0;
+    {static const bool firstPitch=[]{char v[4]{};return !(GetEnvironmentVariableA("EVR_FORK_FIRST_PERSON_PITCH",v,sizeof v)==1&&v[0]=='0');}();
+     if(firstPitch&&game::padStyle.load()==1){const auto f=rotate(normalized(s.unshaken.orientation),{0,0,-1});pitch=std::asin(std::clamp(f.y,-1.f,1.f));
+        pitch=std::clamp(pitch,-1.4f,1.4f);}}
+    game::StableAnchor a;a.root=s.stable.position;a.orientation=euler(lastYaw,pitch,0);a.cameraOffsetGameUnits={0,height,0};
     return a;
 }
 // The third-person pad style with the pitch lock (2026-10-25): the game camera's place and its heading only - the view stays
@@ -314,15 +332,15 @@ inline void install(){
         logFile->event("optional_hook_skipped","\"hook\":\"camera_control\",\"reason\":"+jsonString(e.what())+",\"heading\":\"native_camera\"");}
     const char* signature="48 8B C4 48 89 58 08 48 89 78 10 55 48 8D 68 A1 48 81 EC F0 00 00 00 0F 10 82 B0";
     auto bytes=parsePattern(signature);
-    const uint8_t call[]{0xe8,0x69,0x14,0xbe,0x00};   // build 26430625: call 0xe98ea0 at 0x2b7a32 (26320373: e8 89 14 be 00, call 0xe98de0 at 0x2b7952) (26082781: e8 b9 f1 bc 00, call 0xe81e50 at 0x2b2c92) (25988036: e8 99 c7 bc 00, 0xe7f290 at 0x2b2af2) (1.0.0.1: e8 99 c4 bc 00, 0xe7ec70 at 0x2b27d2; 1.0: e8 79 c4 bc 00)
-    target=reinterpret_cast<void*>(baseAddress+0xe98ea0);
+    // fork Stage B: the call is checked by its target now (was the bytes e8 09 f4 bf 00 in 27234833)   // build 26430625: call 0xe98ea0 at 0x2b7a32 (26320373: e8 89 14 be 00, call 0xe98de0 at 0x2b7952) (26082781: e8 b9 f1 bc 00, call 0xe81e50 at 0x2b2c92) (25988036: e8 99 c7 bc 00, 0xe7f290 at 0x2b2af2) (1.0.0.1: e8 99 c4 bc 00, 0xe7ec70 at 0x2b27d2; 1.0: e8 79 c4 bc 00)
+    target=reinterpret_cast<void*>(baseAddress+0xeb9ef0);
     if(scan(static_cast<const uint8_t*>(target),bytes.size(),bytes)!=std::vector<size_t>{0}||
-       std::memcmp(reinterpret_cast<void*>(baseAddress+0x2b7a32),call,sizeof(call)))throw std::runtime_error("unshaken camera constructor/caller signature changed");
+       !evr::callsTarget(baseAddress+0x2baa12,reinterpret_cast<uintptr_t>(target)))throw std::runtime_error("unshaken camera constructor/caller signature changed");
     if(MH_CreateHook(target,reinterpret_cast<void*>(&build),reinterpret_cast<void**>(&original))!=MH_OK)throw std::runtime_error("unshaken camera hook creation failed");
     accepting=true;
     if(MH_EnableHook(target)!=MH_OK){accepting=false;throw std::runtime_error("unshaken camera hook enable failed");}
     enabled=true;
-    logFile->event("root_camera_hook_enabled","\"rva\":\"0xe98ea0\",\"caller_rva\":\"0x2b7a37\",\"query_stack_offset\":96,\"mode\":"+std::to_string(mode)+",\"pattern\":"+jsonString(signature));
+    logFile->event("root_camera_hook_enabled","\"rva\":\"0xeb9ef0\",\"caller_rva\":\"0x2baa17\",\"query_stack_offset\":96,\"mode\":"+std::to_string(mode)+",\"pattern\":"+jsonString(signature));
     // 2026-10-16: the game updates its camera only while its window is in front (two Mock auto starts ended here, the
     // window came to the front 4 and 12 s after the world). The three seconds count only while it is; two minutes at most.
     const auto start=GetTickCount64();auto deadline=start+3000;uint64_t behind=0;

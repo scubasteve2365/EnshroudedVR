@@ -10,13 +10,13 @@ using Evaluate=int(__fastcall*)(void*,void*,void*,void*);
 inline Evaluate original=nullptr;inline bool enabled=false,requested=false;
 inline std::atomic<bool> accepting{false};
 inline std::atomic<unsigned> callbacks{0},calls{0},failures{0},logged{0};
-constexpr uintptr_t rva=0xfc50a0,caller=0x10216e4;
+constexpr uintptr_t rva=0xfe91c0,caller=0x1048fab;
 constexpr const char* pattern="48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 40 49 8B F8 49";
 constexpr unsigned logLimit=4000;
 inline bool registerDiagnostics=false;inline VkDevice diagDevice{};inline std::mutex diagMutex;inline std::array<uintptr_t,2> diagOutputs{};inline unsigned diagCount=0;
 // Alternate-eye warping (EVR_EYE_WARP=1 or 2, layer/native_xr.hpp evrNoteEyeDepth): every evaluation of an eye-sized
 // picture tells the layer which depth image the game gave DLSS for it (the output image names the picture). Read only.
-inline const bool depthNotes=[]{char v[8]{};const auto n=GetEnvironmentVariableA("EVR_EYE_WARP",v,sizeof v);return n==1&&(v[0]=='1'||v[0]=='2');}();
+inline const bool depthNotes=[]{char v[8]{};const auto n=GetEnvironmentVariableA("EVR_EYE_WARP",v,sizeof v);return n==1&&(v[0]=='1'||v[0]=='2'||v[0]=='3');}();   // fork (scubasteve2365): 3 = mode 3 needs the depth too
 inline std::atomic<unsigned> depthNoted{0},depthNoteFailures{0};
 inline void noteDepth(uintptr_t p){
     if(!depthNotes||!diagDevice)return;
@@ -42,6 +42,7 @@ inline void noteDepth(uintptr_t p){
 // game's motion and depth sampled in GENERAL (default SHADER_READ_ONLY_OPTIMAL).
 inline const bool motionFix=[]{char v[8]{};const auto n=GetEnvironmentVariableA("EVR_AFW_MOTION_FIX",v,sizeof v);return !(n==1&&v[0]=='0');}();
 inline std::atomic<unsigned> motionFixed{0},motionFailures{0};
+inline std::atomic<bool> forkMotionFixLive{true};   // fork (scubasteve2365): the Developer tab's live switch (lab A/B in one start)
 inline std::array<unsigned char,0x38> motionResource{};   // NVSDK_NGX_Resource_VK: view +0, image +8, range +0x10, format +0x24, size +0x28/+0x2c
 using Matrix=std::array<double,16>;
 inline Matrix rowsOf(const game::MatrixRows& m){Matrix r{};for(int i=0;i<16;i++)r[i]=m.values[i];return r;}
@@ -58,14 +59,19 @@ inline bool invert(Matrix m,Matrix& out){
     out=r;return true;
 }
 // Returns the evaluation's own motion vector resource pointer when it was swapped for the layer's (0: left as it was).
-inline uintptr_t fixMotion(void* command,uintptr_t p){
+inline uintptr_t fixMotion(void* command,uintptr_t p,int forkEye=-1){   // fork (scubasteve2365): forkEye >= 0, native frames for mode 3's check
+    // fork 2026-11-16: why a native check frame's fix is skipped (steps 7 to 9 saw no motion), the first few of each reason
+    static std::atomic<unsigned> skipLogs{0};
+    auto skip=[&](const char* why,uint64_t x=0,uint64_t y=0){if(forkEye>=0&&skipLogs.fetch_add(1)<24)try{logFile->event("fork_native_motion_skip","\"why\":\""+std::string(why)+"\",\"a\":"+std::to_string(x)+",\"b\":"+std::to_string(y)+",\"frame\":"+std::to_string(liveFrame.frame));}catch(...){}return uintptr_t(0);};
     const auto out=read<uintptr_t>(p+8),motion=read<uintptr_t>(p+0x20),depth=read<uintptr_t>(p+0x18);
-    if(!out||!motion||!depth)return 0;
-    const uint32_t eye=liveFrame.eyeMask==1?0u:1u;
-    if(read<uint32_t>(out+0x28)!=eyeWidth(eye)||read<uint32_t>(out+0x2c)!=eyeHeight(eye))return 0;
+    if(!out||!motion||!depth)return skip("no resources");
+    const uint32_t eye=forkEye>=0?uint32_t(forkEye):liveFrame.eyeMask==1?0u:1u;
+    if(read<uint32_t>(out+0x28)!=eyeWidth(eye)||read<uint32_t>(out+0x2c)!=eyeHeight(eye))return skip("size",read<uint32_t>(out+0x28),eyeWidth(eye));
     const auto& before=alternateEyes::drawn[eye];const auto& now=alternateEyes::current.eyes[eye];
-    if(!before.valid||before.session!=liveFrame.sessionGeneration||alternateEyes::currentFrame!=liveFrame.frame||!before.frame||liveFrame.frame<=before.frame)return 0;
-    const uint64_t frames=liveFrame.frame-before.frame;if(frames<2||frames>4)return 0;
+    if(!before.valid||before.session!=liveFrame.sessionGeneration)return skip("drawn not valid",before.valid,before.session);
+    if(alternateEyes::currentFrame!=liveFrame.frame)return skip("current frame",alternateEyes::currentFrame,liveFrame.frame);
+    if(!before.frame||liveFrame.frame<=before.frame)return skip("drawn frame",before.frame,liveFrame.frame);
+    const uint64_t frames=liveFrame.frame-before.frame;if(frames<(forkEye>=0?1u:2u)||frames>4)return skip("frames",frames);
     const auto projection=rowsOf(game::projection(now.fov,alternateEyes::nearZ,alternateEyes::farZ));
     const Matrix nowClip=multiply(rowsOf(game::cameraRelativeView(now.position,now.orientation,now.position)),projection);
     const Matrix beforeClip=multiply(rowsOf(game::cameraRelativeView(before.position,before.orientation,now.position)),projection);
@@ -82,6 +88,7 @@ inline uintptr_t fixMotion(void* command,uintptr_t p){
     const int result=fix(reinterpret_cast<VkCommandBuffer>(command),eye,read<VkImageView>(motion),read<VkImageView>(depth),read<uint32_t>(motion+0x28),read<uint32_t>(motion+0x2c),
         r.data(),float(frames),ySign,layoutIn,&image,&view);
     if(result||!image||!view){++motionFailures;return 0;}
+    if(forkEye>=0){static uint64_t forkRuns=0;if(++forkRuns<=3)logFile->event("fork_native_motion","\"count\":"+std::to_string(forkRuns)+",\"frame\":"+std::to_string(liveFrame.frame));return 0;}   // fork: the motion kept, DLSS keeps the game's own
     std::memcpy(motionResource.data(),reinterpret_cast<const void*>(motion),motionResource.size());
     std::memcpy(motionResource.data(),&view,sizeof view);std::memcpy(motionResource.data()+8,&image,sizeof image);
     const uint32_t format=VK_FORMAT_R16G16_SFLOAT;std::memcpy(motionResource.data()+0x24,&format,sizeof format);
@@ -165,7 +172,10 @@ __declspec(noinline) int __fastcall evaluate(void* command,void* handle,void* pa
     // The motion vectors of an eye drawn one frame in two (2026-10-23, layer/eye_motion_fix.hpp): for the call only, the
     // evaluation reads the layer's corrected copy.
     uintptr_t savedMotion=0;
-    if(motionFix&&from==caller&&(liveFrame.eyeMask==1||liveFrame.eyeMask==2))try{savedMotion=fixMotion(command,reinterpret_cast<uintptr_t>(eval));}catch(...){savedMotion=0;++motionFailures;}
+    if(motionFix&&forkMotionFixLive.load()&&from==caller&&(liveFrame.eyeMask==1||liveFrame.eyeMask==2))try{savedMotion=fixMotion(command,reinterpret_cast<uintptr_t>(eval));}catch(...){savedMotion=0;++motionFailures;}
+    if(liveFrame.eyeMask==3&&::evr::fork::alt::nativeObjectMotion()){static std::atomic<unsigned> seen{0};const auto k=seen.fetch_add(1);   // fork 2026-11-16 probe
+        if(k<6||k%2000==0)try{logFile->event("fork_native_eval","\"n\":"+std::to_string(k)+",\"handle\":"+hex(reinterpret_cast<uintptr_t>(handle))+",\"right_feature\":"+hex(rightFeature.load())+",\"from_caller\":"+(from==caller?"true":"false")+",\"frame\":"+std::to_string(liveFrame.frame));}catch(...){}}
+    if(motionFix&&from==caller&&liveFrame.eyeMask==3&&::evr::fork::alt::nativeObjectMotion()&&handle&&reinterpret_cast<uintptr_t>(handle)==rightFeature.load())try{fixMotion(command,reinterpret_cast<uintptr_t>(eval),1);}catch(...){++motionFailures;}   // fork (scubasteve2365): mode 3's check
     int32_t savedReset=0;bool resetSet=false;
     if(resetRightEvery>0&&from==caller&&handle&&reinterpret_cast<uintptr_t>(handle)==rightFeature.load()&&liveFrame.eyeMask==3)try{
         const auto now=GetTickCount64();
@@ -190,7 +200,7 @@ __declspec(noinline) int __fastcall evaluate(void* command,void* handle,void* pa
 using SetValue=void(__fastcall*)(void*,const char*,uint32_t);
 inline SetValue originalSetUI=nullptr,originalSetI=nullptr;inline bool setEnabled=false;
 inline std::atomic<unsigned> setLogged{0};
-constexpr uintptr_t setUIRva=0x12efbb0,setIRva=0x12efb50;
+constexpr uintptr_t setUIRva=0x131f9f0,setIRva=0x131f990;
 constexpr const char* setUIPattern="48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 20 48 8B 01 4C 8B F1 41 8B F8 48 8B F2 48 8B 58 20";
 constexpr const char* setIPattern="48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 20 48 8B 01 4C 8B F1 41 8B F8 48 8B F2 48 8B 58 18";
 inline bool interesting(const char* name){
@@ -208,8 +218,20 @@ inline void logSet(const char* kind,void* params,const char* name,uint32_t value
             ",\"value\":"+std::to_string(value)+",\"caller\":"+hex(reinterpret_cast<uintptr_t>(_ReturnAddress())-baseAddress)+",\"thread\":"+std::to_string(GetCurrentThreadId()));
     }catch(...){++failures;}
 }
-__declspec(noinline) void __fastcall setUI(void* params,const char* name,uint32_t value){const CallbackScope callback;logSet("ui",params,name,value);originalSetUI(params,name,value);}
-__declspec(noinline) void __fastcall setI(void* params,const char* name,uint32_t value){const CallbackScope callback;logSet("i",params,name,value);originalSetI(params,name,value);}
+// fork (scubasteve2365) 2026-11-16, shimmer tests: EVR_FORK_DLSS_PRESET=<n> (NVSDK_NGX_DLSS_Hint_Render_Preset: 5 E, 6 F, 10 J,
+// 11 K ...) replaces the preset the game asks for in every "DLSS.Hint.Render.Preset.*" it sets (the game sets 0, then its own
+// choice with the top bit set: 0x8000000B K for Quality, 0x8000000C UltraPerformance, 0x8000000D Performance; build 310.9.1).
+// Not set: unchanged. Logged once per name ("fork_dlss_preset").
+inline uint32_t forkPreset(const char* name,uint32_t value){
+    static const long forced=[]{char v[16]{};const auto n=GetEnvironmentVariableA("EVR_FORK_DLSS_PRESET",v,sizeof v);return n&&n<sizeof v?std::strtol(v,nullptr,0):-1L;}();
+    if(forced<0||!name||std::strncmp(name,"DLSS.Hint.Render.Preset.",24))return value;
+    const uint32_t now=value==0?0u:uint32_t(forced);
+    static std::atomic<unsigned> told{0};
+    if(value&&told.fetch_add(1)<12)try{logFile->event("fork_dlss_preset","\"name\":"+jsonString(name)+",\"game\":"+std::to_string(value)+",\"set\":"+std::to_string(now));}catch(...){}
+    return now;
+}
+__declspec(noinline) void __fastcall setUI(void* params,const char* name,uint32_t value){const CallbackScope callback;value=forkPreset(name,value);logSet("ui",params,name,value);originalSetUI(params,name,value);}
+__declspec(noinline) void __fastcall setI(void* params,const char* name,uint32_t value){const CallbackScope callback;value=forkPreset(name,value);logSet("i",params,name,value);originalSetI(params,name,value);}
 inline void verify(){
     for(const auto& [r,pat]:{std::pair<uintptr_t,const char*>{setUIRva,setUIPattern},{setIRva,setIPattern}}){
         const auto bytes=parsePattern(pat);
@@ -231,7 +253,7 @@ inline void install(){
        MH_EnableHook(reinterpret_cast<void*>(baseAddress+setUIRva))!=MH_OK||MH_EnableHook(reinterpret_cast<void*>(baseAddress+setIRva))!=MH_OK)
         throw std::runtime_error("NGX parameter setter observer hook failed");
     setEnabled=true;accepting=true;
-    logFile->event("dlss_eval_observer_enabled","\"rva\":\"0xfc50a0\",\"caller\":\"0x10216df\",\"log_limit\":"+std::to_string(logLimit)+",\"read_only\":true");
+    logFile->event("dlss_eval_observer_enabled","\"rva\":\"0xfe91c0\",\"caller\":\"0x1048fa6\",\"log_limit\":"+std::to_string(logLimit)+",\"read_only\":true");
 }
 inline void disable(){
     accepting=false;if(!enabled)return;

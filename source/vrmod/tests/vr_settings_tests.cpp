@@ -18,15 +18,15 @@ int main(){try{unsigned n=0;auto ck=[&](bool b,int line=__builtin_LINE()){++n;if
  // What the loader takes is held to what the mod accepts; anything else gives the value it came with.
  // Without a file: VR off, the other players' VR bodies on (user, 2026-10-14).
  {auto bad=set(set(set(set(ini,"Picture","RenderScale","9"),"Picture","Dlss","Best"),"Log","Keep","-1"),"Mode","VR","yes");const auto b=read(bad);
-  ck(!b.vr&&b.renderScale==.8&&b.dlss.empty()&&b.keepLogs==8);
+  ck(!b.vr&&b.renderScale==1.&&b.dlss.empty()&&b.keepLogs==8);
   const auto ok=read(set(set(set(ini,"Picture","RenderScale","1.0"),"Picture","Dlss","performance"),"Log","Keep","3"));ck(ok.vr&&ok.renderScale==1.&&ok.dlss.empty()&&ok.keepLogs==3);
-  ck(!read("").vr&&read("").online&&read("").keepLogs==8&&read("garbage\n=\n[").dlss.empty()&&read(set(ini,"Log","Keep","0")).keepLogs==0);
+  ck(!read("").vr&&!read("").online&&read("").keepLogs==8&&read("garbage\n=\n[").dlss.empty()&&read(set(ini,"Log","Keep","0")).keepLogs==0);
   // One eye a frame: off unless [Picture] AlternateEyes=1.
   ck(!read(ini).alternateEyes&&read(set(ini,"Picture","AlternateEyes","1")).alternateEyes&&!read(set(ini,"Picture","AlternateEyes","2")).alternateEyes);
   // The GI quality of VR: not read any more (2026-10-25) - a VR start keeps the game's own GI, whatever the file says.
   ck(read(ini).giQuality.empty()&&read(set(ini,"Picture","GiQuality","ultra")).giQuality.empty()&&read(set(ini,"Picture","GiQuality","High")).giQuality.empty());
   // The warp of the eye left out: off unless [Picture] EyeWarp=1 (2026-10-15).
-  ck(read(ini).eyeWarp==0&&read(set(ini,"Picture","EyeWarp","1")).eyeWarp==1&&read(set(ini,"Picture","EyeWarp","2")).eyeWarp==2&&read(set(ini,"Picture","EyeWarp","3")).eyeWarp==0);}
+  ck(read(ini).eyeWarp==0&&read(set(ini,"Picture","EyeWarp","1")).eyeWarp==1&&read(set(ini,"Picture","EyeWarp","2")).eyeWarp==2&&read(set(ini,"Picture","EyeWarp","3")).eyeWarp==3&&read(set(ini,"Picture","EyeWarp","4")).eyeWarp==0);}   // fork: 3 = mode 3
  // Sneaking by crouching: on at 30 % unless [Body] says otherwise; a threshold out of 10 .. 50 % gives 30 (2026-10-18).
  ck(read(ini).realCrouch&&read(ini).crouchDrop==30&&!read(set(ini,"Body","RealCrouch","0")).realCrouch&&read(set(ini,"Body","CrouchDrop","25")).crouchDrop==25&&
     read(set(ini,"Body","CrouchDrop","60")).crouchDrop==30&&read(set(ini,"Body","CrouchDrop","5")).crouchDrop==30&&read(set(ini,"Body","RealCrouch","x")).realCrouch);
@@ -52,8 +52,8 @@ int main(){try{unsigned n=0;auto ck=[&](bool b,int line=__builtin_LINE()){++n;if
  ck(read("").fitView==FitView::Auto&&read("[Picture]\nFitView=Fit\n").fitView==FitView::Fit&&read("[Picture]\nFitView=ALVR\n").fitView==FitView::Fit&&read("[Picture]\nFitView=on\n").fitView==FitView::Fit&&
     read("[Picture]\nFitView=Normal\n").fitView==FitView::Normal&&read("[Picture]\nFitView=SteamVR\n").fitView==FitView::Normal&&read("[Picture]\nFitView=auto\n").fitView==FitView::Auto);
  // The play style (2026-10-25): Motion unless named; [Pad] PitchLock on and Tilt 0 unless set, the tilt 0 .. 90.
- {const auto d=read("");ck(d.style==Style::Motion&&!padStyle(d)&&d.padPitchLock&&d.padTilt==0);
-  const auto first=read("[Mode]\nStyle=padfirst\n[Pad]\nTilt=45\n");ck(first.style==Style::PadFirst&&padStyle(first)&&first.padTilt==45&&first.padPitchLock);
+ {const auto d=read("");ck(d.style==Style::Motion&&!padStyle(d)&&!d.padPitchLock/* fork 0.1.60 */&&d.padTilt==0);
+  const auto first=read("[Mode]\nStyle=padfirst\n[Pad]\nTilt=45\n");ck(first.style==Style::PadThird/* fork 1.0.0: third person only */&&padStyle(first)&&first.padTilt==45&&!first.padPitchLock);
   const auto third=read("[Mode]\nStyle=PadThird\n[Pad]\nPitchLock=0\nTilt=90\n");ck(third.style==Style::PadThird&&!third.padPitchLock&&third.padTilt==90);
   const auto bad=read("[Mode]\nStyle=Sideview\n[Pad]\nTilt=120\n");ck(bad.style==Style::Motion&&bad.padTilt==0);}
  std::cout<<"vr_settings "<<n<<" PASS\n";return 0;}

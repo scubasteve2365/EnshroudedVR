@@ -13,7 +13,9 @@ namespace evr {
 // mark replaces it (hooks/aim_mark.hpp).
 // overlay: x0, y0, x1, y1 in pixels of a picture of the mod's own laid over the image after the fade (setOverlay; the VR
 // bug report's button and its notes, hooks/bug_report.hpp); x1 <= x0 = none.
-struct UiFade {std::array<float,4> keep{},keepWide{};float outside=1;std::array<float,4> cursor{},hole{},overlay{};};
+struct UiFade {std::array<float,4> keep{},keepWide{};float outside=1;std::array<float,4> cursor{},hole{},overlay{};
+    std::array<float,4> keepPrompt{};   // fork 2026-11-16: a prompt carried past keepWide's right end (fork/fork_hud_prompt.hpp)
+};
 // Single UI surface only. World images always use the independent native-eye path.
 // Native queue gates + source identity/version/lifetime must be proved by caller.
 class UiTransfer {
@@ -200,7 +202,7 @@ class UiTransfer {
             VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};fi.renderPass=pass;fi.attachmentCount=1;fi.pAttachments=&views.back();fi.width=target.width;fi.height=target.height;fi.layers=1;
             vkCheck(v.vkCreateFramebuffer(v.device,&fi,nullptr,&framebuffers.back()),"UI transfer framebuffer");
         }
-        VkPushConstantRange fadeRange{VK_SHADER_STAGE_FRAGMENT_BIT,0,96};
+        VkPushConstantRange fadeRange{VK_SHADER_STAGE_FRAGMENT_BIT,0,112};   // fork: + keepPrompt at 96
         VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};pl.setLayoutCount=1;pl.pSetLayouts=&setLayout;pl.pushConstantRangeCount=1;pl.pPushConstantRanges=&fadeRange;
         vkCheck(v.vkCreatePipelineLayout(v.device,&pl,nullptr,&layout),"UI transfer pipeline layout");
         pipeline=makePipeline(pass,false);
@@ -298,10 +300,10 @@ class UiTransfer {
         vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&set,0,nullptr);
         VkViewport viewport{0,0,float(target.width),float(target.height),0,1};VkRect2D scissor{{0,0},{target.width,target.height}};
         // As the shader's block: keep, keepWide, cursor, hole (four vec4), outside, display, (two pad), overlay (vec4 at 80).
-        const std::array<float,24> push{fade.keep[0],fade.keep[1],fade.keep[2],fade.keep[3],fade.keepWide[0],fade.keepWide[1],fade.keepWide[2],fade.keepWide[3],
+        const std::array<float,28> push{fade.keep[0],fade.keep[1],fade.keep[2],fade.keep[3],fade.keepWide[0],fade.keepWide[1],fade.keepWide[2],fade.keepWide[3],
             fade.cursor[0],fade.cursor[1],fade.cursor[2],fade.cursor[3],fade.hole[0],fade.hole[1],fade.hole[2],fade.hole[3],fade.outside,0.f,0.f,0.f,
-            fade.overlay[0],fade.overlay[1],fade.overlay[2],fade.overlay[3]};
-        v.vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,96,push.data());
+            fade.overlay[0],fade.overlay[1],fade.overlay[2],fade.overlay[3],fade.keepPrompt[0],fade.keepPrompt[1],fade.keepPrompt[2],fade.keepPrompt[3]};
+        v.vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,112,push.data());
         v.vkCmdSetViewport(cmd,0,1,&viewport);v.vkCmdSetScissor(cmd,0,1,&scissor);v.vkCmdDraw(cmd,3,1,0,0);v.vkCmdEndRenderPass(cmd);
         if(desk){
             // The picture behind was left in TRANSFER_SRC_OPTIMAL by its writer on this queue; it is only read.
@@ -315,7 +317,7 @@ class UiTransfer {
             v.vkCmdBeginRenderPass(cmd,&over,VK_SUBPASS_CONTENTS_INLINE);v.vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,deskPipeline);
             vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&set,0,nullptr);
             auto flat=push;flat[12]=flat[13]=flat[14]=flat[15]=0;flat[17]=1;   // no hole; display values
-            v.vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,96,flat.data());
+            v.vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,112,flat.data());
             v.vkCmdSetViewport(cmd,0,1,&viewport);v.vkCmdSetScissor(cmd,0,1,&scissor);v.vkCmdDraw(cmd,3,1,0,0);v.vkCmdEndRenderPass(cmd);
             barrier(deskImage,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_ACCESS_TRANSFER_READ_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
             if(capture){

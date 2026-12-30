@@ -18,6 +18,13 @@
 #include <evr/auto_start.hpp>
 #include <evr/recommended_graphics.hpp>
 #include <evr/game_build.hpp>
+#include "../fork/fork_game_settings.hpp"   // fork (scubasteve2365)
+#include "../fork/fork_vr_display.hpp"   // fork (scubasteve2365): the window and the effects of a VR start
+#include "../fork/fork_chain.hpp"   // fork (scubasteve2365): another mod's dinput8.dll
+#include "../fork/fork_startup_log.hpp"   // fork (scubasteve2365): dialog watch at a VR start
+#include "../fork/fork_vr_failed.hpp"   // fork (scubasteve2365): VR DID NOT START
+#include "../fork/fork_env_report.hpp"   // fork (scubasteve2365): layers and the previous start
+#include <thread>
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -91,7 +98,7 @@ bool supportedBuild(){
     const auto dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     if(!base||dos->e_magic!=IMAGE_DOS_SIGNATURE||dos->e_lfanew<0||dos->e_lfanew>4096)return false;
     const auto nt=reinterpret_cast<const IMAGE_NT_HEADERS64*>(base+dos->e_lfanew);
-    return nt->Signature==IMAGE_NT_SIGNATURE&&nt->FileHeader.TimeDateStamp==evr::gameBuild::timeDateStamp&&nt->OptionalHeader.SizeOfImage==evr::gameBuild::sizeOfImage;
+    return nt->Signature==IMAGE_NT_SIGNATURE&&evr::gameBuild::supported(GetModuleHandleW(nullptr));
 }
 std::wstring registryText(HKEY root,const wchar_t* key,const wchar_t* name){
     wchar_t value[1024]{};DWORD bytes=sizeof value-sizeof(wchar_t);
@@ -120,14 +127,26 @@ bool replaceFile(const std::wstring& path,const std::string& bytes){
     DeleteFileW(temporary.c_str());return false;
 }
 void applyRenderSettings(){
+    {std::string note;if(evr::fork::seedGameSettingsIfMissing(note))say(note);}   // fork (scubasteve2365): R4
     std::string text,recordBytes,out,reason;start::RenderRecord earlier,record;
     if(!readFile(settingsPath(),text)){say("render settings: the game's settings file is not there yet (first start of the game?); HDR is not turned off for this start");return;}
+    writeFile(g.logs+L"\\game_settings.log",text);   // fork (scubasteve2365) 2026-11-14: the game's settings as this start found them, for a log collection
     const bool hadRecord=readFile(recordPath(),recordBytes)&&start::parseRecord(recordBytes,earlier);
     // HDR off and the upscaler DLSS (2026-10-25, user: "the recommended button writes every item; HDR at each start" and
     // "nothing better than FSR 3 and DLSS? then set that by itself - Quality, Performance and so on stay free"): the DLSS /
     // FSR 3 mode and everything else stay the player's own; a card without DLSS gets FSR 3 from the game itself, with the
     // player's FSR 3 preset. (No AFW mode any more - AfwDlss is not set.)
-    if(!start::applyVr(text,std::string(),hadRecord?&earlier:nullptr,out,record,reason,std::string(),true)){say("render settings: not changed - "+reason);return;}
+    // fork (scubasteve2365) 2026-11-13: in Alternate eye the game's GI High (or above) is the main flicker source (the test PC, 48-frame
+    // runs: drawn-eye instability 0.70 to 0.74 with High, 0.45 with Performance = native; bright flicker 2.0 to 2.6 against 1.0);
+    // a start in Alternate eye lowers it to Performance, recorded and put back like the rest. [Fork] AltEyeGi=Keep leaves it.
+    std::string forkGi;{size_t gb=0,ge=0;const bool alt=g.values.alternateEyes&&evr::settings::get(g.iniText,"Fork","AltEyeGi")=="Performance";   /* 0.1.10: opt-in, the gain did not repeat (RE_NOTES block 6) */
+     const auto at=text.find("\"dynamicGi\"");if(alt&&at!=std::string::npos){gb=text.find('"',text.find(':',at))+1;ge=text.find('"',gb);
+      const auto now=text.substr(gb,ge-gb);if(now!="Performance"&&now!="Low"&&now!="Disabled"&&now!="Off")forkGi="Performance";}}
+    if(!start::applyVr(text,std::string(),hadRecord?&earlier:nullptr,out,record,reason,forkGi,true)){say("render settings: not changed - "+reason);return;}
+    evr::fork::frameLimitOff(out,hadRecord?&earlier:nullptr,record);   // fork (scubasteve2365): R4
+    if(evr::settings::get(g.iniText,"Fork","RaisePointLightShadows")!="0")evr::fork::lampShadowsForVr(text,out,hadRecord?&earlier:nullptr,record);   // fork (scubasteve2365)
+    evr::fork::displayForVr(text,out,hadRecord?&earlier:nullptr,record,evr::fork::planWindowHere(),evr::settings::get(g.iniText,"Fork","VrWindow")!="0",evr::settings::get(g.iniText,"Fork","VrEffectsOff")!="0");   // fork (scubasteve2365)
+    if(evr::settings::get(g.iniText,"Fork","GameVsync")=="1"){evr::fork::keepGameVsync(out,record);say("render settings: [Fork] GameVsync=1, the game's own VSync is kept (lab test)");}   // fork (scubasteve2365): speed test switch
     std::string list;for(const auto& c:record.changes)list+=" "+c.name+" "+c.original+"->"+c.applied;
     if(out==text&&hadRecord){say("render settings: already as VR wants them ("+list+" )");return;}
     if(!hadRecord)CopyFileW(settingsPath().c_str(),(g.paths.mod+L"\\enshrouded_local.before-vr.json").c_str(),FALSE);
@@ -161,7 +180,7 @@ void restoreRenderSettings(){
     if(!readFile(recordPath(),recordBytes))return;
     if(!start::parseRecord(recordBytes,record)){say("render settings: the record of the last VR start is unreadable, left as it is");return;}
     if(!readFile(settingsPath(),text)){say("render settings: the game's settings file could not be read, nothing put back");return;}
-    std::vector<std::string> restored;const auto out=start::restore(text,record,&restored);
+    std::vector<std::string> restored;const auto out=evr::fork::restoreDisplay(evr::fork::restoreFrameLimit(start::restore(text,record,&restored),record,&restored),record,&restored);   // fork (scubasteve2365): R4
     if(out!=text&&!replaceFile(settingsPath(),out)){say("render settings: could not be put back ("+lastError()+")");return;}
     DeleteFileW(recordPath().c_str());
     std::string list;for(const auto& name:restored)list+=" "+name;
@@ -356,6 +375,9 @@ void begin(){
     say("settings: VR="+std::to_string(int(g.values.vr))+" Sync="+std::to_string(int(g.values.online))+" RenderScale="+evr::settings::text(g.values.renderScale)+" Dlss="+g.values.dlss+
         " Sharpness="+evr::settings::text(g.values.sharpness)+" GiQuality="+g.values.giQuality+" LogKeep="+std::to_string(g.values.keepLogs)+" RealCrouch="+std::to_string(int(g.values.realCrouch))+" CrouchDrop="+std::to_string(g.values.crouchDrop)+" SwingSpeed="+std::to_string(g.values.swingSpeed)+" ArmSwim="+std::to_string(int(g.values.armSwim))+" SnapTurn="+std::to_string(int(g.values.snapTurn))+" SnapTurnAngle="+std::to_string(g.values.snapTurnAngle)+" UiAutoHide="+std::to_string(int(g.values.uiAutoHide))+" MenuRefresh="+std::to_string(int(g.values.menuRefresh))+" AlternateEyes="+std::to_string(int(g.values.alternateEyes))+" AfwPacing="+std::to_string(g.values.afwPacing)+" FitView="+evr::settings::fitViewNames()[size_t(g.values.fitView)]+(given?" (from EVR_AUTO_INI)":""));
     say("settings: Style="+evr::settings::styleNames()[size_t(g.values.style)]+" PitchLock="+std::to_string(int(g.values.padPitchLock))+" Tilt="+std::to_string(g.values.padTilt));
+    // fork (scubasteve2365) 2026-11-16: [Fork] ModOff=1, the game without the mod for a lab A/B (the shimmer check): nothing
+    // set up, the game's settings left as they are; only this library's DirectInput forwarding stays.
+    if(evr::settings::get(g.iniText,"Fork","ModOff")=="1"){status("Off: [Fork] ModOff=1 in EnshroudedVR.ini (lab); the game runs without the mod");return;}
     if(!supportedBuild()){restoreRenderSettings();status("Off: this version of the game is not the one the mod was made for (the game was updated?); the game runs without the mod");return;}
     applyRecommendedGraphics();
     const bool hooks=exists(g.paths.bin+L"\\evr_hooks.dll");
@@ -371,11 +393,12 @@ void begin(){
         else if(!runtime)whyNot="the Microsoft Visual C++ x64 runtime is missing (install https://aka.ms/vs/17/release/vc_redist.x64.exe)";
         else if(!g.runtimeGiven&&active.empty())whyNot="no OpenXR runtime is set on this PC (set SteamVR as the OpenXR runtime in its settings)";
         else say("OpenXR runtime: "+(g.runtimeGiven?std::string("given by XR_RUNTIME_JSON"):narrow(active)));
-        if(!whyNot.empty()){g.vr=false;say("VR is not started: "+whyNot);}
+        if(!whyNot.empty()){g.vr=false;say("VR is not started: "+whyNot);::evr::fork::vrfailed::report(whyNot);}   // fork: VR DID NOT START
     }
     g.flat=!g.vr&&g.values.online&&hooks&&runtime;
     if(!g.vr)restoreRenderSettings();
     if(!g.vr&&!g.flat){status(!whyNot.empty()?"Off: VR could not be started - "+whyNot:g.values.online?"Off: the hook library or the Visual C++ runtime is missing":"Off: VR is off and [Online] Sync=0");return;}
+    {const auto put=[](const std::string& s){say(s);};::evr::fork::envreport::previousStart(g.logs,put);::evr::fork::envreport::keepHistory(g.logs,put);::evr::fork::envreport::layers(put);put(::evr::fork::startup::memoryText());}   // fork (scubasteve2365): the headset PC hang
     g.session=g.logs+L"\\"+wide(stamp(true));CreateDirectoryW(g.session.c_str(),nullptr);g.paths.log=g.session;
     say("this start's folder: logs\\"+narrow(g.session.substr(g.logs.size()+1)));
     g_note=whyNot;
@@ -386,6 +409,10 @@ void begin(){
             const auto name=t.substr(0,space),hash=evr::settings::trim(t.substr(space+1));if(hash.size()!=64)continue;
             if(name=="shadow_receiver"&&exists(g.paths.data+L"\\shadow_receiver.spv"))shaders.shadowReceiver=wide(hash);
             if(name=="gi_probe"&&exists(g.paths.data+L"\\gi_probe.spv"))shaders.giProbe=wide(hash);}
+        // fork (scubasteve2365), headset feedback 2026-11-13: momotori's alternate eye pacing is parked (always 0, every refresh) so it cannot
+        // touch the fork's alternate eye; [Fork] MomotoriPacing=1 brings it back for the lab.
+        {const bool momotoriPacing=evr::settings::get(g.iniText,"Fork","MomotoriPacing")=="1";if(!momotoriPacing)g.values.afwPacing=0;
+         setEnvironment(L"EVR_FORK_MOMOTORI_PACING",momotoriPacing?L"1":L"");}
         for(const auto& variable:start::vrEnvironment(g.paths,shaders,g.values.online,g.values.renderScale,g.values.alternateEyes,g.values.eyeWarp,g.values.afwPacing))setEnvironment(variable.first,variable.second);
         // Real crouching (2026-10-18): how it begins, and the file the game's start menu (VR settings) writes its changes into.
         setEnvironment(L"EVR_ROOM_SNEAK",g.values.realCrouch?L"":L"0");setEnvironment(L"EVR_CROUCH_DROP",std::to_wstring(g.values.crouchDrop));setEnvironment(L"EVR_SETTINGS_INI",g.ini);
@@ -394,6 +421,12 @@ void begin(){
         // Snap turn (2026-11-01; [Body] SnapTurn, SnapTurnAngle), changeable there too: off unless set.
         setEnvironment(L"EVR_SNAP_TURN",g.values.snapTurn?L"1":L"");setEnvironment(L"EVR_SNAP_TURN_ANGLE",std::to_wstring(g.values.snapTurnAngle));
         setEnvironment(L"EVR_UI_AUTO_HIDE",g.values.uiAutoHide?L"":L"0");   // [Picture] UiAutoHide (2026-10-23)
+        {   // fork (scubasteve2365) 2026-11-16: [Fork] DlssPreset (no menu row since 0.1.78): the hooks force that NGX render preset
+            auto preset=evr::settings::get(g.iniText,"Fork","DlssPreset");if(preset.empty())preset="5";   // 0.1.78: E without a menu row; 0 = the game's own, 10 = J, 11 = K by hand
+            if(!environmentHas(L"EVR_FORK_DLSS_PRESET")&&(preset=="5"||preset=="10"||preset=="11")){setEnvironment(L"EVR_FORK_DLSS_PRESET",preset=="5"?L"5":preset=="10"?L"10":L"11");say("DLSS preset forced: "+preset+" ([Fork] DlssPreset, 5 when not set)");}
+        }
+        if(evr::settings::get(g.iniText,"Fork","KeepVulkanOverlays")!="1"){char extra[256]{};GetEnvironmentVariableA("EVR_FORK_DISABLE_VK_LAYERS",extra,sizeof extra);   // fork (scubasteve2365): the headset PC hang
+            ::evr::fork::envreport::quietOverlays([](const std::string& n,const std::string& v){setEnvironment(wide(n),wide(v));},[](const std::string& s){say(s);},std::string(extra)+","+evr::settings::get(g.iniText,"Environment","EVR_FORK_DISABLE_VK_LAYERS"));}
         setEnvironment(L"EVR_MENU_REFRESH",g.values.menuRefresh?L"1":L"");   // [Picture] MenuRefresh (2026-10-27): off unless set
         // [Picture] FitView (2026-10-25): Fit 1, Normal 0, Auto none (the client finds ALVR itself)
         setEnvironment(L"EVR_FIT_RUNTIME_FOV",g.values.fitView==evr::settings::FitView::Fit?L"1":g.values.fitView==evr::settings::FitView::Normal?L"0":L"");
@@ -404,6 +437,9 @@ void begin(){
         // 2026-10-14 12:39: "preflight requires explicit absolute runtime/loader paths" - the Mock tests had always
         // named their runtime.
         if(!g.runtimeGiven&&!g.activeRuntime.empty()){setEnvironment(L"XR_RUNTIME_JSON",g.activeRuntime);say("XR_RUNTIME_JSON set to the PC's active OpenXR runtime");}
+        // fork (scubasteve2365): a box the game shows on the desktop holds a start with nothing in the headset (the headset PC,
+        // 2026-11-11): every 5 s for 5 minutes, its dialogs and their text into this log (fork/fork_startup_log.hpp)
+        std::thread([]{std::string last;for(int i=0;i<60;++i){Sleep(5000);const auto d=::evr::fork::startup::dialogs();if(d!=last){say(d.empty()?"desktop: no dialog of the game now":"desktop: the game shows"+d);last=d;}}}).detach();
         say(std::string("environment of a VR start set (shadow receiver shader ")+(shaders.shadowReceiver.empty()?"no":"yes")+", GI probe shader "+(shaders.giProbe.empty()?"no":"yes")+", C runtime copy "+(g_put?"yes":"no")+")");
     }
     // [Environment] of the settings file, on top (tests, looking into a problem).
@@ -420,6 +456,7 @@ extern "C" HRESULT WINAPI DirectInput8Create(HINSTANCE instance,DWORD version,co
     using Create=HRESULT(WINAPI*)(HINSTANCE,DWORD,const IID&,void**,IUnknown*);
     static Create real=nullptr;static SRWLOCK lock=SRWLOCK_INIT;
     AcquireSRWLockExclusive(&lock);
+    if(!real){std::string note;if(const HMODULE other=evr::fork::chain::load(g.paths.game,note))real=reinterpret_cast<Create>(GetProcAddress(other,"DirectInput8Create"));if(!note.empty())say(note);}   // fork (scubasteve2365)
     if(!real){wchar_t system[MAX_PATH]{};const UINT n=GetSystemDirectoryW(system,MAX_PATH);
         if(n&&n<MAX_PATH-16)if(const HMODULE library=LoadLibraryW((std::wstring(system)+L"\\dinput8.dll").c_str()))real=reinterpret_cast<Create>(GetProcAddress(library,"DirectInput8Create"));}
     const Create call=real;ReleaseSRWLockExclusive(&lock);

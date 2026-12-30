@@ -25,7 +25,7 @@ namespace
 {
 constexpr uint32_t limit = 20;
 #ifdef EVR_RENDER_ENTRY
-constexpr uintptr_t targetRva = 0x12c3b0;
+constexpr uintptr_t targetRva = 0x12dd40;
 constexpr size_t componentBytes = 0xb98;
 constexpr const char *patternText =
     "4C 89 4C 24 20 4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 48 8D AC";
@@ -34,7 +34,7 @@ constexpr const wchar_t *logFilename = L"render-observer.jsonl";
 constexpr std::array<size_t, 10> readLengths{0, 64, 0xb98, 0x400, 24, 0x9a8, 8, 48, 8, 0xd0};
 #define EVR_OBSERVE_EXPORT EVR_ObserveRender
 #else
-constexpr uintptr_t targetRva = 0x2b79e0;
+constexpr uintptr_t targetRva = 0x2ba9c0;
 constexpr size_t componentBytes = 192;
 constexpr const char *patternText = "48 8B 5C 24 68 48 8D 95 48 01 00 00";
 constexpr const char *eventPrefix = "camera";
@@ -155,7 +155,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI EVR_OBSERVE_EXPORT(void *outputDir
             throw std::runtime_error("PE DOS signature");
         const auto *nt = reinterpret_cast<IMAGE_NT_HEADERS64 *>(base + dos->e_lfanew);
         if (nt->Signature != IMAGE_NT_SIGNATURE || nt->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
-            nt->FileHeader.TimeDateStamp != evr::gameBuild::timeDateStamp || nt->OptionalHeader.SizeOfImage != evr::gameBuild::sizeOfImage)
+            !evr::gameBuild::supported(GetModuleHandleW(nullptr)))
             throw std::runtime_error("unsupported loaded executable build");
         const auto pattern = parsePattern(patternText);
         std::vector<uintptr_t> hits;

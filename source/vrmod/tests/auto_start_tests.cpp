@@ -96,7 +96,7 @@ int main(int argc,char** argv){try{unsigned n=0;
   ck(value(e,L"XR_RUNTIME_JSON")==L"?");   // the PC's own OpenXR runtime unless the settings file names one
   const auto bare=vrEnvironment(p,{},false);ck(value(bare,L"EVR_SHADOW_RECEIVER_SHADER").empty()&&value(bare,L"EVR_GI_PROBE_SHADER_SHA256").empty()&&value(bare,L"EVR_ONLINE_SYNC").empty());
   ck(value(bare,L"EVR_ALTERNATE_EYES").empty()&&value(vrEnvironment(p,{},false,.8,true),L"EVR_ALTERNATE_EYES")==L"1");   // one eye a frame only when switched on
-  ck(value(vrEnvironment(p,{},false,.8,true,1),L"EVR_EYE_WARP")==L"1"&&value(vrEnvironment(p,{},false,.8,true,2),L"EVR_EYE_WARP")==L"2"&&value(vrEnvironment(p,{},false,.8,false,2),L"EVR_EYE_WARP").empty()&&value(vrEnvironment(p,{},false,.8,true),L"EVR_EYE_WARP").empty());   // the warp only with one eye a frame
+  ck(value(vrEnvironment(p,{},false,.8,true,1),L"EVR_EYE_WARP")==L"1"&&value(vrEnvironment(p,{},false,.8,true,2),L"EVR_EYE_WARP")==L"2"&&value(vrEnvironment(p,{},false,.8,false,2),L"EVR_EYE_WARP")==L"2"&&value(vrEnvironment(p,{},false,.8,true),L"EVR_EYE_WARP")==L"2");   // fork (scubasteve2365) 0.1.7: the rebuild is always prepared (2 when none), so Stereo switches during play eye a frame
   for(const auto& v:e){size_t same=0;for(const auto& w:e)same+=v.first==w.first;ck(same==1);}
   ck(expanded(L"%LOG%\\mock.jsonl",p)==p.log+L"\\mock.jsonl"&&expanded(L"%GAME%;%MOD%;%GAME%",p)==L"G:\\game;G:\\game\\EnshroudedVR;G:\\game"&&expanded(L"plain",p)==L"plain");
   ck(overridable("EVR_GRIP_TRIM")&&overridable("XR_RUNTIME_JSON")&&!overridable("PATH")&&!overridable("VK_INSTANCE_LAYERS"));}
@@ -105,7 +105,7 @@ int main(int argc,char** argv){try{unsigned n=0;
   ck(f.size()==4&&f.at("world-resource-proof.txt")=="EVR_WORLD_RESOURCE_1 0x29c8a495600 0x29c8cb94060\n"&&f.at("live-xr-config.txt")=="EVR_LIVE_XR_1 3000 1.0\n"&&f.at("world-vr-sharpness.txt")=="EVR_VR_SHARPNESS_1 0.5\n"&&f.at("world-session.txt")=="EVR_WORLD_SESSION_1 0\n");}
  // A pad style (2026-10-25): world-pad-mode.txt with the style, the pitch lock and the tilt; the motion controllers' files
  // left out of the profile; the pad environment shows the whole body but the head.
- {evr::settings::Values v;v.style=evr::settings::Style::PadFirst;v.padTilt=45;auto f=sessionFiles(v,"0x1","0x2");
+ {evr::settings::Values v;v.style=evr::settings::Style::PadFirst;v.padPitchLock=true;v.padTilt=45;auto f=sessionFiles(v,"0x1","0x2");
   ck(f.size()==5&&f.at("world-pad-mode.txt")=="EVR_PAD_MODE_1 first 1 45\n");
   v.style=evr::settings::Style::PadThird;v.padPitchLock=false;v.padTilt=0;f=sessionFiles(v,"0x1","0x2");ck(f.size()==5&&f.at("world-pad-mode.txt")=="EVR_PAD_MODE_1 third 0 0\n");
   ck(motionProfileFile("controller-ui-fixture.txt")&&motionProfileFile("world-live-melee.txt")&&!motionProfileFile("World-Hands-Only.txt")&&motionProfileFile("hand-curl-closed-pose.bin"));

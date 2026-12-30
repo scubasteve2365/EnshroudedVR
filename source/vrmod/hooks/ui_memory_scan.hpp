@@ -49,7 +49,7 @@ inline void maybe(uintptr_t owner,uintptr_t state,uintptr_t controller,uintptr_t
     const auto step=steps[next++];
     try{
         std::vector<Region> regions;
-        {const auto dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(baseAddress);const auto nt=reinterpret_cast<const IMAGE_NT_HEADERS64*>(baseAddress+dos->e_lfanew);
+        {const auto dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(baseAddress.real);const auto nt=reinterpret_cast<const IMAGE_NT_HEADERS64*>(baseAddress+dos->e_lfanew);
          auto sec=IMAGE_FIRST_SECTION(nt);
          for(unsigned i=0;i<nt->FileHeader.NumberOfSections;++i,++sec)
             if((sec->Characteristics&IMAGE_SCN_MEM_WRITE)&&sec->Misc.VirtualSize)regions.push_back({baseAddress+sec->VirtualAddress,sec->Misc.VirtualSize,"exe_data"});}

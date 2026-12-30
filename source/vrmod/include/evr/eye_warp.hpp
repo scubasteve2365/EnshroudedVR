@@ -3,12 +3,14 @@
 #include <evr/stereo_transfer.hpp>
 #include <eye_warp_vertex.h>
 #include <eye_warp_fragment.h>
+#include <fork_splat_compute.h>   // fork (scubasteve2365): fork/fork_splat.inl
 #include <ui_transfer_vertex.h>
 #include <eye_depth_copy_fragment.h>
 #include <unordered_map>
 #include <fstream>
 #include <functional>
 #include <cstring>
+#include "../../fork/fork_warp_scale.hpp"   // fork (scubasteve2365): forkWarpWorldScale
 namespace evr {
 // Alternate-eye rendering, second stage (2026-10-15; user 2026-10-14: "try the PureDark way" = PureDark's Alternate
 // Frame Warping). The first stage draws one eye a frame and shows the other eye's last picture at the pose it was
@@ -52,6 +54,62 @@ class EyeWarp {
         cmd=slotStore[slot].cmd;fence=slotStore[slot].fence;pending=slotStore[slot].pending;timed=slotStore[slot].timed;
     }
     // every slot's draw done (before a descriptor set or a kept image is changed, the self-check, the shots' read back)
+    // fork (scubasteve2365) 2026-11-14: the eye left out each frame took slot 0 and so waited for the last frame's rebuild; on
+    // the player's RTX 5090 that one still sat behind the game's next frame: about 14 ms of CPU wait each frame (0.1.21, 1197 of 1200
+    // rebuilds), Alternate eye 37 against 72 XR fps without the rebuild. As drawPair already does: the ring of slots 1..3, so a
+    // rebuild waits only for the one three frames before. A capture keeps slot 0 (its read back). EVR_FORK_REBUILD_RING=0: slot 0.
+    // fork (scubasteve2365) 2026-11-14: GPU time per step of the rebuild (the headset PC: the rebuild adds about 16 ms of GPU a frame and
+    // none of its shader branches changed that): marks 0 start, 1 first picture pass, 2 own things pass, 3 hole fill, 4 render
+    // pass ended, 5 edge tint, 6 end; read with the slot's draw (waitDraw), means in logs\gpu_timing.log (forkStepSummary).
+    VkQueryPool forkMarks{},forkOcc{};double forkOccSum[2]{};uint64_t forkOccCnt=0;bool forkMarked[4]{};double forkStepSum[6]{},forkBeginSum=0,forkDrawSum=0;uint64_t forkStepCnt=0;
+    void forkMark(VkCommandBuffer c,int i){if(!forkMarks)return;const uint32_t q=uint32_t(8*current+i);
+        if(i==0){vkCmdResetQueryPool(c,forkMarks,uint32_t(8*current),8);if(forkOcc)vkCmdResetQueryPool(c,forkOcc,uint32_t(2*current),2);forkMarked[current]=true;}
+        vkCmdWriteTimestamp(c,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,forkMarks,q);}   // 0.1.24: mark 0 too after all earlier work in the queue
+    void forkReadMarks(){if(!forkMarks||!forkMarked[current])return;forkMarked[current]=false;uint64_t t[16]{};
+        if(vkGetQueryPoolResults(v.device,forkMarks,uint32_t(8*current),8,sizeof t,t,2*sizeof(uint64_t),VK_QUERY_RESULT_64_BIT|VK_QUERY_RESULT_WITH_AVAILABILITY_BIT)<0)return;
+        for(int i=0;i<8;++i)if(!t[2*i+1])return;for(int i=0;i<6;++i)forkStepSum[i]+=double(t[2*(i+1)]-t[2*i])*timestampPeriod/1e6;
+        forkBeginSum+=double(t[14]-t[0])*timestampPeriod/1e6;forkDrawSum+=double(t[2]-t[14])*timestampPeriod/1e6;++forkStepCnt;
+        if(forkOcc){uint64_t o[4]{};if(vkGetQueryPoolResults(v.device,forkOcc,uint32_t(2*current),2,sizeof o,o,2*sizeof(uint64_t),VK_QUERY_RESULT_64_BIT|VK_QUERY_RESULT_WITH_AVAILABILITY_BIT)>=0&&o[1]&&o[3]){forkOccSum[0]+=double(o[0]);forkOccSum[1]+=double(o[2]);++forkOccCnt;}}}
+    public:std::string forkOccSummary()const{if(!forkOccCnt)return "no counts";char s[200];const double px=double(width)*double(height);
+        std::snprintf(s,sizeof s,"pixels drawn per rebuild: first picture %.0f (%.2f times the eye image), hole fill %.0f (%.2f times); eye image %ux%u",
+            forkOccSum[0]/forkOccCnt,forkOccSum[0]/forkOccCnt/px,forkOccSum[1]/forkOccCnt,forkOccSum[1]/forkOccCnt/px,width,height);return s;}
+    std::string forkStepSummary()const{if(!forkStepCnt)return "no marks";char s[320];const double n=double(forkStepCnt);
+        std::snprintf(s,sizeof s,"first picture %.2f (pass start and clear %.2f, its draw %.2f), own things %.2f, hole fill %.2f, pass end %.2f, edge tint %.2f, rest %.2f ms (%llu rebuilds)",
+            forkStepSum[0]/n,forkBeginSum/n,forkDrawSum/n,forkStepSum[1]/n,forkStepSum[2]/n,forkStepSum[3]/n,forkStepSum[4]/n,forkStepSum[5]/n,(unsigned long long)forkStepCnt);return s;}
+    // fork (scubasteve2365) 2026-11-15, 0.1.26 diagnostic: the rebuild drawn into a private image, then copied into the headset's
+    // image (the headset PC: the first picture's draw costs about 16.5 ms whatever its pixels or shader; suspect: its first write into the
+    // runtime's image waits). forkUsePrivate is set per frame by native_xr's phases.
+    public:bool forkUsePrivate=false;private:
+    // fork (scubasteve2365) 2026-11-15, review build: the three things that set the slow grid draw apart from the hole fill of the
+    // same pass (fast on the headset PC with the same pictures and target) are its vertex count, its depth writes and its place as the
+    // pass's first draw. forkNoDepth: the hole fill drawn first over the whole picture, then the grid with no depth test and no
+    // depth write (same picture: the fill shows where the grid's fragments are left out). Set per frame by native_xr's phases.
+    public:bool forkNoDepth=false;
+    void forkStepReset(){for(auto& x:forkStepSum)x=0;forkBeginSum=forkDrawSum=0;forkStepCnt=0;forkOccSum[0]=forkOccSum[1]=0;forkOccCnt=0;}
+    private:VkPipeline forkNoDepthPipeline{};
+    // fork (scubasteve2365) 2026-11-15, the guide (docs/ALT_EYE_REVIEW.md "Second round", shaders/eye_warp.frag forkGuide): the grid
+    // is drawn into a small image (a quarter of the picture a side: each cell's nearest and farthest distance and the distance at
+    // the place), and the picture itself by one triangle whose fragments read it. On the headset PC the grid's draw over the whole picture
+    // costs 13 to 18 ms whatever its cells, depth state and fragment work; one triangle over the whole picture costs 3 ms there.
+    // Plain rebuild only (as forkNoDepth). Set per frame by native_xr's phases. forkGpu: the GPU's name and driver, for the log.
+    public:bool forkGuide=false;std::string forkGpu;
+    public:int forkWalkVariant=-1;   // fork lab (EVR_FORK_WALK_CYCLE=1): which of forkWalkPipes the picture's triangle uses, set by native_xr
+    private:VkPipeline forkGuidePipeline{},forkCompositePipeline{};VkPipeline forkWalkPipes[6]{};VkRenderPass forkGuidePass{};VkImage forkGuideImage{};VkDeviceMemory forkGuideMemory{};VkImageView forkGuideView{};VkFramebuffer forkGuideFramebuffer{};uint32_t forkGuideW=0,forkGuideH=0;
+    VkImage forkPriv{};VkDeviceMemory forkPrivMem{};bool forkPrivFresh=true;
+    TransferImage forkPrivateTarget(VkCommandBuffer c,const TransferImage& runtime){
+        if(!forkPriv)makeImage(forkPriv,forkPrivMem,width,height,format,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT,"fork private rebuild image");
+        if(forkPrivFresh){barrier(c,forkPriv,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,0,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);forkPrivFresh=false;}
+        TransferImage t=runtime;t.image=forkPriv;t.layout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;t.usage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT;return t;}
+    void forkCopyPrivate(VkCommandBuffer c,const TransferImage& runtime){
+        barrier(c,forkPriv,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_ACCESS_TRANSFER_READ_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT);
+        barrier(c,runtime.image,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT);
+        VkImageCopy r{};r.srcSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};r.dstSubresource=r.srcSubresource;r.extent={width,height,1};
+        v.vkCmdCopyImage(c,forkPriv,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,runtime.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&r);
+        barrier(c,runtime.image,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,VK_ACCESS_COLOR_ATTACHMENT_READ_BIT|VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+        barrier(c,forkPriv,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_ACCESS_TRANSFER_READ_BIT,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);}
+    void forkUseSlot(bool capture){static const bool ring=[]{char v[4]{};return !(GetEnvironmentVariableA("EVR_FORK_REBUILD_RING",v,sizeof v)==1&&v[0]=='0');}();
+        if(capture||!ring){use(0);waitDraw();return;}
+        use(1+ringNext);ringNext=(ringNext+1)%(slotCount-1);waitDraw();}
     void waitAll(){const auto was=current;for(size_t i=0;i<slotCount;++i){use(i);waitDraw();}use(was);}
     // The GPU time of each warp (2026-10-23: the speed of the colour read): two timestamps around the submission, read when
     // the next draw waits for it. gpuMs: the last; gpuSum / gpuCount the mean since the start; gpuMax the longest.
@@ -81,7 +139,7 @@ class EyeWarp {
     static constexpr unsigned depthSetCapacity=32;
 #define EYE_WARP_API(X) X(vkCreateDescriptorSetLayout) X(vkDestroyDescriptorSetLayout) X(vkCreateDescriptorPool) X(vkDestroyDescriptorPool) \
  X(vkAllocateDescriptorSets) X(vkUpdateDescriptorSets) X(vkCreateSampler) X(vkDestroySampler) X(vkCmdBindDescriptorSets) \
- X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp) X(vkGetQueryPoolResults) X(vkCmdClearColorImage) X(vkCmdBlitImage)
+ X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp) X(vkGetQueryPoolResults) X(vkCmdBeginQuery) X(vkCmdEndQuery) X(vkCmdClearColorImage) X(vkCmdBlitImage) X(vkCreateComputePipelines) X(vkCmdDispatch)
 #define DECL(n) PFN_##n n=nullptr;
     EYE_WARP_API(DECL)
 #undef DECL
@@ -120,7 +178,8 @@ class EyeWarp {
         vkCheck(v.vkWaitForFences(v.device,1,&fence,VK_TRUE,5000000000),"previous eye warp completion");pending=false;
         waitMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();waitMaxMs=std::max(waitMaxMs,waitMs);if(waitMs>0.5)++waitsHeld;
         if(timed){timed=false;uint64_t t[2]{};if(vkGetQueryPoolResults(v.device,timing,uint32_t(2*current),2,sizeof t,t,sizeof(uint64_t),VK_QUERY_RESULT_64_BIT)==VK_SUCCESS&&t[1]>t[0]){
-            gpuMs=double(t[1]-t[0])*timestampPeriod/1e6;gpuSum+=gpuMs;++gpuCount;gpuMax=std::max(gpuMax,gpuMs);}}}}
+            gpuMs=double(t[1]-t[0])*timestampPeriod/1e6;gpuSum+=gpuMs;++gpuCount;gpuMax=std::max(gpuMax,gpuMs);
+            if(forkSubmittedMask>=0&&forkSubmittedMask<64){forkSum[forkSubmittedMask]+=gpuMs;++forkCnt[forkSubmittedMask];}}forkReadMarks();}}}
     void destroyKept(Kept& k) noexcept {
         if(k.depthFramebuffer)v.vkDestroyFramebuffer(v.device,k.depthFramebuffer,nullptr);if(k.gameDepthView)v.vkDestroyImageView(v.device,k.gameDepthView,nullptr);
         if(k.colourView)v.vkDestroyImageView(v.device,k.colourView,nullptr);if(k.depthView)v.vkDestroyImageView(v.device,k.depthView,nullptr);
@@ -141,7 +200,10 @@ class EyeWarp {
         if(scratchFramebuffer)v.vkDestroyFramebuffer(v.device,scratchFramebuffer,nullptr);if(scratchView)v.vkDestroyImageView(v.device,scratchView,nullptr);
         if(scratch)v.vkDestroyImage(v.device,scratch,nullptr);if(scratchMemory)v.vkFreeMemory(v.device,scratchMemory,nullptr);
         for(unsigned i=0;i<2;++i){if(checkReadback[i])v.vkDestroyBuffer(v.device,checkReadback[i],nullptr);if(checkReadbackMemory[i])v.vkFreeMemory(v.device,checkReadbackMemory[i],nullptr);}
-        if(fillPipeline)v.vkDestroyPipeline(v.device,fillPipeline,nullptr);if(pipelineTested)v.vkDestroyPipeline(v.device,pipelineTested,nullptr);if(depthBufferView)v.vkDestroyImageView(v.device,depthBufferView,nullptr);if(depthBuffer)v.vkDestroyImage(v.device,depthBuffer,nullptr);if(depthBufferMemory)v.vkFreeMemory(v.device,depthBufferMemory,nullptr);
+        destroySplat();for(auto& wp:forkWalkPipes)if(wp)v.vkDestroyPipeline(v.device,wp,nullptr);if(forkGuidePipeline)v.vkDestroyPipeline(v.device,forkGuidePipeline,nullptr);if(forkCompositePipeline)v.vkDestroyPipeline(v.device,forkCompositePipeline,nullptr);
+        if(forkGuideFramebuffer)v.vkDestroyFramebuffer(v.device,forkGuideFramebuffer,nullptr);if(forkGuideView)v.vkDestroyImageView(v.device,forkGuideView,nullptr);if(forkGuideImage)v.vkDestroyImage(v.device,forkGuideImage,nullptr);
+        if(forkGuideMemory)v.vkFreeMemory(v.device,forkGuideMemory,nullptr);if(forkGuidePass)v.vkDestroyRenderPass(v.device,forkGuidePass,nullptr);
+        if(forkNoDepthPipeline)v.vkDestroyPipeline(v.device,forkNoDepthPipeline,nullptr);if(fillPipeline)v.vkDestroyPipeline(v.device,fillPipeline,nullptr);if(pipelineTested)v.vkDestroyPipeline(v.device,pipelineTested,nullptr);if(depthBufferView)v.vkDestroyImageView(v.device,depthBufferView,nullptr);if(depthBuffer)v.vkDestroyImage(v.device,depthBuffer,nullptr);if(depthBufferMemory)v.vkFreeMemory(v.device,depthBufferMemory,nullptr);
         if(extrasMapped)v.vkUnmapMemory(v.device,extrasMemory);if(extras)v.vkDestroyBuffer(v.device,extras,nullptr);if(extrasMemory)v.vkFreeMemory(v.device,extrasMemory,nullptr);
         if(pipeline)v.vkDestroyPipeline(v.device,pipeline,nullptr);if(layout)v.vkDestroyPipelineLayout(v.device,layout,nullptr);if(pass)v.vkDestroyRenderPass(v.device,pass,nullptr);
         if(depthPipeline)v.vkDestroyPipeline(v.device,depthPipeline,nullptr);if(depthCopyLayout)v.vkDestroyPipelineLayout(v.device,depthCopyLayout,nullptr);if(depthPass)v.vkDestroyRenderPass(v.device,depthPass,nullptr);
@@ -156,15 +218,22 @@ class EyeWarp {
 #undef LOAD
         if(!width||!height||!rgba8(format))throw std::invalid_argument("eye warp target");
         {VkPhysicalDeviceProperties props{};v.vkGetPhysicalDeviceProperties(v.physical,&props);timestampPeriod=props.limits.timestampPeriod;
+         {char g[400];const uint32_t dv=props.driverVersion;   // fork: NVIDIA packs its driver version as 10.8.8.6 bits (major.minor)
+          if(props.vendorID==0x10DE)std::snprintf(g,sizeof g,"%s, driver %u.%02u (raw %u), Vulkan %u.%u.%u",props.deviceName,dv>>22,(dv>>14)&0xffu,dv,VK_VERSION_MAJOR(props.apiVersion),VK_VERSION_MINOR(props.apiVersion),VK_VERSION_PATCH(props.apiVersion));
+          else std::snprintf(g,sizeof g,"%s, vendor 0x%04x, driver raw %u, Vulkan %u.%u.%u",props.deviceName,props.vendorID,dv,VK_VERSION_MAJOR(props.apiVersion),VK_VERSION_MINOR(props.apiVersion),VK_VERSION_PATCH(props.apiVersion));
+          forkGpu=g;}
          VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};qi.queryType=VK_QUERY_TYPE_TIMESTAMP;qi.queryCount=uint32_t(2*slotCount);
-         if(timestampPeriod<=0||vkCreateQueryPool(v.device,&qi,nullptr,&timing)!=VK_SUCCESS)timing=VK_NULL_HANDLE;}
+         if(timestampPeriod<=0||vkCreateQueryPool(v.device,&qi,nullptr,&timing)!=VK_SUCCESS)timing=VK_NULL_HANDLE;
+         if(timing){qi.queryCount=uint32_t(8*slotCount);if(vkCreateQueryPool(v.device,&qi,nullptr,&forkMarks)!=VK_SUCCESS)forkMarks=VK_NULL_HANDLE;}
+         {VkQueryPoolCreateInfo oi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};oi.queryType=VK_QUERY_TYPE_OCCLUSION;oi.queryCount=uint32_t(2*slotCount);if(vkCreateQueryPool(v.device,&oi,nullptr,&forkOcc)!=VK_SUCCESS)forkOcc=VK_NULL_HANDLE;}}   // fork: pixels drawn per pass   // fork: marks per step
         // binding 2 (the hole fill's extras) dynamic: each eye drawn reads its own region (2026-10-23, a refresh's pair draws
         // both eyes' fills before either runs, from either eye's set); binding 3: the kept picture's things' own motion.
-        std::array<VkDescriptorSetLayoutBinding,4> bindings{{{0,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr},{1,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,nullptr},
-            {2,VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr},{3,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,nullptr}}};
-        VkDescriptorSetLayoutCreateInfo sl{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};sl.bindingCount=4;sl.pBindings=bindings.data();
+        std::array<VkDescriptorSetLayoutBinding,5> bindings{{{0,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr},{1,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,nullptr},
+            {2,VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr},{3,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,nullptr},
+            {4,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr}}};   // fork: 4 the guide (forkGuide)
+        VkDescriptorSetLayoutCreateInfo sl{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};sl.bindingCount=5;sl.pBindings=bindings.data();
         vkCheck(vkCreateDescriptorSetLayout(v.device,&sl,nullptr,&setLayout),"eye warp descriptor layout");
-        std::array<VkDescriptorPoolSize,2> ps{{{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,6},{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,2}}};VkDescriptorPoolCreateInfo dp{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};dp.maxSets=2;dp.poolSizeCount=2;dp.pPoolSizes=ps.data();
+        std::array<VkDescriptorPoolSize,2> ps{{{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,8/* fork: 6 and the guide in both sets */},{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,2}}};VkDescriptorPoolCreateInfo dp{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};dp.maxSets=2;dp.poolSizeCount=2;dp.pPoolSizes=ps.data();
         vkCheck(vkCreateDescriptorPool(v.device,&dp,nullptr,&descriptors),"eye warp descriptor pool");
         std::array<VkDescriptorSetLayout,2> layouts{setLayout,setLayout};
         VkDescriptorSetAllocateInfo da{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};da.descriptorPool=descriptors;da.descriptorSetCount=2;da.pSetLayouts=layouts.data();
@@ -197,6 +266,24 @@ class EyeWarp {
         VkPushConstantRange range{VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,0,128};
         VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};std::array<VkDescriptorSetLayout,2> setLayouts{setLayout,setLayout};pl.setLayoutCount=2;pl.pSetLayouts=setLayouts.data();pl.pushConstantRangeCount=1;pl.pPushConstantRanges=&range;
         vkCheck(v.vkCreatePipelineLayout(v.device,&pl,nullptr,&layout),"eye warp pipeline layout");
+        {   // fork: the guide's image (a quarter of the picture a side), its pass and its place in both sets (binding 4)
+            forkGuideW=std::max<uint32_t>(1,width/4);forkGuideH=std::max<uint32_t>(1,height/4);
+            makeImage(forkGuideImage,forkGuideMemory,forkGuideW,forkGuideH,VK_FORMAT_R16G16B16A16_SFLOAT,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_SAMPLED_BIT,"eye warp guide image");
+            forkGuideView=view(forkGuideImage,VK_FORMAT_R16G16B16A16_SFLOAT,VK_IMAGE_ASPECT_COLOR_BIT);
+            VkAttachmentDescription ga{};ga.format=VK_FORMAT_R16G16B16A16_SFLOAT;ga.samples=VK_SAMPLE_COUNT_1_BIT;ga.loadOp=VK_ATTACHMENT_LOAD_OP_CLEAR;ga.storeOp=VK_ATTACHMENT_STORE_OP_STORE;
+            ga.stencilLoadOp=VK_ATTACHMENT_LOAD_OP_DONT_CARE;ga.stencilStoreOp=VK_ATTACHMENT_STORE_OP_DONT_CARE;ga.initialLayout=VK_IMAGE_LAYOUT_UNDEFINED;ga.finalLayout=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            VkAttachmentReference gar{0,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};VkSubpassDescription gsub{};gsub.pipelineBindPoint=VK_PIPELINE_BIND_POINT_GRAPHICS;gsub.colorAttachmentCount=1;gsub.pColorAttachments=&gar;
+            std::array<VkSubpassDependency,2> gdeps{};
+            gdeps[0].srcSubpass=VK_SUBPASS_EXTERNAL;gdeps[0].dstSubpass=0;gdeps[0].srcStageMask=VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;gdeps[0].srcAccessMask=VK_ACCESS_SHADER_READ_BIT;gdeps[0].dstStageMask=VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;gdeps[0].dstAccessMask=VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+            gdeps[1].srcSubpass=0;gdeps[1].dstSubpass=VK_SUBPASS_EXTERNAL;gdeps[1].srcStageMask=VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;gdeps[1].srcAccessMask=VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;gdeps[1].dstStageMask=VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;gdeps[1].dstAccessMask=VK_ACCESS_SHADER_READ_BIT;
+            VkRenderPassCreateInfo grp{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};grp.attachmentCount=1;grp.pAttachments=&ga;grp.subpassCount=1;grp.pSubpasses=&gsub;grp.dependencyCount=2;grp.pDependencies=gdeps.data();
+            vkCheck(v.vkCreateRenderPass(v.device,&grp,nullptr,&forkGuidePass),"eye warp guide render pass");
+            VkFramebufferCreateInfo gfi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};gfi.renderPass=forkGuidePass;gfi.attachmentCount=1;gfi.pAttachments=&forkGuideView;gfi.width=forkGuideW;gfi.height=forkGuideH;gfi.layers=1;
+            vkCheck(v.vkCreateFramebuffer(v.device,&gfi,nullptr,&forkGuideFramebuffer),"eye warp guide framebuffer");
+            VkDescriptorImageInfo ginfo{depthSampler,forkGuideView,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};std::array<VkWriteDescriptorSet,2> gw{};
+            for(uint32_t i=0;i<2;++i){gw[i].sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;gw[i].dstSet=sets[i];gw[i].dstBinding=4;gw[i].descriptorCount=1;gw[i].descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;gw[i].pImageInfo=&ginfo;}
+            vkUpdateDescriptorSets(v.device,2,gw.data(),0,nullptr);
+        }
         std::array<VkShaderModule,2> modules{};
         try{
             for(unsigned i=0;i<2;++i){VkShaderModuleCreateInfo sm{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};sm.pCode=i?eyeWarpFragment:eyeWarpVertex;sm.codeSize=i?sizeof(eyeWarpFragment):sizeof(eyeWarpVertex);vkCheck(v.vkCreateShaderModule(v.device,&sm,nullptr,&modules[i]),"eye warp shader");}
@@ -204,7 +291,7 @@ class EyeWarp {
             for(unsigned i=0;i<2;++i){stages[i].sType=VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;stages[i].stage=i?VK_SHADER_STAGE_FRAGMENT_BIT:VK_SHADER_STAGE_VERTEX_BIT;stages[i].module=modules[i];stages[i].pName="main";}
             // The colour read of eye_warp.frag (constant 0): Lanczos-3 (2026-10-23: in the self-check's same frame 0.966 as sharp as
             // the drawn eye, Catmull-Rom 0.90, the 4:1 blend of 10-21 0.86); EVR_EYE_WARP_SHARP=1 the blend, 2 Catmull-Rom, 0 bilinear.
-            static const int32_t sharpRead=[]{const char* f=std::getenv("EVR_EYE_WARP_SHARP");return f&&!std::strcmp(f,"0")?0:f&&!std::strcmp(f,"1")?1:f&&!std::strcmp(f,"2")?2:3;}();
+            static const int32_t sharpRead=[]{const char* f=std::getenv("EVR_EYE_WARP_SHARP");return f&&!std::strcmp(f,"0")?0:f&&!std::strcmp(f,"1")?1:f&&!std::strcmp(f,"2")?2:f&&!std::strcmp(f,"4")?4/* fork: nearest texel */:3;}();
             // The flat cells (constant 1, 2026-10-23): a cell whose ray places in the kept picture lie closer together than this many
             // pixels takes the stretched place (0.75 until then); farther, each pixel walks its ray (a walk under 0.75 that finds nothing
             // keeps the stretched place). 0.3 by default: the self-check's error against the contrast 0.827 -> 0.755, the holes as
@@ -213,11 +300,14 @@ class EyeWarp {
             // edges sawn and smeared a cell wide): a walk's step takes, of its cell's two motions, the one whose kept surface lies at the
             // ray's distance (eye_warp.frag placeAtDistance). EVR_EYE_WARP_MOTION_PICK=0: by the middle of the cell's distances as before.
             // ownNear / ownMotion (constants 3, 4; vertex and fragment): the player's own things (ownSettings, recordEye).
-            struct Special {int32_t sharp;float flat;int32_t motionPick;float ownNear;float ownMotion;int32_t ownCells;};static const Special special=[]{const char* f=std::getenv("EVR_EYE_WARP_FLAT");const float v=f?float(std::atof(f)):0.3f;
-                const char* m=std::getenv("EVR_EYE_WARP_MOTION_PICK");const Own own=EyeWarp::ownSettings();return Special{sharpRead,v>=0.1f&&v<=2.f?v:0.3f,m&&!std::strcmp(m,"0")?0:1,own.within>0.01f?own.within:0.01f,own.moved,[]{char c[4]{};return GetEnvironmentVariableA("EVR_AFW_OWN_CELLS",c,sizeof c)==1&&c[0]=='0'?0:1;}()};}();
-            const VkSpecializationMapEntry specialEntries[6]{{0,offsetof(Special,sharp),sizeof(int32_t)},{1,offsetof(Special,flat),sizeof(float)},{2,offsetof(Special,motionPick),sizeof(int32_t)},
-                {3,offsetof(Special,ownNear),sizeof(float)},{4,offsetof(Special,ownMotion),sizeof(float)},{5,offsetof(Special,ownCells),sizeof(int32_t)}};
-            VkSpecializationInfo sharpInfo{6,specialEntries,sizeof(Special),&special};stages[0].pSpecializationInfo=&sharpInfo;stages[1].pSpecializationInfo=&sharpInfo;
+            struct Special {int32_t sharp;float flat;int32_t motionPick;float ownNear;float ownMotion;int32_t ownCells;float forkMoving;int32_t forkFlatRay;int32_t forkGuide;int32_t forkWalk;int32_t forkWalkCap;int32_t forkModeConst;};static const Special special=[]{const char* f=std::getenv("EVR_EYE_WARP_FLAT");const float v=f?float(std::atof(f)):0.3f;
+                const char* m=std::getenv("EVR_EYE_WARP_MOTION_PICK");const Own own=EyeWarp::ownSettings();return Special{sharpRead,v>=0.1f&&v<=2.f?v:0.3f,m&&!std::strcmp(m,"0")?0:1,own.within>0.01f?own.within:0.01f,own.moved,[]{char c[4]{};return GetEnvironmentVariableA("EVR_AFW_OWN_CELLS",c,sizeof c)==1&&c[0]=='0'?0:1;}(),[]{char c[16]{};const auto n=GetEnvironmentVariableA("EVR_FORK_MOVING_NO_HISTORY",c,sizeof c);const float f=n&&n<sizeof c?std::strtof(c,nullptr):1.5f;return std::isfinite(f)&&f>=0.f&&f<=100.f?f:1.5f;}(),[]{char c[4]{};return GetEnvironmentVariableA("EVR_FORK_FLAT_FROM_RAY",c,sizeof c)==1&&c[0]=='0'?0:1;}(),0,
+                    // fork: the walk (shaders/eye_warp.frag forkWalk, forkWalkCap): EVR_FORK_WALK=0..3 (default 3), EVR_FORK_WALK_CAP=8..128 (default 128)
+                    []{char c[4]{};return GetEnvironmentVariableA("EVR_FORK_WALK",c,sizeof c)==1&&c[0]>='0'&&c[0]<='3'?int32_t(c[0]-'0'):3;}(),
+                    []{char c[8]{};const auto n=GetEnvironmentVariableA("EVR_FORK_WALK_CAP",c,sizeof c);const long k=n&&n<sizeof c?std::strtol(c,nullptr,10):128;return int32_t(k>=8&&k<=128?k:128);}(),-1};}();
+            const VkSpecializationMapEntry specialEntries[12]{{11,offsetof(Special,forkModeConst),sizeof(int32_t)},{8,offsetof(Special,forkGuide),sizeof(int32_t)},{9,offsetof(Special,forkWalk),sizeof(int32_t)},{10,offsetof(Special,forkWalkCap),sizeof(int32_t)},{0,offsetof(Special,sharp),sizeof(int32_t)},{1,offsetof(Special,flat),sizeof(float)},{2,offsetof(Special,motionPick),sizeof(int32_t)},
+                {3,offsetof(Special,ownNear),sizeof(float)},{4,offsetof(Special,ownMotion),sizeof(float)},{5,offsetof(Special,ownCells),sizeof(int32_t)},{6,offsetof(Special,forkMoving),sizeof(float)},{7,offsetof(Special,forkFlatRay),sizeof(int32_t)}};
+            VkSpecializationInfo sharpInfo{12,specialEntries,sizeof(Special),&special};stages[0].pSpecializationInfo=&sharpInfo;stages[1].pSpecializationInfo=&sharpInfo;
             VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
             VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};ia.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
             VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};vp.viewportCount=vp.scissorCount=1;
@@ -234,6 +324,28 @@ class EyeWarp {
             vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&pipelineTested),"eye warp tested pipeline");
             dss.depthWriteEnable=VK_FALSE;dss.depthCompareOp=VK_COMPARE_OP_LESS;   // the hole fill at depth 0.5: only where the grid drew nothing
             vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&fillPipeline),"eye warp fill pipeline");
+            dss.depthTestEnable=VK_FALSE;dss.depthWriteEnable=VK_FALSE;dss.depthCompareOp=VK_COMPARE_OP_ALWAYS;   // fork: the grid with no depth test or write (forkNoDepth)
+            vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&forkNoDepthPipeline),"eye warp grid pipeline without depth");
+            {   // fork: the guide's two pipelines (shaders' constant 8): 2 the picture's one triangle, depth as the grid's (pipeline);
+                // 1 the grid into the guide image (no depth attachment there)
+                Special guideSpecial=special;guideSpecial.forkGuide=2;
+                // fork: both guide pipelines draw mode 1 with no separation (recordEye forkGuideNow), told to the shader's compiler
+                static const bool forkLean=[]{char c[4]{};return !(GetEnvironmentVariableA("EVR_FORK_LEAN",c,sizeof c)==1&&c[0]=='0');}();if(forkLean)guideSpecial.forkModeConst=1;
+                VkSpecializationInfo guideInfo{12,specialEntries,sizeof(Special),&guideSpecial};stages[0].pSpecializationInfo=&guideInfo;stages[1].pSpecializationInfo=&guideInfo;
+                dss.depthTestEnable=VK_TRUE;dss.depthWriteEnable=VK_TRUE;dss.depthCompareOp=VK_COMPARE_OP_ALWAYS;
+                vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&forkCompositePipeline),"eye warp guide composite pipeline");
+                // fork lab (EVR_FORK_WALK_CYCLE=1): the triangle's pipeline for six walk settings, cycled by native_xr in one start
+                // (walk 0, 3, 1, 2 with 128 steps; walk 3 with 48 and 24 steps): the spec constants are fixed per pipeline
+                if([]{char w[4]{};return GetEnvironmentVariableA("EVR_FORK_WALK_CYCLE",w,sizeof w)==1&&w[0]=='1';}()){
+                    static const int32_t walks[6]{0,3,1,2,3,3},caps[6]{128,128,128,128,48,24};
+                    for(int i=0;i<6;++i){Special ws=guideSpecial;ws.forkWalk=walks[i];ws.forkWalkCap=caps[i];VkSpecializationInfo wi{11,specialEntries,sizeof(Special),&ws};
+                        stages[0].pSpecializationInfo=&wi;stages[1].pSpecializationInfo=&wi;
+                        vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&forkWalkPipes[i]),"eye warp walk variant pipeline");}
+                    stages[0].pSpecializationInfo=&guideInfo;stages[1].pSpecializationInfo=&guideInfo;}
+                guideSpecial.forkGuide=1;dss.depthTestEnable=VK_FALSE;dss.depthWriteEnable=VK_FALSE;gp.renderPass=forkGuidePass;
+                vkCheck(v.vkCreateGraphicsPipelines(v.device,VK_NULL_HANDLE,1,&gp,nullptr,&forkGuidePipeline),"eye warp guide pipeline");
+                gp.renderPass=pass;stages[0].pSpecializationInfo=&sharpInfo;stages[1].pSpecializationInfo=&sharpInfo;
+            }
         }catch(...){for(auto m:modules)if(m)v.vkDestroyShaderModule(v.device,m,nullptr);throw;}
         for(auto m:modules)v.vkDestroyShaderModule(v.device,m,nullptr);
         // The depth copy pass: R32 colour attachment, left in SHADER_READ_ONLY for the warp.
@@ -382,12 +494,27 @@ class EyeWarp {
         k.motionWritten=true;
         k.depthWritten=true;k.view=drawnView;k.frame=frame;k.valid=true;++keeps;
     }
+    // fork (scubasteve2365) 2026-11-13: mode 3's own-picture pass leaves a hole where its picture moves by itself (pixels a frame,
+    // EVR_FORK_MODE3_MOVING_OUT, default 0 = off, no gain measured); the other eye's picture of this frame fills it (the guide's step 8).
+    static float forkOwnMovingOut(){static const float f=[]{char c[16]{};const auto n=GetEnvironmentVariableA("EVR_FORK_MODE3_MOVING_OUT",c,sizeof c);const float v=n&&n<sizeof c?std::strtof(c,nullptr):0.f;return std::isfinite(v)&&v>=0.f&&v<=100.f?v:0.f;}();return f;}
+    // fork (scubasteve2365) 2026-11-14: the rebuild's A/B inside one start (shaders/eye_warp.frag forkMask): every 12 s the next of
+    // none, 1 no flat-ray fix, 2 no moving rule, 4 no own history, 8 bilinear colour reads, 15 all of them; the GPU time per
+    // variant (forkSummary) goes to logs\gpu_timing.log. EVR_FORK_REBUILD_AB=0: always none.
+    // 0.1.30: one full cycle by default (72 s from the first rebuild), so a player's log always holds mask 60, the near-trivial
+    // full-screen pass, as a baseline (review hand-back); EVR_FORK_REBUILD_AB=0 never, =1 always (the lab's A/B)
+    static float forkMaskNow(){static const int ab=[]{char c[4]{};const auto n=GetEnvironmentVariableA("EVR_FORK_REBUILD_AB",c,sizeof c);return n==1&&c[0]=='1'?2:n==1&&c[0]=='2'?1:0;}();   /* 0.1.31: off by default; =1 always, =2 one cycle */
+        if(!ab||!forkAbFrom)return 0.f;const uint64_t first=forkAbFrom;const uint64_t now=GetTickCount64();if(ab==1&&now-first>=72000)return 0.f;
+        static const int masks[6]{0,16,32,48,12,60};return float(masks[((now-first)/12000)%6]);}
+    public:static inline uint64_t forkAbFrom=0;private:   // fork 0.1.30: when Alternate eye began (native_xr)
+    int forkPendingMask=-1,forkSubmittedMask=-1;double forkSum[64]{};uint64_t forkCnt[64]{};
+    public:std::string forkSummary()const{std::string s;char t[64];for(int m:{0,16,32,48,12,60})if(forkCnt[m]){std::snprintf(t,sizeof t,"%s%d: %.2f ms (%llu)",s.empty()?"":", ",m,forkSum[m]/double(forkCnt[m]),(unsigned long long)forkCnt[m]);s+=t;}return s;}
     bool keptMotion(uint32_t eye)const{return eye<2&&kept[eye].valid&&kept[eye].motionValid;}
     // old eye's view space -> new eye's view space, as the shader's column-major mat4
     static std::array<float,16> oldToNew(const XrPosef& oldPose,const XrPosef& newPose){
         const Quat qo{oldPose.orientation.x,oldPose.orientation.y,oldPose.orientation.z,oldPose.orientation.w},qn{newPose.orientation.x,newPose.orientation.y,newPose.orientation.z,newPose.orientation.w};
         const Quat r=normalized(multiply(inverse(qn),qo));
-        const Vec3 t=rotate(inverse(qn),Vec3{oldPose.position.x-newPose.position.x,oldPose.position.y-newPose.position.y,oldPose.position.z-newPose.position.z});
+        const float ws=forkWarpScale();   // fork: game units = tracked metres times the world scale
+        const Vec3 t=rotate(inverse(qn),Vec3{(oldPose.position.x-newPose.position.x)*ws,(oldPose.position.y-newPose.position.y)*ws,(oldPose.position.z-newPose.position.z)*ws});
         const Vec3 c0=rotate(r,{1,0,0}),c1=rotate(r,{0,1,0}),c2=rotate(r,{0,0,1});
         return {c0.x,c0.y,c0.z,0,c1.x,c1.y,c1.z,0,c2.x,c2.y,c2.z,0,t.x,t.y,t.z,1};
     }
@@ -426,10 +553,12 @@ class EyeWarp {
     // walking the holes showed the world one frame of the walk away.
     std::vector<uint8_t> draw(uint32_t eye,const TransferImage& runtime,const XrView& now,uint64_t frame,bool fromOther,bool capture=false,bool wait=false,const XrPosef* keptAt=nullptr){
         if(!canWarp(eye,fromOther))throw std::logic_error("eye warp without a kept picture");
-        use(0);waitDraw();(void)frame;
+        forkUseSlot(capture);(void)frame;
         if(capture)ensureReadback();
         beginCommands();
-        recordEye(cmd,eye,runtime,now,fromOther,fromOther,keptAt,nullptr,0,0,capture);
+        if(forkSplat&&fromOther&&!capture&&recordSplat(cmd,eye,runtime,now,keptAt))return submitCommands(wait,false);   // fork: fork/fork_splat.inl
+        if(forkUsePrivate&&!capture){const auto t=forkPrivateTarget(cmd,runtime);recordEye(cmd,eye,t,now,fromOther,fromOther,keptAt,nullptr,0,0,false);forkCopyPrivate(cmd,runtime);}
+        else recordEye(cmd,eye,runtime,now,fromOther,fromOther,keptAt,nullptr,0,0,capture);
         return submitCommands(capture||wait,capture);
     }
     int shotEye=-1;uint64_t shotTag=0;   // the eye to copy into the next shot in the next draw, and the shot's tag (the refresh)
@@ -478,7 +607,7 @@ class EyeWarp {
             v.vkCmdCopyImageToBuffer(cmd,shots[i].image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,buffer,1,&r);}
         VkMemoryBarrier host{VK_STRUCTURE_TYPE_MEMORY_BARRIER};host.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;host.dstAccessMask=VK_ACCESS_HOST_READ_BIT;
         v.vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,1,&host,0,nullptr,0,nullptr);
-        vkCheck(v.vkEndCommandBuffer(cmd),"eye warp end");vkCheck(v.vkResetFences(v.device,1,&fence),"eye warp fence reset");
+        forkSubmittedMask=forkPendingMask;forkPendingMask=-1;vkCheck(v.vkEndCommandBuffer(cmd),"eye warp end");vkCheck(v.vkResetFences(v.device,1,&fence),"eye warp fence reset");
         VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};submit.commandBufferCount=1;submit.pCommandBuffers=&cmd;
         vkCheck(v.vkQueueSubmit(v.queue,1,&submit,fence),"eye warp shots submit");vkCheck(v.vkWaitForFences(v.device,1,&fence,VK_TRUE,5000000000),"eye warp shots");
         void* mapped{};vkCheck(v.vkMapMemory(v.device,memory,0,each*shots.size(),0,&mapped),"eye warp shots map");
@@ -528,7 +657,7 @@ class EyeWarp {
             v.vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_HOST_BIT,0,1,&host,0,nullptr,0,nullptr);
         }
         if(timing){vkCmdWriteTimestamp(cmd,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,timing,uint32_t(2*current+1));timed=true;}
-        vkCheck(v.vkEndCommandBuffer(cmd),"eye warp end");vkCheck(v.vkResetFences(v.device,1,&fence),"eye warp fence reset");
+        forkSubmittedMask=forkPendingMask;forkPendingMask=-1;vkCheck(v.vkEndCommandBuffer(cmd),"eye warp end");vkCheck(v.vkResetFences(v.device,1,&fence),"eye warp fence reset");
         VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};submit.commandBufferCount=1;submit.pCommandBuffers=&cmd;
         vkCheck(v.vkQueueSubmit(v.queue,1,&submit,fence),"eye warp submit");pending=true;++draws;
         if(wait){vkCheck(v.vkWaitForFences(v.device,1,&fence,VK_TRUE,5000000000),"eye warp GPU completion");pending=false;}
@@ -542,6 +671,7 @@ class EyeWarp {
     // first (draw: only with fromOther, as before 2026-10-23). keptAt / keptMotion: this eye's own kept picture's pose and
     // motion scale, otherAt / otherMotion: the other eye's.
     void recordEye(VkCommandBuffer c,uint32_t eye,const TransferImage& runtime,const XrView& now,bool fromOther,bool fill,const XrPosef* keptAt,const XrPosef* otherAt,float keptMotion,float otherMotion,bool capture){
+        forkMark(c,0);
         const uint32_t other=1-eye;const bool self=kept[eye].valid,fromOtherNow=fromOther&&kept[other].valid;
         const uint32_t first=fromOtherNow?other:eye,second=1-first;
         const XrPosef* firstAt=first==eye?keptAt:otherAt;const XrPosef* secondAt=second==eye?keptAt:otherAt;
@@ -549,11 +679,24 @@ class EyeWarp {
         const bool filled=fill&&kept[first].valid&&kept[second].valid;
         const auto& t=target(runtime.image);
         lastFromSelf=self;lastFromOther=fromOtherNow;lastOtherFrame=fromOtherNow?kept[other].frame:0;
+        // fork: the guide, for the plain rebuild only (no depth-tested refresh pair, no pass of the player's own things, no carried
+        // motion): the grid into the guide image, before the picture's pass (its time counts under "pass start and clear")
+        const bool forkGuideNow=forkGuide&&filled&&!depthTested&&forkGuidePipeline&&forkCompositePipeline&&!(ownSettings().within>0.f&&firstAt)&&firstMotion==0.f;
+        if(forkGuideNow){
+            VkClearValue gclear{};VkRenderPassBeginInfo gr{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};gr.renderPass=forkGuidePass;gr.framebuffer=forkGuideFramebuffer;gr.renderArea={{0,0},{forkGuideW,forkGuideH}};gr.clearValueCount=1;gr.pClearValues=&gclear;
+            v.vkCmdBeginRenderPass(c,&gr,VK_SUBPASS_CONTENTS_INLINE);v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,forkGuidePipeline);
+            VkViewport gviewport{0,0,float(forkGuideW),float(forkGuideH),0,1};VkRect2D gscissor{{0,0},{forkGuideW,forkGuideH}};
+            v.vkCmdSetViewport(c,0,1,&gviewport);v.vkCmdSetScissor(c,0,1,&gscissor);
+            drawPass(c,first,constants(kept[first],now,1.f,firstAt,firstMotion),0,uint32_t(2*current+eye));v.vkCmdEndRenderPass(c);
+        }
         std::array<VkClearValue,2> clear{};clear[0].color={{0,0,0,1}};clear[1].depthStencil={1.f,0};
         VkRenderPassBeginInfo r{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};r.renderPass=pass;r.framebuffer=t.framebuffer;r.renderArea={{0,0},{width,height}};r.clearValueCount=2;r.pClearValues=clear.data();
         v.vkCmdBeginRenderPass(c,&r,VK_SUBPASS_CONTENTS_INLINE);v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,depthTested?pipelineTested:pipeline);
         VkViewport viewport{0,0,float(width),float(height),0,1};VkRect2D scissor{{0,0},{width,height}};
         v.vkCmdSetViewport(c,0,1,&viewport);v.vkCmdSetScissor(c,0,1,&scissor);
+        // fork: forkNoDepth applies to the plain rebuild only (no depth-tested refresh pair, no pass of the player's own things)
+        const bool forkNoDepthNow=forkNoDepth&&filled&&!depthTested&&forkNoDepthPipeline&&!(ownSettings().within>0.f&&firstAt);
+        if(!forkNoDepthNow)forkMark(c,7);
         if(filled){
             // the player's own things (ownSettings): a kept picture carried on by the walk leaves them out (separation 1, or 3 by the
             // distance alone when its frame gave no motion), and the first's are drawn after it, uncarried (separation 2 / 4)
@@ -579,7 +722,20 @@ class EyeWarp {
             static const float historyBox=[]{char v[16]{};const auto n=GetEnvironmentVariableA("EVR_EYE_WARP_HISTORY_BOX",v,sizeof v);if(!n||n>=sizeof v)return -1.f;
                 const float f=std::strtof(v,nullptr);return std::isfinite(f)&&f>=0.f&&f<=1000.f?f:-1.f;}();
             e[41]=historyBox;
-            drawPass(c,first,firstPush,0,region);if(first!=eye)++drawsFromOther;
+            e[42]=first==eye?forkOwnMovingOut():0.f;e[43]=forkMaskNow();forkPendingMask=int(e[43]);   // fork (scubasteve2365): mode 3, what moves by itself from the other eye (eye_warp.frag)
+            if(forkNoDepthNow){
+                // the hole fill first, over the whole picture (the cleared depth 1 lets its 0.5 through everywhere); mark 7 after it, so
+                // "pass start and clear" holds the clears and the fill, and "its draw" the grid alone
+                v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,fillPipeline);if(forkOcc)vkCmdBeginQuery(c,forkOcc,uint32_t(2*current+1),0);drawPass(c,second,secondPush,3,region);if(forkOcc)vkCmdEndQuery(c,forkOcc,uint32_t(2*current+1));++fills;forkMark(c,7);
+                v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,forkNoDepthPipeline);
+                if(forkOcc)vkCmdBeginQuery(c,forkOcc,uint32_t(2*current),0);drawPass(c,first,firstPush,0,region);if(forkOcc)vkCmdEndQuery(c,forkOcc,uint32_t(2*current));if(first!=eye)++drawsFromOther;forkMark(c,1);forkMark(c,2);forkMark(c,3);
+            }else{
+            if(forkGuideNow){   // fork: the picture by one triangle that reads the guide ("its draw"); the hole fill after it as ever
+                v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,forkWalkVariant>=0&&forkWalkVariant<6&&forkWalkPipes[forkWalkVariant]?forkWalkPipes[forkWalkVariant]:forkCompositePipeline);
+                if(forkOcc)vkCmdBeginQuery(c,forkOcc,uint32_t(2*current),0);drawPass(c,first,firstPush,3,region);if(forkOcc)vkCmdEndQuery(c,forkOcc,uint32_t(2*current));if(first!=eye)++drawsFromOther;forkMark(c,1);
+            }else{
+            if(forkOcc)vkCmdBeginQuery(c,forkOcc,uint32_t(2*current),0);drawPass(c,first,firstPush,0,region);if(forkOcc)vkCmdEndQuery(c,forkOcc,uint32_t(2*current));if(first!=eye)++drawsFromOther;forkMark(c,1);
+            }
             // without the depth test (the painter's order, pipeline): they lie before the world wherever they are found, and a world
             // cell over their edge carries a depth blended between its corners - with the test it won over them along the edge (the
             // staff's outline sawn a cell wide, Mock game-20261024-035430)
@@ -593,16 +749,20 @@ class EyeWarp {
                 auto ownPush=constants(kept[first],now,1+separation(first,firstAt,true),nullptr,0);
                 if(history>0&&second==eye){ownPush[31]=history;const auto still=oldToNew(kept[second].view.pose,now.pose);for(size_t i=0;i<16;++i)e[44+i]=still[i];}
                 drawPass(c,first,ownPush,0,region);++ownDraws;}
+            forkMark(c,2);
             // the holes: the other kept picture, each hole's ray checked against the first (mode 2, shaders/eye_warp.frag)
-            v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,fillPipeline);drawPass(c,second,secondPush,3,region);++fills;
-        }else if(kept[first].valid){drawPass(c,first,constants(kept[first],now,0,firstAt,firstMotion),0,uint32_t(2*current+eye));if(first!=eye)++drawsFromOther;}
-        v.vkCmdEndRenderPass(c);
+            v.vkCmdBindPipeline(c,VK_PIPELINE_BIND_POINT_GRAPHICS,fillPipeline);if(forkOcc)vkCmdBeginQuery(c,forkOcc,uint32_t(2*current+1),0);drawPass(c,second,secondPush,3,region);if(forkOcc)vkCmdEndQuery(c,forkOcc,uint32_t(2*current+1));++fills;forkMark(c,3);
+            }   // fork: forkNoDepthNow
+        }else if(kept[first].valid){{auto* e0=static_cast<float*>(extrasMapped)+size_t(2*current+eye)*64;e0[42]=0.f;}   // fork: no stale mode 3 flag
+            drawPass(c,first,constants(kept[first],now,0,firstAt,firstMotion),0,uint32_t(2*current+eye));if(first!=eye)++drawsFromOther;}
+        v.vkCmdEndRenderPass(c);forkMark(c,4);
         if(afterWarp){
             barrier(c,runtime.image,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT);
             TransferImage dst=runtime;dst.layout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
             if(!afterWarp(c,eye,dst))
                 barrier(c,runtime.image,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,VK_ACCESS_COLOR_ATTACHMENT_READ_BIT|VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
         }
+        forkMark(c,5);
         if(int(eye)==shotEye)shotInto(c,runtime,shotTag);
         if(capture){
             barrier(c,runtime.image,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_ACCESS_TRANSFER_READ_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT);
@@ -610,6 +770,7 @@ class EyeWarp {
             v.vkCmdCopyImageToBuffer(c,runtime.image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,readback,1,&region);
             barrier(c,runtime.image,VK_IMAGE_ASPECT_COLOR_BIT,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_ACCESS_TRANSFER_READ_BIT,VK_ACCESS_COLOR_ATTACHMENT_READ_BIT|VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
         }
+        forkMark(c,6);
     }
   public:
     // The self-check (EVR_EYE_WARP_CHECK): on a frame that drew both eyes, the eye is made from the other eye's picture
@@ -669,6 +830,8 @@ class EyeWarp {
         result.compared=covered;result.meanDifference=covered?sum/(3.*double(covered)):0;result.holes=(covered+holes)?double(holes)/double(covered+holes):0;
         return result;
     }
+#include "../../fork/fork_splat.inl"   // fork (scubasteve2365): the forward splat rebuild
+#include "../../fork/fork_eye_warp_mode3.inl"   // fork (scubasteve2365): alternate eye mode 3 and its check
     // RGBA8 bytes of the eye's size as a binary PPM.
     void writePpm(const std::string& path,const std::vector<uint8_t>& rgba)const{
         if(rgba.size()!=size_t(width)*height*4)throw std::invalid_argument("eye warp picture size");

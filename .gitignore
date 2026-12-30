@@ -1,0 +1,10 @@
+source/references/
+source/vrmod/build/
+source/vrmod/dist/
+source/vrmod/release/
+dist/
+release/
+output/
+stage/
+__pycache__/
+source/vrmod/ui-transfer-validation/
