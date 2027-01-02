@@ -251,6 +251,7 @@ void giReprojectModule(VkShaderModule module,const VkShaderModuleCreateInfo* inf
 bool atmosphereShareCreate(const VkImageCreateInfo& in,VkImageCreateInfo& out) noexcept;void atmosphereShareBarrier(VkCommandBuffer c,uint32_t count,const VkImageMemoryBarrier* images) noexcept;void atmosphereShareBarrier2(VkCommandBuffer c,const VkDependencyInfo* info) noexcept;void atmosphereShareForget(VkImage image) noexcept;bool shadowShareCreate(const VkImageCreateInfo& in,VkImageCreateInfo& out) noexcept;void shadowShareBarrier(VkCommandBuffer c,uint32_t count,const VkImageMemoryBarrier* images) noexcept;void shadowShareBarrier2(VkCommandBuffer c,const VkDependencyInfo* info) noexcept;void shadowShareForget(VkImage image) noexcept;
 #include "../fork/fork_light_inputs.hpp"   // fork (scubasteve2365) 0.1.80 lab: what each eye's lighting pass is given, only with EVR_FORK_LIGHT_INPUTS=1
 #include "render_trace.hpp"
+#include "queue_layer_above.hpp"
 #include "ui_glyph.hpp"
 #include "../fork/fork_submit_timing.hpp"   // fork (scubasteve2365): GPU time per game submit
 void forkAtlasBarrier(VkImage image, VkImageLayout newLayout) noexcept;   // fork (scubasteve2365) 0.1.65: fork_atlas_snap.hpp
@@ -835,9 +836,23 @@ VKAPI_ATTR VkResult VKAPI_CALL evrGetSwapchainImagesKHR(VkDevice device, VkSwapc
 VKAPI_ATTR void VKAPI_CALL evrDestroySwapchainKHR(VkDevice device, VkSwapchainKHR swapchain, const VkAllocationCallbacks *allocator)
 {
     auto fn = deviceFn<PFN_vkDestroySwapchainKHR>(device, "vkDestroySwapchainKHR");
-    fn(device, swapchain, allocator);
+    if (fn) fn(device, swapchain, allocator);   // no fn: the device is gone (attachment_trace.hpp evrDestroyImage)
     { std::lock_guard<std::mutex> lock(mutex); swapData.erase(swapchain); }
     note("destroy_swapchain", handleField("swapchain", swapchain));
+}
+// The game's next picture begins (2026-12-05): the plate's frame that a present left for later goes here, outside every
+// queue call (screen_xr.hpp afterAcquire; only with a queue layer above, queue_layer_above.hpp).
+VKAPI_ATTR VkResult VKAPI_CALL evrAcquireNextImageKHR(VkDevice d, VkSwapchainKHR swapchain, uint64_t timeout, VkSemaphore semaphore, VkFence fence, uint32_t *index)
+{
+    const auto r = deviceFn<PFN_vkAcquireNextImageKHR>(d, "vkAcquireNextImageKHR")(d, swapchain, timeout, semaphore, fence, index);
+    screenXr::afterAcquire(d);
+    return r;
+}
+VKAPI_ATTR VkResult VKAPI_CALL evrAcquireNextImage2KHR(VkDevice d, const VkAcquireNextImageInfoKHR *info, uint32_t *index)
+{
+    const auto r = deviceFn<PFN_vkAcquireNextImage2KHR>(d, "vkAcquireNextImage2KHR")(d, info, index);
+    screenXr::afterAcquire(d);
+    return r;
 }
 VKAPI_ATTR VkResult VKAPI_CALL evrQueuePresentKHR(VkQueue q, const VkPresentInfoKHR *p)
 {
@@ -1166,7 +1181,7 @@ VKAPI_ATTR VkResult VKAPI_CALL evrCreateBuffer(VkDevice d,const VkBufferCreateIn
 }
 VKAPI_ATTR void VKAPI_CALL evrDestroyBuffer(VkDevice d,VkBuffer b,const VkAllocationCallbacks* a){
     forkLightTrace::forget(b);   // fork 0.1.63 (fork_light_trace.hpp)
-    deviceFn<PFN_vkDestroyBuffer>(d,"vkDestroyBuffer")(d,b,a);
+    if(auto fn=deviceFn<PFN_vkDestroyBuffer>(d,"vkDestroyBuffer"))fn(d,b,a);   // no fn: the device is gone (attachment_trace.hpp evrDestroyImage)
     try{std::lock_guard<std::mutex> lock(mutex);const auto found=bufferAudits.find(key(d));if(found!=bufferAudits.end())found->second.erase(b);}catch(...){}
 }
 void recordBufferBinding(VkDevice d,VkBuffer b,VkDeviceMemory memory,VkDeviceSize offset) noexcept {
@@ -1359,6 +1374,8 @@ static PFN_vkVoidFunction intercept(const char *name)
     MAP(vkGetSwapchainImagesKHR, evrGetSwapchainImagesKHR)
     MAP(vkDestroySwapchainKHR, evrDestroySwapchainKHR)
     MAP(vkQueuePresentKHR, evrQueuePresentKHR)
+    MAP(vkAcquireNextImageKHR, evrAcquireNextImageKHR)
+    MAP(vkAcquireNextImage2KHR, evrAcquireNextImage2KHR)
     MAP(vkCreateShaderModule, evrCreateShaderModule)
     MAP(vkDestroyShaderModule, evrDestroyShaderModule)
     MAP(vkDestroyPipeline, evrDestroyPipeline)
